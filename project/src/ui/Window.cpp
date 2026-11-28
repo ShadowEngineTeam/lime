@@ -82,7 +82,12 @@ namespace lime
 			sdlWindowFlags |= SDL_WINDOW_FULLSCREEN;
 
 		if (flags & WINDOW_FLAG_RESIZABLE)
+		{
 			sdlWindowFlags |= SDL_WINDOW_RESIZABLE;
+#if defined(EMSCRIPTEN)
+			sdlWindowFlags |= SDL_WINDOW_FILL_DOCUMENT;
+#endif
+		}
 
 		if (flags & WINDOW_FLAG_TRANSPARENT)
 			sdlWindowFlags |= SDL_WINDOW_TRANSPARENT;
