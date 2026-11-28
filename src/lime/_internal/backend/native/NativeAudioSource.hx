@@ -6,12 +6,13 @@ import cpp.Pointer;
 
 import haxe.Int64;
 import haxe.MainLoop;
-
+import lime.media.AudioFilter;
 import lime.media.AudioManager;
 import lime.media.AudioSource;
 import lime.media.miniaudio.MAAudioBuffer;
 import lime.media.miniaudio.MAAudioBufferConfig;
 import lime.media.miniaudio.MAAudioRingBuffer;
+import lime.media.miniaudio.MANode;
 import lime.media.miniaudio.MASound;
 import lime.media.miniaudio.MASoundConfig;
 import lime.media.miniaudio.nodes.MAPeakMeterNode;
@@ -23,6 +24,7 @@ class NativeAudioSource
 	private static var activeSources:Array<NativeAudioSource> = [];
 	private static var atEndPoller:Null<haxe.MainLoop.MainEvent>;
 
+	private var filters:Array<AudioFilter> = [];
 	private var preRingBuffers:Array<MAAudioRingBuffer> = [];
 	private var postRingBuffers:Array<MAAudioRingBuffer> = [];
 	private var buffer:MAAudioBuffer;
@@ -47,6 +49,18 @@ class NativeAudioSource
 
 			parent.buffer.__audioSources.remove(parent);
 		}
+
+		for (filter in filters)
+		{
+			final filterNode:MANode = filter.node;
+
+			if (filterNode != null)
+			{
+				filterNode.detach_output_bus(0);
+			}
+		}
+
+		filters = [];
 
 		// after the sound, which is attached to it
 		if (meter != null)
@@ -134,6 +148,11 @@ class NativeAudioSource
 				if (atEndPoller == null)
 					atEndPoller = MainLoop.add(pollAtEnd);
 
+				if (filters.length > 0)
+				{
+					rebuildFilterChain();
+				}
+
 				parent.buffer.__audioSources.push(parent);
 			}
 		}
@@ -170,6 +189,45 @@ class NativeAudioSource
 			handle.stop();
 
 			handle.seek_to_pcm_frame(0);
+		}
+	}
+
+	public function addFilter(filter:AudioFilter):Bool
+	{
+		if (filter == null)
+		{
+			return false;
+		}
+
+		if (!filters.contains(filter))
+		{
+			filters.push(filter);
+
+			if (!rebuildFilterChain())
+			{
+				filters.remove(filter);
+
+				rebuildFilterChain();
+
+				return false;
+			}
+		}
+
+		return true;
+	}
+
+	public function removeFilter(filter:AudioFilter):Void
+	{
+		if (filter != null && filters.remove(filter))
+		{
+			rebuildFilterChain();
+
+			final filterNode:MANode = filter.node;
+
+			if (filterNode != null)
+			{
+				filterNode.detach_output_bus(0);
+			}
 		}
 	}
 
@@ -227,6 +285,61 @@ class NativeAudioSource
 			handle.remove_ring_buffer(rb, true);
 			handle.set_on_process_enabled(postRingBuffers.length > 0);
 		}
+	}
+
+	private function rebuildFilterChain():Bool
+	{
+		if (handle != null)
+		{
+			// the sound is attached to the meter, which is attached to the endpoint
+			final endpoint:MANode = meter != null ? meter : AudioManager.engine.get_endpoint();
+
+			if (endpoint == null)
+			{
+				return false;
+			}
+
+			final chain:Array<MANode> = [handle];
+
+			for (filter in filters)
+			{
+				if (filter == null)
+				{
+					continue;
+				}
+
+				final filterNode:MANode = filter.node;
+
+				if (filterNode != null && !chain.contains(filterNode))
+				{
+					chain.push(filterNode);
+				}
+			}
+
+			chain.push(endpoint);
+
+			final chains:Int = chain.length - 1;
+
+			for (i in 0...chains)
+			{
+				chain[i].detach_output_bus(0);
+			}
+
+			for (i in 0...chains)
+			{
+				if (chain[i].attach_output_bus(0, chain[i + 1], 0) != SUCCESS)
+				{
+					for (j in 0...i)
+					{
+						chain[j].detach_output_bus(0);
+					}
+
+					return false;
+				}
+			}
+		}
+
+		return true;
 	}
 
 	// Event Handlers
