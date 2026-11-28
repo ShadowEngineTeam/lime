@@ -1641,8 +1641,6 @@ class NativeCFFI
 	private static final lime_ma_peak_meter_node_get_peak = Prime.load("lime", "lime_ma_peak_meter_node_get_peak", "oid");
 	private static final lime_ma_delay_node_set_decay = Prime.load("lime", "lime_ma_delay_node_set_decay", "odv");
 	private static final lime_ma_delay_node_get_decay = Prime.load("lime", "lime_ma_delay_node_get_decay", "od");
-	private static final lime_ma_ltrim_node_init = Prime.load("lime", "lime_ma_ltrim_node_init", "ooo");
-	private static final lime_ma_ltrim_node_uninit = Prime.load("lime", "lime_ma_ltrim_node_uninit", "ov");
 	private static final lime_ma_reverb_node_init = Prime.load("lime", "lime_ma_reverb_node_init", "ooo");
 	private static final lime_ma_reverb_node_uninit = Prime.load("lime", "lime_ma_reverb_node_uninit", "ov");
 	private static final lime_ma_reverb_node_set_room_size = Prime.load("lime", "lime_ma_reverb_node_set_room_size", "odv");
@@ -1657,8 +1655,6 @@ class NativeCFFI
 	private static final lime_ma_reverb_node_get_dry = Prime.load("lime", "lime_ma_reverb_node_get_dry", "od");
 	private static final lime_ma_reverb_node_set_mode = Prime.load("lime", "lime_ma_reverb_node_set_mode", "odv");
 	private static final lime_ma_reverb_node_get_mode = Prime.load("lime", "lime_ma_reverb_node_get_mode", "od");
-	private static final lime_ma_vocoder_node_init = Prime.load("lime", "lime_ma_vocoder_node_init", "ooo");
-	private static final lime_ma_vocoder_node_uninit = Prime.load("lime", "lime_ma_vocoder_node_uninit", "ov");
 	private static final lime_ma_engine_init = Prime.load("lime", "lime_ma_engine_init", "oo");
 	private static final lime_ma_engine_uninit = Prime.load("lime", "lime_ma_engine_uninit", "ov");
 	private static final lime_ma_engine_read_pcm_frames = Prime.load("lime", "lime_ma_engine_read_pcm_frames", "oooo");
@@ -1848,8 +1844,6 @@ class NativeCFFI
 	private static final lime_ma_peak_meter_node_get_peak = CFFI.load("lime", "lime_ma_peak_meter_node_get_peak", 2);
 	private static final lime_ma_delay_node_set_decay = CFFI.load("lime", "lime_ma_delay_node_set_decay", 2);
 	private static final lime_ma_delay_node_get_decay = CFFI.load("lime", "lime_ma_delay_node_get_decay", 1);
-	private static final lime_ma_ltrim_node_init = CFFI.load("lime", "lime_ma_ltrim_node_init", 2);
-	private static final lime_ma_ltrim_node_uninit = CFFI.load("lime", "lime_ma_ltrim_node_uninit", 1);
 	private static final lime_ma_reverb_node_init = CFFI.load("lime", "lime_ma_reverb_node_init", 2);
 	private static final lime_ma_reverb_node_uninit = CFFI.load("lime", "lime_ma_reverb_node_uninit", 1);
 	private static final lime_ma_reverb_node_set_room_size = CFFI.load("lime", "lime_ma_reverb_node_set_room_size", 2);
@@ -1864,8 +1858,6 @@ class NativeCFFI
 	private static final lime_ma_reverb_node_get_dry = CFFI.load("lime", "lime_ma_reverb_node_get_dry", 1);
 	private static final lime_ma_reverb_node_set_mode = CFFI.load("lime", "lime_ma_reverb_node_set_mode", 2);
 	private static final lime_ma_reverb_node_get_mode = CFFI.load("lime", "lime_ma_reverb_node_get_mode", 1);
-	private static final lime_ma_vocoder_node_init = CFFI.load("lime", "lime_ma_vocoder_node_init", 2);
-	private static final lime_ma_vocoder_node_uninit = CFFI.load("lime", "lime_ma_vocoder_node_uninit", 1);
 	private static final lime_ma_engine_init = CFFI.load("lime", "lime_ma_engine_init", 1);
 	private static final lime_ma_engine_uninit = CFFI.load("lime", "lime_ma_engine_uninit", 1);
 	private static final lime_ma_engine_read_pcm_frames = CFFI.load("lime", "lime_ma_engine_read_pcm_frames", 3);
