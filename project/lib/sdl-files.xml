@@ -184,6 +184,8 @@
 
             <file name="${NATIVE_TOOLKIT_PATH}/sdl/src/dialog/cocoa/SDL_cocoadialog.m" if="macos" />
 
+            <file name="${NATIVE_TOOLKIT_PATH}/sdl/src/dialog/emscripten/SDL_emscriptendialog.c" if="emscripten" />
+
             <file name="${NATIVE_TOOLKIT_PATH}/sdl/src/dialog/dummy/SDL_dummydialog.c" />
 
             <section if="linux">
