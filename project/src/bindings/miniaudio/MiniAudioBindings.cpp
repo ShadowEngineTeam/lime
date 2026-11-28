@@ -1714,7 +1714,9 @@ namespace lime
 		device.playback.channels = 2;
 
 		// period_size=480, periods=2
+#if !defined(EMSCRIPTEN)
 		device.periodSizeInFrames = 480;
+#endif
 		device.periods = 2;
 
 		// Disable Fixed Sized Callback (For optimization)
