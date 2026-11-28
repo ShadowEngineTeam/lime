@@ -533,7 +533,6 @@
  * @{
  */
 #define HAVE_CLOCK_GETTIME 1		   /**< POSIX clock functions */
-#define SDL_DIALOG_DUMMY 1			   /**< Dummy dialog driver (no native support) */
 #define SDL_FILESYSTEM_EMSCRIPTEN 1	   /**< Emscripten filesystem operations */
 #define SDL_HAPTIC_DUMMY 1			   /**< Dummy haptic driver (no native support) */
 #define SDL_JOYSTICK_EMSCRIPTEN 1	   /**< Emscripten Gamepad API support */
