@@ -1201,7 +1201,7 @@ class HXProject extends Script
 
 				if (asset.embed == null)
 				{
-					embeddedAsset.embed = platformType == PlatformType.WEB && target != Platform.WEB_ASSEMBLY;
+					embeddedAsset.embed = platformType == PlatformType.WEB && (target != Platform.WEB_ASSEMBLY || asset.type == AssetType.FONT);
 				}
 
 				embeddedAsset.type = Std.string(asset.type).toLowerCase();
