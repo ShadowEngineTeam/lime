@@ -36,6 +36,18 @@ typedef struct
 
 MA_API ma_result ma_reverb_node_init(ma_node_graph* pNodeGraph, const ma_reverb_node_config* pConfig, const ma_allocation_callbacks* pAllocationCallbacks, ma_reverb_node* pReverbNode);
 MA_API void ma_reverb_node_uninit(ma_reverb_node* pReverbNode, const ma_allocation_callbacks* pAllocationCallbacks);
+MA_API void ma_reverb_node_set_room_size(ma_reverb_node* pReverbNode, float value);
+MA_API float ma_reverb_node_get_room_size(const ma_reverb_node* pReverbNode);
+MA_API void ma_reverb_node_set_damping(ma_reverb_node* pReverbNode, float value);
+MA_API float ma_reverb_node_get_damping(const ma_reverb_node* pReverbNode);
+MA_API void ma_reverb_node_set_width(ma_reverb_node* pReverbNode, float value);
+MA_API float ma_reverb_node_get_width(const ma_reverb_node* pReverbNode);
+MA_API void ma_reverb_node_set_wet(ma_reverb_node* pReverbNode, float value);
+MA_API float ma_reverb_node_get_wet(const ma_reverb_node* pReverbNode);
+MA_API void ma_reverb_node_set_dry(ma_reverb_node* pReverbNode, float value);
+MA_API float ma_reverb_node_get_dry(const ma_reverb_node* pReverbNode);
+MA_API void ma_reverb_node_set_mode(ma_reverb_node* pReverbNode, float value);
+MA_API float ma_reverb_node_get_mode(const ma_reverb_node* pReverbNode);
 
 #ifdef __cplusplus
 }
