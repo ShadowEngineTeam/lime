@@ -88,4 +88,112 @@ MA_API void ma_reverb_node_uninit(ma_reverb_node* pReverbNode, const ma_allocati
     ma_node_uninit(pReverbNode, pAllocationCallbacks);
 }
 
+MA_API void ma_reverb_node_set_room_size(ma_reverb_node* pReverbNode, float value)
+{
+    if (pReverbNode == NULL) {
+        return;
+    }
+
+    verblib_set_room_size(&pReverbNode->reverb, value);
+}
+
+MA_API float ma_reverb_node_get_room_size(const ma_reverb_node* pReverbNode)
+{
+    if (pReverbNode == NULL) {
+        return 0;
+    }
+
+    return verblib_get_room_size(&pReverbNode->reverb);
+}
+
+MA_API void ma_reverb_node_set_damping(ma_reverb_node* pReverbNode, float value)
+{
+    if (pReverbNode == NULL) {
+        return;
+    }
+
+    verblib_set_damping(&pReverbNode->reverb, value);
+}
+
+MA_API float ma_reverb_node_get_damping(const ma_reverb_node* pReverbNode)
+{
+    if (pReverbNode == NULL) {
+        return 0;
+    }
+
+    return verblib_get_damping(&pReverbNode->reverb);
+}
+
+MA_API void ma_reverb_node_set_width(ma_reverb_node* pReverbNode, float value)
+{
+    if (pReverbNode == NULL) {
+        return;
+    }
+
+    verblib_set_width(&pReverbNode->reverb, value);
+}
+
+MA_API float ma_reverb_node_get_width(const ma_reverb_node* pReverbNode)
+{
+    if (pReverbNode == NULL) {
+        return 0;
+    }
+
+    return verblib_get_width(&pReverbNode->reverb);
+}
+
+MA_API void ma_reverb_node_set_wet(ma_reverb_node* pReverbNode, float value)
+{
+    if (pReverbNode == NULL) {
+        return;
+    }
+
+    verblib_set_wet(&pReverbNode->reverb, value);
+}
+
+MA_API float ma_reverb_node_get_wet(const ma_reverb_node* pReverbNode)
+{
+    if (pReverbNode == NULL) {
+        return 0;
+    }
+
+    return verblib_get_wet(&pReverbNode->reverb);
+}
+
+MA_API void ma_reverb_node_set_dry(ma_reverb_node* pReverbNode, float value)
+{
+    if (pReverbNode == NULL) {
+        return;
+    }
+
+    verblib_set_dry(&pReverbNode->reverb, value);
+}
+
+MA_API float ma_reverb_node_get_dry(const ma_reverb_node* pReverbNode)
+{
+    if (pReverbNode == NULL) {
+        return 0;
+    }
+
+    return verblib_get_dry(&pReverbNode->reverb);
+}
+
+MA_API void ma_reverb_node_set_mode(ma_reverb_node* pReverbNode, float value)
+{
+    if (pReverbNode == NULL) {
+        return;
+    }
+
+    verblib_set_mode(&pReverbNode->reverb, value);
+}
+
+MA_API float ma_reverb_node_get_mode(const ma_reverb_node* pReverbNode)
+{
+    if (pReverbNode == NULL) {
+        return 0;
+    }
+
+    return verblib_get_mode(&pReverbNode->reverb);
+}
+
 #endif  /* miniaudio_reverb_node_c */
