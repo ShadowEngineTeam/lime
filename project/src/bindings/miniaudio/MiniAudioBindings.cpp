@@ -25,6 +25,10 @@
 // sdk < 30 -> opensl, otherwise aaudio
 #define MA_AAUDIO_MIN_ANDROID_SDK_VERSION 30
 #endif
+#ifdef EMSCRIPTEN
+#define MA_ENABLE_AUDIO_WORKLETS
+#include <emscripten/threading.h>
+#endif
 #define MA_IMPLEMENTATION
 #include <miniaudio.h>
 #include <extras/resamplers/bsinc/miniaudio_bsinc.h>
@@ -80,6 +84,13 @@ namespace lime
 		ma_log_job_free(job);
 	}
 
+#ifdef EMSCRIPTEN
+	static void ma_log_job_run_posted(int data)
+	{
+		ma_log_job_run((void *)(intptr_t)data);
+	}
+#endif
+
 	void lime_ma_log_callback_proc(void *pUserData, ma_uint32 level, const char *pMessage)
 	{
 		AutoGCRoot *root = (AutoGCRoot *)pUserData;
@@ -101,6 +112,14 @@ namespace lime
 		job->root = root;
 		job->level = (int)level;
 		job->message = SDL_strdup(pMessage ? pMessage : "");
+
+#ifdef EMSCRIPTEN
+		if (!emscripten_is_main_browser_thread())
+		{
+			emscripten_audio_worklet_post_function_vi(EMSCRIPTEN_AUDIO_MAIN_THREAD, ma_log_job_run_posted, (int)(intptr_t)job);
+			return;
+		}
+#endif
 
 		if (!SDL_RunOnMainThread(ma_log_job_run, job, false))
 		{
