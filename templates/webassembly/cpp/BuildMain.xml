@@ -24,6 +24,7 @@
 		<flag value="-lidbfs.js" />
 		<flag value="--use-port=emdawnwebgpu" />
 		<flag value="-sDEFAULT_TO_CXX=1" />
+		<flag value="-sAUDIO_WORKLET=1" />
 
 	</target>
 

@@ -43,9 +43,29 @@
 		}
 
 		// bgfx renders with WebGPU only. It takes this device instead of requesting one itself, which would need Asyncify.
+		// Audio mixes on an AudioWorklet, which shares memory with the page, so the page has to be cross-origin isolated.
 		if (!window.isSecureContext)
 		{
 			unsupported ("WebGPU needs this page to be opened over HTTPS or from localhost.");
+		}
+		else if (!window.crossOriginIsolated)
+		{
+			if (!("serviceWorker" in navigator) || navigator.serviceWorker.controller)
+			{
+				unsupported ("This page could not be cross-origin isolated.");
+			}
+			else
+			{
+				navigator.serviceWorker.addEventListener ("controllerchange", function () { window.location.reload (); });
+				navigator.serviceWorker.register ("./isolation.js").then (function (registration)
+				{
+					if (registration.active) window.location.reload ();
+				}).catch (function (error)
+				{
+					console.error (error);
+					unsupported ("This page could not be cross-origin isolated.");
+				});
+			}
 		}
 		else if (!navigator.gpu)
 		{

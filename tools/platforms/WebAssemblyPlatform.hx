@@ -20,7 +20,7 @@ import sys.io.File;
 
 class WebAssemblyPlatform extends PlatformTarget
 {
-	private static final FLAGS:Array<String> = ["-Dwebassembly", "-Dwasm", "-Demscripten", "-Dstatic_link"];
+	private static final FLAGS:Array<String> = ["-Dwebassembly", "-Dwasm", "-Demscripten", "-Dstatic_link", "-DHXCPP_WASM_WORKERS"];
 
 	private var applicationDirectory:String;
 	private var outputFile:String;
