@@ -49,6 +49,11 @@
 		// finishes before SHOW_AFTER, so the text only appears when there is really something to wait for.
 		var SHOW_AFTER = 250;
 
+		function megabytes (bytes)
+		{
+			return (bytes / 1048576).toFixed (1) + " MB";
+		}
+
 		Module.instantiateWasm = function (imports, onInstance)
 		{
 			var url = "./::APP_FILE::.wasm";
@@ -58,8 +63,9 @@
 			{
 				if (!showing) return;
 
-				// With a Content-Encoding the length is the compressed size, which the bytes read here pass
-				setLoading ("Downloading WASM... " + (total > 0 ? Math.min (99, Math.floor (loaded * 100 / total)) + "%" : (loaded / 1048576).toFixed (1) + " MB"));
+				// The full size is left out when it is not known, as with a Content-Encoding, where the length is the
+				// compressed size and the bytes read here are not
+				setLoading ("Downloading WASM... " + megabytes (loaded) + (total > 0 ? " / " + megabytes (total) : ""));
 			}
 
 			var timer = setTimeout (function ()
