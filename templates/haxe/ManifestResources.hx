@@ -59,6 +59,11 @@ import sys.FileSystem;
 			rootPath = "assets/";
 			#elseif android
 			rootPath = "";
+			#elseif emscripten
+			// applicationDirectory is the virtual filesystem's "/" here, which a fetch would resolve against the
+			// server root. Without it the path stays relative to the page, so assets are found next to it
+			// (https://host/subfolder/assets/..) wherever the game is hosted
+			rootPath = "";
 			#else
 			rootPath = lime.system.System.applicationDirectory;
 			#end
