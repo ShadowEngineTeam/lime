@@ -102,8 +102,11 @@
 
 			<section if="emscripten">
 
-				<!-- WebGPU only, from the emdawnwebgpu port -->
+				<!-- Naming a renderer turns bgfx's per-platform defaults off, so both are named: WebGPU (from the
+				     emdawnwebgpu port) and WebGL 2 (OpenGL ES 3.0). Which one runs is picked at startup, see
+				     SDL_LIME_BGFX_RENDERER -->
 				<compilerflag value="-DBGFX_CONFIG_RENDERER_WEBGPU=1" />
+				<compilerflag value="-DBGFX_CONFIG_RENDERER_OPENGLES=30" />
 				<compilerflag value="--use-port=emdawnwebgpu" />
 
 			</section>

@@ -15,6 +15,10 @@
 #include <ui/Window.h>
 #include <vector>
 
+#if defined(EMSCRIPTEN)
+#include <emscripten.h>
+#endif
+
 namespace lime
 {
 	static SystemCursor currentCursor = DEFAULT;
@@ -25,6 +29,24 @@ namespace lime
 	{
 		std::vector<std::string> entries;
 		const char *table = SDL_GetHint("SDL_LIME_BGFX_RENDERER");
+
+#if defined(EMSCRIPTEN)
+		// There is no environment to set the hint in on the web, so the page can name the renderers as well,
+		// with Module.limeRenderer or ?renderer=webgl in its address. The hint still wins when it is set
+		std::string pageTable;
+
+		if (table == NULL)
+		{
+			const char *fromPage = emscripten_run_script_string(
+				"(Module['limeRenderer'] || new URLSearchParams(window.location.search).get('renderer') || '')");
+
+			if (fromPage != NULL && *fromPage != '\0')
+			{
+				pageTable = fromPage;
+				table = pageTable.c_str();
+			}
+		}
+#endif
 
 		if (table == NULL)
 			return entries;
@@ -182,6 +204,7 @@ namespace lime
 		{
 #if defined(EMSCRIPTEN)
 			choices.push_back({BGFXBindings::GetRendererType("webgpu"), "webgpu", false});
+			choices.push_back({BGFXBindings::GetRendererType("webgl"), "webgl", false});
 #elif defined(__APPLE__)
 			choices.push_back({BGFXBindings::GetRendererType("metal"), "metal", false});
 #else
