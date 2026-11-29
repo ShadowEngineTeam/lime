@@ -42,11 +42,46 @@
 			container.textContent = message;
 		}
 
-		// bgfx renders with WebGPU only. It takes this device instead of requesting one itself, which would need Asyncify.
+		// bgfx renders with WebGPU or WebGL 2. The renderer comes from SDL_LIME_BGFX_RENDERER, or from this page:
+		// "?renderer=webgl", or Module.limeRenderer = "webgl" above, a comma separated list is tried in order.
+		// Left out, WebGPU is tried first and WebGL 2 after it.
+		var requested = (new URLSearchParams (window.location.search).get ("renderer") || "").toLowerCase ();
+		if (requested) Module.limeRenderer = requested;
+
+		var names = (Module.limeRenderer || "").split (/[,;\s]+/).filter (function (name) { return name && name !== "auto"; });
+		var wantsWebGPU = names.length === 0 || names.indexOf ("webgpu") !== -1;
+
+		function start ()
+		{
+			var script = document.createElement ("script");
+			script.src = "./::APP_FILE::.js";
+			document.body.appendChild (script);
+		}
+
+		// WebGPU: bgfx takes this device instead of requesting one itself, which would need Asyncify.
+		// Without one, WebGPU does not start and bgfx moves on to the next renderer.
+		function requestDevice ()
+		{
+			if (!navigator.gpu) return Promise.reject (new Error ("This browser does not support WebGPU."));
+
+			return navigator.gpu.requestAdapter ({ powerPreference: "high-performance" }).then (function (adapter)
+			{
+				if (!adapter) throw new Error ("No WebGPU adapter");
+
+				var limits = {};
+				for (var key in adapter.limits)
+				{
+					if (typeof adapter.limits[key] === "number") limits[key] = adapter.limits[key];
+				}
+
+				return adapter.requestDevice ({ requiredFeatures: Array.from (adapter.features), requiredLimits: limits });
+			});
+		}
+
 		// Audio mixes on an AudioWorklet, which shares memory with the page, so the page has to be cross-origin isolated.
 		if (!window.isSecureContext)
 		{
-			unsupported ("WebGPU needs this page to be opened over HTTPS or from localhost.");
+			unsupported ("This page needs to be opened over HTTPS or from localhost.");
 		}
 		else if (!window.crossOriginIsolated)
 		{
@@ -67,35 +102,19 @@
 				});
 			}
 		}
-		else if (!navigator.gpu)
+		else if (!wantsWebGPU)
 		{
-			unsupported ("This browser does not support WebGPU.");
+			start ();
 		}
 		else
 		{
-			navigator.gpu.requestAdapter ({ powerPreference: "high-performance" }).then (function (adapter)
-			{
-				if (!adapter) throw new Error ("No WebGPU adapter");
-
-				var limits = {};
-				for (var key in adapter.limits)
-				{
-					if (typeof adapter.limits[key] === "number") limits[key] = adapter.limits[key];
-				}
-
-				return adapter.requestDevice ({ requiredFeatures: Array.from (adapter.features), requiredLimits: limits });
-			}).then (function (device)
+			requestDevice ().then (function (device)
 			{
 				Module.preinitializedWebGPUDevice = device;
-
-				var script = document.createElement ("script");
-				script.src = "./::APP_FILE::.js";
-				document.body.appendChild (script);
 			}).catch (function (error)
 			{
-				console.error (error);
-				unsupported ("This browser does not support WebGPU.");
-			});
+				console.warn (error);
+			}).then (start);
 		}
 	</script>
 

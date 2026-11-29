@@ -2268,6 +2268,11 @@ namespace lime
 			{"opengl", bgfx::RendererType::OpenGL},
 			{"opengles", bgfx::RendererType::OpenGLES},
 			{"webgpu", bgfx::RendererType::WebGPU},
+#if defined(EMSCRIPTEN)
+			// bgfx runs WebGL 2 as its OpenGL ES renderer
+			{"webgl", bgfx::RendererType::OpenGLES},
+			{"webgl2", bgfx::RendererType::OpenGLES},
+#endif
 			{"noop", bgfx::RendererType::Noop},
 		};
 
@@ -2294,7 +2299,11 @@ namespace lime
 
 		// bgfx's OpenGL names carry a version ("OpenGL 4.3"), and where it builds one GL renderer both share it
 		if (rendererType == bgfx::RendererType::OpenGL) return "OpenGL";
+#if defined(EMSCRIPTEN)
+		if (rendererType == bgfx::RendererType::OpenGLES) return "WebGL 2";
+#else
 		if (rendererType == bgfx::RendererType::OpenGLES) return "OpenGL ES";
+#endif
 
 		return bgfx::getRendererName((bgfx::RendererType::Enum)rendererType);
 	}
@@ -2527,12 +2536,16 @@ namespace lime
 			return false;
 		}
 
+#if !defined(EMSCRIPTEN)
+		// A browser does not let the page choose its device, and a machine without a GPU only has a
+		// software one (SwiftShader), which is better than no renderer
 		if (!software && isSoftwareDevice())
 		{
 			Shutdown();
 			SDL_SetError("the only %s device is a software one", GetRendererName(rendererType));
 			return false;
 		}
+#endif
 
 		return true;
 	}

@@ -23,6 +23,9 @@
 		<flag value="-sEXPORTED_RUNTIME_METHODS=['FS']" />
 		<flag value="-lidbfs.js" />
 		<flag value="--use-port=emdawnwebgpu" />
+		<flag value="-sMIN_WEBGL_VERSION=2" />
+		<flag value="-sMAX_WEBGL_VERSION=2" />
+		<flag value="-sGL_ENABLE_GET_PROC_ADDRESS=1" />
 		<flag value="-sDEFAULT_TO_CXX=1" />
 		<flag value="-sAUDIO_WORKLET=1" />
 
