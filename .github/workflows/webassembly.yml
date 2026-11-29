@@ -36,10 +36,6 @@ jobs:
         run: echo "HXCPP_COMPILE_CACHE=~/.hxcpp" >> $GITHUB_ENV
       - name: Configure Lime
         run: haxelib dev lime ${{ github.workspace }}
-      - name: Rebuild Lime tools
-        run: |
-          cd tools
-          haxe tools.hxml
       - name: Rebuild Lime
         run: haxelib run lime rebuild webassembly -release
       - name: Upload Artifact
