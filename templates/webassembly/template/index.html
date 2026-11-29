@@ -20,12 +20,14 @@
 		html,body { margin: 0; padding: 0; height: 100%; overflow: hidden; background: #000000; }
 		#content { background: #000000; width: 100%; height: 100%; color: #ffffff; font: 20px sans-serif; display: flex; align-items: center; justify-content: center; text-align: center; }
 		#canvas { position: absolute; top: 0; left: 0; outline: none; }
+		#status { position: absolute; z-index: 1; }
 	</style>
 
 </head>
 <body>
 
 	<div id="content">
+		<div id="status" hidden></div>
 		<canvas id="canvas" tabindex="-1" oncontextmenu="event.preventDefault ()"></canvas>
 	</div>
 
@@ -35,6 +37,87 @@
 		Module.setStatus = function (msg) { console.log (msg); };
 
 		var container = document.getElementById ("content");
+		var statusText = document.getElementById ("status");
+
+		function setLoading (text)
+		{
+			statusText.textContent = text || "";
+			statusText.hidden = !text;
+		}
+
+		// Downloads the .wasm ourselves so there is something to show while it comes in. A file the browser has cached
+		// finishes before SHOW_AFTER, so the text only appears when there is really something to wait for.
+		var SHOW_AFTER = 250;
+
+		Module.instantiateWasm = function (imports, onInstance)
+		{
+			var url = "./::APP_FILE::.wasm";
+			var loaded = 0, total = 0, showing = false, finished = false;
+
+			function update ()
+			{
+				if (!showing) return;
+
+				// With a Content-Encoding the length is the compressed size, which the bytes read here pass
+				setLoading ("Downloading WASM... " + (total > 0 ? Math.min (99, Math.floor (loaded * 100 / total)) + "%" : (loaded / 1048576).toFixed (1) + " MB"));
+			}
+
+			var timer = setTimeout (function ()
+			{
+				if (finished) return;
+				showing = true;
+				update ();
+			}, SHOW_AFTER);
+
+			fetch (url).then (function (response)
+			{
+				if (!response.ok) throw new Error ("HTTP " + response.status);
+
+				if (!response.body)
+				{
+					return response.arrayBuffer ().then (function (bytes) { return WebAssembly.instantiate (bytes, imports); });
+				}
+
+				if (!response.headers.get ("Content-Encoding")) total = +response.headers.get ("Content-Length") || 0;
+
+				var reader = response.body.getReader ();
+				var stream = new ReadableStream ({
+					pull: function (controller)
+					{
+						return reader.read ().then (function (result)
+						{
+							if (result.done)
+							{
+								if (showing) setLoading ("Compiling WASM...");
+								controller.close ();
+								return;
+							}
+
+							loaded += result.value.length;
+							update ();
+							controller.enqueue (result.value);
+						});
+					},
+					cancel: function (reason) { return reader.cancel (reason); }
+				});
+
+				return WebAssembly.instantiateStreaming (new Response (stream, { headers: { "Content-Type": "application/wasm" } }), imports);
+			}).then (function (result)
+			{
+				finished = true;
+				clearTimeout (timer);
+				setLoading ("");
+				onInstance (result.instance, result.module);
+			}).catch (function (error)
+			{
+				finished = true;
+				clearTimeout (timer);
+				console.error (error);
+				unsupported ("Could not download " + url.substr (2) + " (" + error.message + ").");
+			});
+
+			return {};
+		};
 
 		function unsupported (message)
 		{
