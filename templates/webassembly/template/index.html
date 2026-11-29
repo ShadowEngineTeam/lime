@@ -20,14 +20,22 @@
 		html,body { margin: 0; padding: 0; height: 100%; overflow: hidden; background: #000000; }
 		#content { background: #000000; width: 100%; height: 100%; color: #ffffff; font: 20px sans-serif; display: flex; align-items: center; justify-content: center; text-align: center; }
 		#canvas { position: absolute; top: 0; left: 0; outline: none; }
-		#status { position: absolute; z-index: 1; }
+		#status { position: absolute; z-index: 1; display: flex; flex-direction: column; align-items: center; gap: 14px; }
+		#status[hidden] { display: none; }
+		#statusBar { width: min(320px, 70vw); height: 6px; border-radius: 3px; background: #333333; overflow: hidden; }
+		#statusFill { width: 0; height: 100%; border-radius: 3px; background: #ffffff; }
+		#statusBar.indeterminate #statusFill { width: 35%; animation: statusSlide 1.1s ease-in-out infinite; }
+		@keyframes statusSlide { from { transform: translateX(-100%); } to { transform: translateX(290%); } }
 	</style>
 
 </head>
 <body>
 
 	<div id="content">
-		<div id="status" hidden></div>
+		<div id="status" hidden>
+			<div id="statusLabel"></div>
+			<div id="statusBar"><div id="statusFill"></div></div>
+		</div>
 		<canvas id="canvas" tabindex="-1" oncontextmenu="event.preventDefault ()"></canvas>
 	</div>
 
@@ -37,12 +45,27 @@
 		Module.setStatus = function (msg) { console.log (msg); };
 
 		var container = document.getElementById ("content");
-		var statusText = document.getElementById ("status");
+		var loadingBox = document.getElementById ("status");
+		var loadingLabel = document.getElementById ("statusLabel");
+		var loadingBar = document.getElementById ("statusBar");
+		var loadingFill = document.getElementById ("statusFill");
 
-		function setLoading (text)
+		// progress is 0 to 1, or left out for a bar that just keeps moving
+		function setLoading (text, progress)
 		{
-			statusText.textContent = text || "";
-			statusText.hidden = !text;
+			loadingBox.hidden = !text;
+			loadingLabel.textContent = text || "";
+
+			if (progress == null)
+			{
+				loadingBar.className = "indeterminate";
+				loadingFill.style.width = "";
+			}
+			else
+			{
+				loadingBar.className = "";
+				loadingFill.style.width = Math.min (1, progress) * 100 + "%";
+			}
 		}
 
 		// Downloads the .wasm ourselves so there is something to show while it comes in. A file the browser has cached
@@ -65,7 +88,7 @@
 
 				// The full size is left out when it is not known, as with a Content-Encoding, where the length is the
 				// compressed size and the bytes read here are not
-				setLoading ("Downloading WASM... " + megabytes (loaded) + (total > 0 ? " / " + megabytes (total) : ""));
+				setLoading ("Downloading WASM... " + megabytes (loaded) + (total > 0 ? " / " + megabytes (total) : ""), total > 0 ? loaded / total : null);
 			}
 
 			var timer = setTimeout (function ()
@@ -94,7 +117,7 @@
 						{
 							if (result.done)
 							{
-								if (showing) setLoading ("Compiling WASM...");
+								if (showing) setLoading ("Compiling WASM...", null);
 								controller.close ();
 								return;
 							}
