@@ -120,6 +120,16 @@ class AudioSource
 		__backend.stop();
 	}
 
+	public function addFilter(filter:AudioFilter):Bool
+	{
+		return __backend.addFilter(filter);
+	}
+
+	public function removeFilter(filter:AudioFilter):Void
+	{
+		__backend.removeFilter(filter);
+	}
+
 	/**
 		Returns the current peak level (0 to 1 for unclipped audio) this source outputs on `channel`,
 		after its gain, pan and pitch. It covers the last block the audio device mixed, about 10ms.
