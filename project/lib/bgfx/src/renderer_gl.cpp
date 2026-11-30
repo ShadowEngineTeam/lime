@@ -6028,6 +6028,10 @@ namespace bgfx { namespace gl
 
 		BX_TRACE("Program %d", m_id);
 		BX_TRACE("Attributes (%d):", activeAttribs);
+
+		m_intAttribMask  = 0;
+		m_uintAttribMask = 0;
+
 		for (int32_t ii = 0; ii < activeAttribs; ++ii)
 		{
 			GLint size;
@@ -6052,11 +6056,37 @@ namespace bgfx { namespace gl
 				GL_CHECK(glGetActiveAttrib(m_id, ii, maxLength + 1, NULL, &size, &type, name) );
 			}
 
+			const GLint loc = glGetAttribLocation(m_id, name);
+
 			BX_TRACE("\t%s %s is at location %d"
 				, glslTypeName(type)
 				, name
-				, glGetAttribLocation(m_id, name)
+				, loc
 				);
+
+			if (0 <= loc
+			&&  32 > loc)
+			{
+				switch (type)
+				{
+				case GL_INT:
+				case GL_INT_VEC2:
+				case GL_INT_VEC3:
+				case GL_INT_VEC4:
+					m_intAttribMask |= UINT32_C(1) << loc;
+					break;
+
+				case GL_UNSIGNED_INT:
+				case GL_UNSIGNED_INT_VEC2:
+				case GL_UNSIGNED_INT_VEC3:
+				case GL_UNSIGNED_INT_VEC4:
+					m_uintAttribMask |= UINT32_C(1) << loc;
+					break;
+
+				default:
+					break;
+				}
+			}
 		}
 
 		m_numPredefined = 0;
@@ -6371,8 +6401,12 @@ namespace bgfx { namespace gl
 			lazyEnableVertexAttribArray(loc);
 			GL_CHECK(glVertexAttribDivisor(loc, 0) );
 
+			// A float attribute needs glVertexAttribPointer even when the data is not floats, WebGL 2 rejects the draw otherwise
+			const bool integerInput = 0 != ( (m_intAttribMask|m_uintAttribMask) & (UINT32_C(1) << (loc & 31) ) );
+
 			if (!isFloat(type)
-			&&  !normalized)
+			&&  !normalized
+			&&  integerInput)
 			{
 				GL_CHECK(glVertexAttribIPointer(loc
 					, num
