@@ -87,6 +87,7 @@
 			<dependency name="QuartzCore.framework" />
 			<dependency name="Security.framework" />
 			<dependency name="UIKit.framework" />
+			<dependency name="VideoToolbox.framework" />
 
 			<config:ios class="Main.mm" />
 			<define name="HXCPP_IOS_MIN_VERSION" value="15.0" />
