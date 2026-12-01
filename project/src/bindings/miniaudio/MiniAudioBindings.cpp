@@ -44,9 +44,7 @@
 namespace lime
 {
 
-
-
-	value alloc_Vec3(ma_vec3f val)
+	value alloc_ma_vec3f(ma_vec3f val)
 	{
 		value result = alloc_array(3);
 		val_array_set_i(result, 0, alloc_float(val.x));
@@ -55,9 +53,35 @@ namespace lime
 		return result;
 	}
 
-	struct ma_log_job
+	struct ma_gc_root_state
 	{
 		AutoGCRoot *root;
+		SDL_AtomicInt refCount;
+	};
+
+	static void ma_gc_root_state_release(ma_gc_root_state *state)
+	{
+		if (SDL_AddAtomicInt(&state->refCount, -1) == 1)
+		{
+			delete state;
+		}
+	}
+
+	static void ma_gc_root_state_detach(ma_gc_root_state *state)
+	{
+		if (state)
+		{
+			delete state->root;
+
+			state->root = nullptr;
+
+			ma_gc_root_state_release(state);
+		}
+	}
+
+	struct ma_log_job
+	{
+		ma_gc_root_state *state;
 		int level;
 		char *message;
 	};
@@ -72,12 +96,17 @@ namespace lime
 	{
 		ma_log_job *job = (ma_log_job *)data;
 
-		value callback = job->root->get();
-
-		if (!val_is_null(callback))
+		if (job->state->root)
 		{
-			val_call2(callback, alloc_int(job->level), alloc_string(job->message));
+			value callback = job->state->root->get();
+
+			if (callback != NULL && !val_is_null(callback))
+			{
+				val_call2(callback, alloc_int(job->level), alloc_string(job->message));
+			}
 		}
+
+		ma_gc_root_state_release(job->state);
 
 		ma_log_job_free(job);
 	}
@@ -91,9 +120,9 @@ namespace lime
 
 	void lime_ma_log_callback_proc(void *pUserData, ma_uint32 level, const char *pMessage)
 	{
-		AutoGCRoot *root = (AutoGCRoot *)pUserData;
+		ma_gc_root_state *state = (ma_gc_root_state *)pUserData;
 
-		value callback = root ? root->get() : NULL;
+		value callback = (state && state->root) ? state->root->get() : NULL;
 
 		if (!callback || val_is_null(callback))
 		{
@@ -107,7 +136,9 @@ namespace lime
 			return;
 		}
 
-		job->root = root;
+		SDL_AddAtomicInt(&state->refCount, 1);
+
+		job->state = state;
 		job->level = (int)level;
 		job->message = SDL_strdup(pMessage ? pMessage : "");
 
@@ -121,7 +152,39 @@ namespace lime
 
 		if (!SDL_RunOnMainThread(ma_log_job_run, job, false))
 		{
+			ma_gc_root_state_release(job->state);
+
 			ma_log_job_free(job);
+		}
+	}
+
+	static void ma_log_uninit_and_detach(ma_log *log)
+	{
+		ma_gc_root_state *states[MA_MAX_LOG_CALLBACKS];
+
+		ma_uint32 count = 0;
+
+#ifndef MA_NO_THREADING
+		ma_mutex_lock(&log->lock);
+#endif
+
+		for (ma_uint32 i = 0; i < log->callbackCount; ++i)
+		{
+			if (log->callbacks[i].onLog == lime_ma_log_callback_proc)
+			{
+				states[count++] = (ma_gc_root_state *)log->callbacks[i].pUserData;
+			}
+		}
+
+#ifndef MA_NO_THREADING
+		ma_mutex_unlock(&log->lock);
+#endif
+
+		ma_log_uninit(log);
+
+		for (ma_uint32 i = 0; i < count; ++i)
+		{
+			ma_gc_root_state_detach(states[i]);
 		}
 	}
 
@@ -131,7 +194,7 @@ namespace lime
 
 		if (log)
 		{
-			ma_log_uninit(log);
+			ma_log_uninit_and_detach(log);
 
 			delete log;
 		}
@@ -157,7 +220,7 @@ namespace lime
 
 		if (log)
 		{
-			ma_log_uninit(log);
+			ma_log_uninit_and_detach(log);
 
 			free_abstract(pLog);
 
@@ -174,13 +237,17 @@ namespace lime
 			return MA_INVALID_ARGS;
 		}
 
-		AutoGCRoot *root = new AutoGCRoot(onLog);
+		ma_gc_root_state *state = new ma_gc_root_state();
 
-		ma_result result = ma_log_register_callback(log, ma_log_callback_init(lime_ma_log_callback_proc, root));
+		SDL_SetAtomicInt(&state->refCount, 1);
+
+		state->root = new AutoGCRoot(onLog);
+
+		ma_result result = ma_log_register_callback(log, ma_log_callback_init(lime_ma_log_callback_proc, state));
 
 		if (result != MA_SUCCESS)
 		{
-			delete root;
+			ma_gc_root_state_detach(state);
 		}
 
 		return result;
@@ -203,9 +270,9 @@ namespace lime
 
 		for (ma_uint32 i = 0; i < log->callbackCount; ++i)
 		{
-			AutoGCRoot *root = (AutoGCRoot *)log->callbacks[i].pUserData;
+			ma_gc_root_state *state = (ma_gc_root_state *)log->callbacks[i].pUserData;
 
-			if (root && root->get() == onLog)
+			if (state && state->root && state->root->get() == onLog)
 			{
 				callback = log->callbacks[i];
 				break;
@@ -220,12 +287,7 @@ namespace lime
 
 		if (result == MA_SUCCESS)
 		{
-			AutoGCRoot *root = (AutoGCRoot *)callback.pUserData;
-
-			if (root)
-			{
-				delete root;
-			}
+			ma_gc_root_state_detach((ma_gc_root_state *)callback.pUserData);
 		}
 
 		return result;
@@ -1950,7 +2012,7 @@ namespace lime
 
 	value lime_ma_engine_listener_get_position(value pEngine, int listenerIndex)
 	{
-		return alloc_Vec3(ma_engine_listener_get_position((ma_engine *)val_data(pEngine), listenerIndex));
+		return alloc_ma_vec3f(ma_engine_listener_get_position((ma_engine *)val_data(pEngine), listenerIndex));
 	}
 
 	void lime_ma_engine_listener_set_direction(value pEngine, int listenerIndex, double x, double y, double z)
@@ -1960,7 +2022,7 @@ namespace lime
 
 	value lime_ma_engine_listener_get_direction(value pEngine, int listenerIndex)
 	{
-		return alloc_Vec3(ma_engine_listener_get_direction((ma_engine *)val_data(pEngine), listenerIndex));
+		return alloc_ma_vec3f(ma_engine_listener_get_direction((ma_engine *)val_data(pEngine), listenerIndex));
 	}
 
 	void lime_ma_engine_listener_set_velocity(value pEngine, int listenerIndex, double x, double y, double z)
@@ -1970,7 +2032,7 @@ namespace lime
 
 	value lime_ma_engine_listener_get_velocity(value pEngine, int listenerIndex)
 	{
-		return alloc_Vec3(ma_engine_listener_get_velocity((ma_engine *)val_data(pEngine), listenerIndex));
+		return alloc_ma_vec3f(ma_engine_listener_get_velocity((ma_engine *)val_data(pEngine), listenerIndex));
 	}
 
 	void lime_ma_engine_listener_set_cone(value pEngine, int listenerIndex, double innerAngleInRadians, double outerAngleInRadians, double outerGain)
@@ -1984,7 +2046,7 @@ namespace lime
 
 		ma_engine_listener_get_cone((ma_engine *)val_data(pEngine), listenerIndex, &(result.x), &(result.y), &(result.z));
 
-		return alloc_Vec3(result);
+		return alloc_ma_vec3f(result);
 	}
 
 	void lime_ma_engine_listener_set_world_up(value pEngine, int listenerIndex, double x, double y, double z)
@@ -1994,7 +2056,7 @@ namespace lime
 
 	value lime_ma_engine_listener_get_world_up(value pEngine, int listenerIndex)
 	{
-		return alloc_Vec3(ma_engine_listener_get_world_up((ma_engine *)val_data(pEngine), listenerIndex));
+		return alloc_ma_vec3f(ma_engine_listener_get_world_up((ma_engine *)val_data(pEngine), listenerIndex));
 	}
 
 	void lime_ma_engine_listener_set_enabled(value pEngine, int listenerIndex, bool isEnabled)
@@ -2007,110 +2069,155 @@ namespace lime
 		return ma_engine_listener_is_enabled((ma_engine *)val_data(pEngine), listenerIndex);
 	}
 
-	// Per-sound state shared with the audio thread. The audio thread never calls into Haxe:
-	// taps are written here in C and the end of a sound is only counted, then picked up on
-	// the main thread with lime_ma_sound_take_at_end. Calling into Haxe from the audio
-	// thread made it wait on the GC, so audio stopped whenever the game lagged, popped
-	// during collections and could deadlock against the main thread.
-	struct ma_sound_notifications_gc_roots
+	struct ma_sound_tap_list
 	{
-		ma_spinlock tapLock;
-		std::vector<ma_audio_ring_buffer *> preTaps;
-		std::vector<ma_audio_ring_buffer *> postTaps;
-		std::atomic<int> atEndCount;
+		ma_spinlock lock;
+		ma_audio_ring_buffer *ringBuffers[8];
+		ma_uint32 count;
 	};
 
-	static void ma_sound_write_taps(ma_sound_notifications_gc_roots *state, std::vector<ma_audio_ring_buffer *> &taps, float *pFrames, ma_uint64 frameCount)
+	struct ma_sound_notifications_data
 	{
-		ma_spinlock_lock(&state->tapLock);
+		ma_gc_root_state *atEnd;
+		ma_sound_tap_list preTaps;
+		ma_sound_tap_list postTaps;
+	};
 
-		for (ma_audio_ring_buffer *ringBuffer : taps)
+	static void ma_sound_tap_list_write(ma_sound_tap_list *tapList, const float *pFrames, ma_uint64 frameCount)
+	{
+		ma_spinlock_lock(&tapList->lock);
+
+		for (ma_uint32 i = 0; i < tapList->count; i++)
 		{
 			ma_uint32 framesWritten = 0;
-			ma_audio_ring_buffer_write_pcm_frames(ringBuffer, pFrames, (ma_uint32)frameCount, &framesWritten);
+
+			ma_audio_ring_buffer_write_pcm_frames(tapList->ringBuffers[i], (void *)pFrames, (ma_uint32)frameCount, &framesWritten);
 		}
 
-		ma_spinlock_unlock(&state->tapLock);
+		ma_spinlock_unlock(&tapList->lock);
 	}
 
-	void ma_sound_notifications_on_at_end(void *pUserData, ma_sound *pSound)
+	static bool ma_sound_tap_list_add(ma_sound_tap_list *tapList, ma_audio_ring_buffer *ringBuffer)
 	{
-		((ma_sound_notifications_gc_roots *)pUserData)->atEndCount.fetch_add(1);
-	}
+		bool added = false;
 
-	void ma_sound_notifications_on_pre_process(void *pUserData, ma_sound *pSound, float *pFrames, ma_uint64 frameCount)
-	{
-		ma_sound_notifications_gc_roots *state = (ma_sound_notifications_gc_roots *)pUserData;
+		ma_spinlock_lock(&tapList->lock);
 
-		if (!state->preTaps.empty())
-			ma_sound_write_taps(state, state->preTaps, pFrames, frameCount);
-	}
-
-	void ma_sound_notifications_on_process(void *pUserData, ma_sound *pSound, float *pFrames, ma_uint64 frameCount)
-	{
-		ma_sound_notifications_gc_roots *state = (ma_sound_notifications_gc_roots *)pUserData;
-
-		if (!state->postTaps.empty())
-			ma_sound_write_taps(state, state->postTaps, pFrames, frameCount);
-	}
-
-	void lime_ma_sound_add_ring_buffer(value pSound, value pRingBuffer, bool post)
-	{
-		ma_sound *sound = (ma_sound *)val_data(pSound);
-		ma_audio_ring_buffer *ringBuffer = (ma_audio_ring_buffer *)val_data(pRingBuffer);
-
-		if (!sound || !ringBuffer || !sound->notifications.pUserData)
-			return;
-
-		ma_sound_notifications_gc_roots *state = (ma_sound_notifications_gc_roots *)sound->notifications.pUserData;
-		std::vector<ma_audio_ring_buffer *> &taps = post ? state->postTaps : state->preTaps;
-
-		ma_spinlock_lock(&state->tapLock);
-
-		bool found = false;
-
-		for (ma_audio_ring_buffer *tap : taps)
-			found = found || tap == ringBuffer;
-
-		if (!found)
-			taps.push_back(ringBuffer);
-
-		ma_spinlock_unlock(&state->tapLock);
-	}
-
-	void lime_ma_sound_remove_ring_buffer(value pSound, value pRingBuffer, bool post)
-	{
-		ma_sound *sound = (ma_sound *)val_data(pSound);
-		ma_audio_ring_buffer *ringBuffer = (ma_audio_ring_buffer *)val_data(pRingBuffer);
-
-		if (!sound || !ringBuffer || !sound->notifications.pUserData)
-			return;
-
-		ma_sound_notifications_gc_roots *state = (ma_sound_notifications_gc_roots *)sound->notifications.pUserData;
-		std::vector<ma_audio_ring_buffer *> &taps = post ? state->postTaps : state->preTaps;
-
-		ma_spinlock_lock(&state->tapLock);
-
-		for (size_t i = 0; i < taps.size(); i++)
+		for (ma_uint32 i = 0; i < tapList->count; i++)
 		{
-			if (taps[i] == ringBuffer)
+			if (tapList->ringBuffers[i] == ringBuffer)
 			{
-				taps.erase(taps.begin() + i);
+				added = true;
+
 				break;
 			}
 		}
 
-		ma_spinlock_unlock(&state->tapLock);
+		if (!added && tapList->count < 8)
+		{
+			tapList->ringBuffers[tapList->count++] = ringBuffer;
+
+			added = true;
+		}
+
+		ma_spinlock_unlock(&tapList->lock);
+
+		return added;
 	}
 
-	int lime_ma_sound_take_at_end(value pSound)
+	static ma_uint32 ma_sound_tap_list_remove(ma_sound_tap_list *tapList, ma_audio_ring_buffer *ringBuffer)
 	{
-		ma_sound *sound = (ma_sound *)val_data(pSound);
+		ma_spinlock_lock(&tapList->lock);
 
-		if (!sound || !sound->notifications.pUserData)
-			return 0;
+		for (ma_uint32 i = 0; i < tapList->count; i++)
+		{
+			if (tapList->ringBuffers[i] == ringBuffer)
+			{
+				tapList->ringBuffers[i] = tapList->ringBuffers[--tapList->count];
 
-		return ((ma_sound_notifications_gc_roots *)sound->notifications.pUserData)->atEndCount.exchange(0);
+				break;
+			}
+		}
+
+		ma_uint32 count = tapList->count;
+
+		ma_spinlock_unlock(&tapList->lock);
+
+		return count;
+	}
+
+	struct ma_sound_on_at_end_job
+	{
+		ma_gc_root_state *state;
+		ma_sound *pSound;
+	};
+
+	static void ma_sound_notifications_on_at_end_job_run(void *data)
+	{
+		ma_sound_on_at_end_job *job = (ma_sound_on_at_end_job *)data;
+
+		if (job->state->root)
+		{
+			value callback = job->state->root->get();
+
+			if (callback != NULL && !val_is_null(callback))
+			{
+				val_call0(callback);
+			}
+		}
+
+		ma_gc_root_state_release(job->state);
+
+		SDL_free(job);
+	}
+
+	void ma_sound_notifications_on_at_end(void *pUserData, ma_sound *pSound)
+	{
+		ma_sound_notifications_data *data = (ma_sound_notifications_data *)pUserData;
+
+		if (!data || !data->atEnd)
+		{
+			return;
+		}
+
+		ma_sound_on_at_end_job *job = (ma_sound_on_at_end_job *)SDL_malloc(sizeof(ma_sound_on_at_end_job));
+
+		if (!job)
+		{
+			return;
+		}
+
+		SDL_AddAtomicInt(&data->atEnd->refCount, 1);
+
+		job->state = data->atEnd;
+		job->pSound = pSound;
+
+		if (!SDL_RunOnMainThread(ma_sound_notifications_on_at_end_job_run, job, false))
+		{
+			ma_gc_root_state_release(job->state);
+
+			SDL_free(job);
+		}
+	}
+
+	void ma_sound_notifications_on_pre_process(void *pUserData, ma_sound *pSound, float *pFrames, ma_uint64 frameCount)
+	{
+		ma_sound_notifications_data *data = (ma_sound_notifications_data *)pUserData;
+
+		if (data)
+		{
+			ma_sound_tap_list_write(&data->preTaps, pFrames, frameCount);
+		}
+	}
+
+	void ma_sound_notifications_on_process(void *pUserData, ma_sound *pSound, float *pFrames, ma_uint64 frameCount)
+	{
+		ma_sound_notifications_data *data = (ma_sound_notifications_data *)pUserData;
+
+		if (data)
+		{
+			ma_sound_tap_list_write(&data->postTaps, pFrames, frameCount);
+		}
 	}
 
 	void gc_ma_sound(value handle)
@@ -2119,13 +2226,15 @@ namespace lime
 
 		if (sound)
 		{
-			ma_sound_notifications_gc_roots *gc_roots = (ma_sound_notifications_gc_roots *)sound->notifications.pUserData;
+			ma_sound_notifications_data *data = (ma_sound_notifications_data *)sound->notifications.pUserData;
 
 			ma_sound_uninit(sound);
 
-			if (gc_roots)
+			if (data)
 			{
-				delete gc_roots;
+				ma_gc_root_state_detach(data->atEnd);
+
+				delete data;
 			}
 
 			delete sound;
@@ -2160,17 +2269,29 @@ namespace lime
 		config.loopPointBegInPCMFrames = (ma_uint64)val_int64(loopPointBegInPCMFrames);
 		config.loopPointEndInPCMFrames = val_is_null(loopPointEndInPCMFrames) ? ~((ma_uint64)0) : (ma_uint64)val_int64(loopPointEndInPCMFrames);
 
+		value pNotifications = val_field(pConfig, val_id("pNotifications"));
+
 		ma_sound_notifications notifications = ma_sound_notifications_init();
 
-		ma_sound_notifications_gc_roots *gc_roots = new ma_sound_notifications_gc_roots();
+		ma_sound_notifications_data *data = new ma_sound_notifications_data();
 
-		ma_spinlock_unlock(&gc_roots->tapLock);
-		gc_roots->atEndCount.store(0);
+		if (!val_is_null(pNotifications))
+		{
+			value onAtEnd = val_field(pNotifications, val_id("onAtEnd"));
 
-		notifications.onAtEnd = ma_sound_notifications_on_at_end;
-		notifications.onPreProcess = ma_sound_notifications_on_pre_process;
-		notifications.onProcess = ma_sound_notifications_on_process;
-		notifications.pUserData = gc_roots;
+			if (!val_is_null(onAtEnd))
+			{
+				notifications.onAtEnd = ma_sound_notifications_on_at_end;
+
+				data->atEnd = new ma_gc_root_state();
+
+				SDL_SetAtomicInt(&data->atEnd->refCount, 1);
+
+				data->atEnd->root = new AutoGCRoot(onAtEnd);
+			}
+		}
+
+		notifications.pUserData = data;
 
 		config.pNotifications = &notifications;
 
@@ -2180,9 +2301,11 @@ namespace lime
 
 		if (result != MA_SUCCESS)
 		{
-			if (gc_roots)
+			if (data)
 			{
-				delete gc_roots;
+				ma_gc_root_state_detach(data->atEnd);
+
+				delete data;
 			}
 
 			delete sound;
@@ -2199,13 +2322,15 @@ namespace lime
 
 		if (sound)
 		{
-			ma_sound_notifications_gc_roots *gc_roots = (ma_sound_notifications_gc_roots *)sound->notifications.pUserData;
+			ma_sound_notifications_data *data = (ma_sound_notifications_data *)sound->notifications.pUserData;
 
 			ma_sound_uninit(sound);
 
-			if (gc_roots)
+			if (data)
 			{
-				delete gc_roots;
+				ma_gc_root_state_detach(data->atEnd);
+
+				delete data;
 			}
 
 			free_abstract(pSound);
@@ -2214,27 +2339,64 @@ namespace lime
 		}
 	}
 
-	void lime_ma_sound_set_on_pre_process_enabled(value pSound, bool enabled)
+	bool lime_ma_sound_add_tap(value pSound, value pRingBuffer, bool isPost)
 	{
 		ma_sound *sound = (ma_sound *)val_data(pSound);
 
-		ma_sound_notifications_gc_roots *gc_roots = (ma_sound_notifications_gc_roots *)sound->notifications.pUserData;
+		ma_audio_ring_buffer *ringBuffer = (ma_audio_ring_buffer *)val_data(pRingBuffer);
 
-		if (gc_roots)
+		if (!sound || !ringBuffer)
 		{
-			sound->notifications.onPreProcess = enabled ? ma_sound_notifications_on_pre_process : NULL;
+			return false;
 		}
+
+		ma_sound_notifications_data *data = (ma_sound_notifications_data *)sound->notifications.pUserData;
+
+		if (!data || !ma_sound_tap_list_add(isPost ? &data->postTaps : &data->preTaps, ringBuffer))
+		{
+			return false;
+		}
+
+		if (isPost)
+		{
+			sound->notifications.onProcess = ma_sound_notifications_on_process;
+		}
+		else
+		{
+			sound->notifications.onPreProcess = ma_sound_notifications_on_pre_process;
+		}
+
+		return true;
 	}
 
-	void lime_ma_sound_set_on_process_enabled(value pSound, bool enabled)
+	void lime_ma_sound_remove_tap(value pSound, value pRingBuffer, bool isPost)
 	{
 		ma_sound *sound = (ma_sound *)val_data(pSound);
 
-		ma_sound_notifications_gc_roots *gc_roots = (ma_sound_notifications_gc_roots *)sound->notifications.pUserData;
+		ma_audio_ring_buffer *ringBuffer = (ma_audio_ring_buffer *)val_data(pRingBuffer);
 
-		if (gc_roots)
+		if (!sound || !ringBuffer)
 		{
-			sound->notifications.onProcess = enabled ? ma_sound_notifications_on_process : NULL;
+			return;
+		}
+
+		ma_sound_notifications_data *data = (ma_sound_notifications_data *)sound->notifications.pUserData;
+
+		if (!data)
+		{
+			return;
+		}
+
+		if (ma_sound_tap_list_remove(isPost ? &data->postTaps : &data->preTaps, ringBuffer) == 0)
+		{
+			if (isPost)
+			{
+				sound->notifications.onProcess = NULL;
+			}
+			else
+			{
+				sound->notifications.onPreProcess = NULL;
+			}
 		}
 	}
 
@@ -2355,7 +2517,7 @@ namespace lime
 
 	value lime_ma_sound_get_direction_to_listener(value pSound)
 	{
-		return alloc_Vec3(ma_sound_get_direction_to_listener((ma_sound *)val_data(pSound)));
+		return alloc_ma_vec3f(ma_sound_get_direction_to_listener((ma_sound *)val_data(pSound)));
 	}
 
 	void lime_ma_sound_set_position(value pSound, double x, double y, double z)
@@ -2365,7 +2527,7 @@ namespace lime
 
 	value lime_ma_sound_get_position(value pSound)
 	{
-		return alloc_Vec3(ma_sound_get_position((ma_sound *)val_data(pSound)));
+		return alloc_ma_vec3f(ma_sound_get_position((ma_sound *)val_data(pSound)));
 	}
 
 	void lime_ma_sound_set_direction(value pSound, double x, double y, double z)
@@ -2375,7 +2537,7 @@ namespace lime
 
 	value lime_ma_sound_get_direction(value pSound)
 	{
-		return alloc_Vec3(ma_sound_get_direction((ma_sound *)val_data(pSound)));
+		return alloc_ma_vec3f(ma_sound_get_direction((ma_sound *)val_data(pSound)));
 	}
 
 	void lime_ma_sound_set_velocity(value pSound, double x, double y, double z)
@@ -2385,7 +2547,7 @@ namespace lime
 
 	value lime_ma_sound_get_velocity(value pSound)
 	{
-		return alloc_Vec3(ma_sound_get_velocity((ma_sound *)val_data(pSound)));
+		return alloc_ma_vec3f(ma_sound_get_velocity((ma_sound *)val_data(pSound)));
 	}
 
 	void lime_ma_sound_set_attenuation_model(value pSound, int attenuationModel)
@@ -2499,7 +2661,7 @@ namespace lime
 
 		ma_sound_get_cone((ma_sound *)val_data(pSound), &(result.x), &(result.y), &(result.z));
 
-		return alloc_Vec3(result);
+		return alloc_ma_vec3f(result);
 	}
 
 	void lime_ma_sound_set_doppler_factor(value pSound, double dopplerFactor)
@@ -2766,9 +2928,6 @@ namespace lime
 	DEFINE_PRIME1v(lime_ma_hishelf_node_uninit);
 	DEFINE_PRIME2(lime_ma_delay_node_init);
 	DEFINE_PRIME1v(lime_ma_delay_node_uninit);
-	DEFINE_PRIME1(lime_ma_peak_meter_node_init);
-	DEFINE_PRIME1v(lime_ma_peak_meter_node_uninit);
-	DEFINE_PRIME2(lime_ma_peak_meter_node_get_peak);
 	DEFINE_PRIME2v(lime_ma_delay_node_set_decay);
 	DEFINE_PRIME1(lime_ma_delay_node_get_decay);
 	DEFINE_PRIME2(lime_ma_reverb_node_init);
@@ -2786,6 +2945,9 @@ namespace lime
 	DEFINE_PRIME2v(lime_ma_reverb_node_set_mode);
 	DEFINE_PRIME1(lime_ma_reverb_node_get_mode);
 	DEFINE_PRIME1(lime_ma_engine_init);
+	DEFINE_PRIME1(lime_ma_peak_meter_node_init);
+	DEFINE_PRIME1v(lime_ma_peak_meter_node_uninit);
+	DEFINE_PRIME2(lime_ma_peak_meter_node_get_peak);
 	DEFINE_PRIME1v(lime_ma_engine_uninit);
 	DEFINE_PRIME3(lime_ma_engine_read_pcm_frames);
 	DEFINE_PRIME1(lime_ma_engine_get_node_graph);
@@ -2820,15 +2982,12 @@ namespace lime
 	DEFINE_PRIME2(lime_ma_engine_listener_is_enabled);
 	DEFINE_PRIME2(lime_ma_sound_init);
 	DEFINE_PRIME1v(lime_ma_sound_uninit);
-	DEFINE_PRIME2v(lime_ma_sound_set_on_pre_process_enabled);
-	DEFINE_PRIME2v(lime_ma_sound_set_on_process_enabled);
+	DEFINE_PRIME3(lime_ma_sound_add_tap);
+	DEFINE_PRIME3v(lime_ma_sound_remove_tap);
 	DEFINE_PRIME1(lime_ma_sound_get_engine);
 	DEFINE_PRIME1(lime_ma_sound_get_data_source);
 	DEFINE_PRIME1(lime_ma_sound_start);
 	DEFINE_PRIME1(lime_ma_sound_stop);
-	DEFINE_PRIME3v(lime_ma_sound_add_ring_buffer);
-	DEFINE_PRIME3v(lime_ma_sound_remove_ring_buffer);
-	DEFINE_PRIME1(lime_ma_sound_take_at_end);
 	DEFINE_PRIME2(lime_ma_sound_stop_with_fade_in_pcm_frames);
 	DEFINE_PRIME2(lime_ma_sound_stop_with_fade_in_milliseconds);
 	DEFINE_PRIME1v(lime_ma_sound_reset_start_time);

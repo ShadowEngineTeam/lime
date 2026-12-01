@@ -32,17 +32,19 @@ abstract MASound(MANode) from MANode to MANode
 		#end
 	}
 
-	public function set_on_pre_process_enabled(enabled:Bool):Void
+	public function add_tap(pRingBuffer:MAAudioRingBuffer, inPost:Bool):Bool
 	{
 		#if (lime_cffi && lime_miniaudio && !macro)
-		NativeCFFI.lime_ma_sound_set_on_pre_process_enabled(this, enabled);
+		return NativeCFFI.lime_ma_sound_add_tap(this, pRingBuffer, inPost);
+		#else
+		return false;
 		#end
 	}
 
-	public function set_on_process_enabled(enabled:Bool):Void
+	public function remove_tap(pRingBuffer:MAAudioRingBuffer, inPost:Bool):Void
 	{
 		#if (lime_cffi && lime_miniaudio && !macro)
-		NativeCFFI.lime_ma_sound_set_on_process_enabled(this, enabled);
+		NativeCFFI.lime_ma_sound_remove_tap(this, pRingBuffer, inPost);
 		#end
 	}
 
@@ -533,37 +535,6 @@ abstract MASound(MANode) from MANode to MANode
 		NativeCFFI.lime_ma_sound_set_stop_time_with_fade_in_milliseconds(this,
 			{high: stopAbsoluteGlobalTimeInMilliseconds.high, low: stopAbsoluteGlobalTimeInMilliseconds.low},
 			{high: fadeLengthInMilliseconds.high, low: fadeLengthInMilliseconds.low});
-		#end
-	}
-
-	/**
-		Copies this sound's frames into `ringBuffer` on the audio thread, before (`post == false`) or
-		after (`post == true`) its volume, pan and pitch. No Haxe code runs on the audio thread.
-	**/
-	public function add_ring_buffer(ringBuffer:MAAudioRingBuffer, post:Bool):Void
-	{
-		#if (lime_cffi && lime_miniaudio && !macro)
-		NativeCFFI.lime_ma_sound_add_ring_buffer(this, ringBuffer, post);
-		#end
-	}
-
-	public function remove_ring_buffer(ringBuffer:MAAudioRingBuffer, post:Bool):Void
-	{
-		#if (lime_cffi && lime_miniaudio && !macro)
-		NativeCFFI.lime_ma_sound_remove_ring_buffer(this, ringBuffer, post);
-		#end
-	}
-
-	/**
-		Returns how many times this sound reached its end since the last call, and resets the count.
-		The audio thread only counts the end, so this is polled from the main thread.
-	**/
-	public function take_at_end():Int
-	{
-		#if (lime_cffi && lime_miniaudio && !macro)
-		return NativeCFFI.lime_ma_sound_take_at_end(this);
-		#else
-		return 0;
 		#end
 	}
 
