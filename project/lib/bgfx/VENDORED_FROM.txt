@@ -44,3 +44,8 @@ Local changes on top of that commit (keep them when re-vendoring):
   the buffer map in a loop. The browser only maps a buffer after control returns to its event loop, so the
   loop never ended and froze the page. The map callback (AllowSpontaneous there) copies the data and frees
   its own state when it fires, a frame or two later, like the frame number bgfx::read returns says.
+
+Cherry-picked from FunkinCrew/bgfx funkin on top of that commit (keep them when re-vendoring):
+- fe03fe3c metal: check if addPresentedHandler is available otherwise release the semaphore directly
+- 56de5069 shaderc/HLSL: load D3DCompiler in a thread safe way (its recompile hunk adapted to the older
+  output.c_str() call here)

@@ -2098,13 +2098,22 @@ static_assert(BX_COUNTOF(s_accessNames) == Access::Count, "Invalid s_accessNames
 						presentCommandBuffer->presentDrawable(drawable);
 
 						bx::Semaphore* presentSemaphore = &frameBuffer.m_swapChain->m_presentSemaphore;
-						drawable->addPresentedHandler(
-							MTL::DrawablePresentedHandlerFunction(
-								[presentSemaphore](MTL::Drawable*)
-								{
-									presentSemaphore->post();
-								})
-							);
+
+						static const SEL addPresentedHandlerSel = sel_registerName("addPresentedHandler:");
+						if (MtlObjAccess::send<bool>(drawable, sel_registerName("respondsToSelector:"), addPresentedHandlerSel) )
+						{
+							drawable->addPresentedHandler(
+								MTL::DrawablePresentedHandlerFunction(
+									[presentSemaphore](MTL::Drawable*)
+									{
+										presentSemaphore->post();
+									})
+								);
+						}
+						else
+						{
+							presentSemaphore->post();
+						}
 
 						MTL_RELEASE_DEFERRED(frameBuffer.m_swapChain->m_drawable);
 					}

@@ -21,6 +21,7 @@
 #	include <d3dcompiler.h>
 #	include <d3d11shader.h>
 #endif // BX_PLATFORM_LINUX || BX_PLATFORM_OSX
+#include <bx/mutex.h>
 #include <bx/os.h>
 
 #include "../../src/shader.h"
@@ -90,12 +91,17 @@ namespace bgfx { namespace hlsl
 
 	static const D3DCompiler* s_compiler = NULL;
 
+	static bx::Mutex s_compilerMutex;
+	static uint32_t s_compilerRefCount = 0;
+
 #if BX_PLATFORM_WINDOWS
 	static void* s_d3dcompilerdll = NULL;
 #endif // BX_PLATFORM_WINDOWS
 
 	const D3DCompiler* load(bx::WriterI* _messageWriter)
 	{
+		bx::MutexScope lock(s_compilerMutex);
+
 #if BX_PLATFORM_LINUX || BX_PLATFORM_OSX
 		BX_TRACE("Using d3d4linux for HLSL compilation (Wine-based D3DCompiler).");
 
@@ -140,10 +146,13 @@ namespace bgfx { namespace hlsl
 		D3DDisassemble = (PFN_D3D_DISASSEMBLE )&d3d4linux::disassemble;
 		D3DStripShader = (PFN_D3D_STRIP_SHADER)&d3d4linux::strip_shader;
 
-		return &s_d3dcompiler[0];
+		++s_compilerRefCount;
+		s_compiler = &s_d3dcompiler[0];
+		return s_compiler;
 #else
 		if (NULL != s_d3dcompilerdll)
 		{
+			++s_compilerRefCount;
 			return s_compiler;
 		}
 
@@ -180,7 +189,9 @@ namespace bgfx { namespace hlsl
 				BX_TRACE("Loaded %s compiler (%s).", compiler->fileName, filePath);
 			}
 
-			return compiler;
+			++s_compilerRefCount;
+			s_compiler = compiler;
+			return s_compiler;
 		}
 
 		bx::write(_messageWriter, &messageErr, "Error: Unable to open D3DCompiler_*.dll shader compiler.\n");
@@ -190,6 +201,14 @@ namespace bgfx { namespace hlsl
 
 	void unload()
 	{
+		bx::MutexScope lock(s_compilerMutex);
+
+		if (0 == s_compilerRefCount
+		||  0 != --s_compilerRefCount)
+		{
+			return;
+		}
+
 #if BX_PLATFORM_WINDOWS
 		if (NULL != s_d3dcompilerdll)
 		{
@@ -625,8 +644,7 @@ namespace bgfx { namespace hlsl
 		profileAndType[0] = (_options.shaderType == 'f') ? 'p' : _options.shaderType;
 		bx::strCat(profileAndType, BX_COUNTOF(profileAndType), profile);
 
-		s_compiler = load(_messageWriter);
-		if (NULL == s_compiler)
+		if (NULL == load(_messageWriter) )
 		{
 			bx::write(_messageWriter, &messageErr, "Error: Unabled to load D3D compiler!\n");
 			return false;
@@ -725,6 +743,7 @@ namespace bgfx { namespace hlsl
 			printCode(_code.c_str(), line, start, end, column);
 			bx::write(_messageWriter, &messageErr, "Error: D3DCompile failed 0x%08x `%s`\n", (uint32_t)hr, log);
 			errorMsg->Release();
+			unload();
 			return false;
 		}
 
@@ -787,6 +806,7 @@ namespace bgfx { namespace hlsl
 				}
 
 				// recompile with the unused uniforms converted to statics
+				unload();
 				return compile(_options, _version, output.c_str(), _shaderWriter, _messageWriter, false);
 			}
 		}
