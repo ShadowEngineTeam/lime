@@ -22,6 +22,20 @@ class WebAssemblyPlatform extends PlatformTarget
 {
 	private static final FLAGS:Array<String> = ["-Dwebassembly", "-Dwasm", "-Demscripten", "-Dstatic_link", "-DHXCPP_WASM_WORKERS"];
 
+	/**
+		The flags for hxcpp. HXCPP_WASM_PTHREADS builds with real threads, from the command line or a project's
+		haxedef, and everything has to be built with it, the native libraries too, so `lime rebuild` needs it as well.
+	**/
+	private function getFlags():Array<String>
+	{
+		var flags:Array<String> = FLAGS.copy();
+
+		if (project.defines.exists("HXCPP_WASM_PTHREADS") || project.haxedefs.exists("HXCPP_WASM_PTHREADS"))
+			flags.push("-DHXCPP_WASM_PTHREADS");
+
+		return flags;
+	}
+
 	private var applicationDirectory:String;
 	private var outputFile:String;
 
@@ -68,7 +82,7 @@ class WebAssemblyPlatform extends PlatformTarget
 		if (noOutput)
 			return;
 
-		var flags:Array<String> = FLAGS.concat(["-DEMSDK=" + sdkPath]);
+		var flags:Array<String> = getFlags().concat(["-DEMSDK=" + sdkPath]);
 
 		CPPHelper.compile(project, targetDirectory + "/obj", flags);
 		CPPHelper.compile(project, targetDirectory + "/obj", flags, "BuildMain.xml");
@@ -129,7 +143,7 @@ class WebAssemblyPlatform extends PlatformTarget
 	public override function rebuild():Void
 	{
 		var sdkPath:String = getSDKPath();
-		var commands:Array<String> = FLAGS.copy();
+		var commands:Array<String> = getFlags();
 
 		if (sdkPath != null)
 		{
