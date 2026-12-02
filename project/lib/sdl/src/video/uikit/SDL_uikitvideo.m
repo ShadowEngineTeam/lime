@@ -156,13 +156,11 @@ CGFloat UIKit_GetPixelScale(UIScreen *screen)
     return 2.0;
 #else
     CGFloat scale = screen.nativeScale;
-    const char *hint = SDL_GetHint(SDL_HINT_IOS_MAX_PIXEL_SCALE);
+    const char *hint = SDL_GetHint(SDL_HINT_IOS_RENDER_SCALE);
 
     if (hint && *hint) {
-        const CGFloat maxScale = (CGFloat)SDL_atof(hint);
-        if (maxScale >= 1.0 && maxScale < scale) {
-            scale = maxScale;
-        }
+        const CGFloat factor = (CGFloat)SDL_atof(hint);
+        scale *= SDL_clamp(factor, 0.1, 1.0);
     }
 
     return scale;
@@ -219,14 +217,14 @@ static bool UIKit_VideoInit(SDL_VideoDevice *_this)
 
     UIKit_InitWindowFocus();
 
-    SDL_AddHintCallback(SDL_HINT_IOS_MAX_PIXEL_SCALE, UIKit_PixelScaleHintChanged, _this);
+    SDL_AddHintCallback(SDL_HINT_IOS_RENDER_SCALE, UIKit_PixelScaleHintChanged, _this);
 
     return true;
 }
 
 static void UIKit_VideoQuit(SDL_VideoDevice *_this)
 {
-    SDL_RemoveHintCallback(SDL_HINT_IOS_MAX_PIXEL_SCALE, UIKit_PixelScaleHintChanged, _this);
+    SDL_RemoveHintCallback(SDL_HINT_IOS_RENDER_SCALE, UIKit_PixelScaleHintChanged, _this);
 
     UIKit_QuitWindowFocus();
 
