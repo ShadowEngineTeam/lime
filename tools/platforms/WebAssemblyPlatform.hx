@@ -23,14 +23,16 @@ class WebAssemblyPlatform extends PlatformTarget
 	private static final FLAGS:Array<String> = ["-Dwebassembly", "-Dwasm", "-Demscripten", "-Dstatic_link", "-DHXCPP_WASM_WORKERS"];
 
 	/**
-		The flags for hxcpp. HXCPP_WASM_PTHREADS builds with real threads, from the command line or a project's
-		haxedef, and everything has to be built with it, the native libraries too, so `lime rebuild` needs it as well.
+		The flags for hxcpp. Builds have real threads unless HXCPP_NO_WASM_PTHREADS is set, from the command line or a
+		project's haxedef. Everything has to agree on it, the native libraries too, so `lime rebuild` gets it as well.
 	**/
 	private function getFlags():Array<String>
 	{
 		var flags:Array<String> = FLAGS.copy();
 
-		if (project.defines.exists("HXCPP_WASM_PTHREADS") || project.haxedefs.exists("HXCPP_WASM_PTHREADS"))
+		if (project.defines.exists("HXCPP_NO_WASM_PTHREADS") || project.haxedefs.exists("HXCPP_NO_WASM_PTHREADS"))
+			flags.push("-DHXCPP_NO_WASM_PTHREADS");
+		else
 			flags.push("-DHXCPP_WASM_PTHREADS");
 
 		return flags;

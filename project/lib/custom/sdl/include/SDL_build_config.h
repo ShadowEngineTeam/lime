@@ -529,7 +529,7 @@
 
 /**
  * @name Emscripten Platform Drivers
- * @brief Drivers and subsystems enabled for Emscripten (single-threaded).
+ * @brief Drivers and subsystems enabled for Emscripten (single-threaded without pthreads).
  * @{
  */
 #define HAVE_CLOCK_GETTIME 1		   /**< POSIX clock functions */
@@ -538,7 +538,9 @@
 #define SDL_JOYSTICK_EMSCRIPTEN 1	   /**< Emscripten Gamepad API support */
 #define SDL_POWER_EMSCRIPTEN 1		   /**< Emscripten Battery API support */
 #define SDL_SENSOR_EMSCRIPTEN 1		   /**< Emscripten device motion support */
+#ifndef __EMSCRIPTEN_PTHREADS__
 #define SDL_THREADS_DISABLED 1		   /**< No pthreads */
+#endif
 #define SDL_TRAY_DUMMY 1			   /**< Dummy system tray driver (not applicable on the web) */
 #define SDL_VIDEO_DRIVER_EMSCRIPTEN 1  /**< Emscripten video driver */
 /** @} */
@@ -719,7 +721,7 @@
 #define SDL_THREAD_GENERIC_COND_SUFFIX 1   /**< Generic condition variable implementation */
 #define SDL_THREAD_GENERIC_RWLOCK_SUFFIX 1 /**< Generic read-write lock implementation */
 #define SDL_THREAD_WINDOWS 1			   /**< Windows threading (CreateThread, etc.) */
-#elif !defined(SDL_PLATFORM_EMSCRIPTEN)
+#elif !defined(SDL_PLATFORM_EMSCRIPTEN) || defined(__EMSCRIPTEN_PTHREADS__)
 #define SDL_THREAD_PTHREAD_RECURSIVE_MUTEX 1 /**< Pthread recursive mutex support */
 #define SDL_THREAD_PTHREAD 1				 /**< POSIX threads (pthread) */
 #endif

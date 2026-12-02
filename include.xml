@@ -40,10 +40,12 @@
 			<haxedef name="lime-threads" if="native" unless="emscripten" />
 			<haxedef name="lime-threads-deque" if="native" unless="emscripten" />
 
-			<!-- The web only has threads in a pthreads build -->
-			<haxedef name="lime-threads" if="emscripten HXCPP_WASM_PTHREADS" />
-			<haxedef name="lime-threads-deque" if="emscripten HXCPP_WASM_PTHREADS" />
+			<!-- The web has threads unless it is built without pthreads -->
+			<haxedef name="lime-threads" if="emscripten" unless="HXCPP_NO_WASM_PTHREADS" />
+			<haxedef name="lime-threads-deque" if="emscripten" unless="HXCPP_NO_WASM_PTHREADS" />
 		</section>
+
+		<haxedef name="HXCPP_WASM_PTHREADS" if="emscripten" unless="HXCPP_NO_WASM_PTHREADS" />
 
 		<ndll name="lime" if="native" unless="static_link" />
 
