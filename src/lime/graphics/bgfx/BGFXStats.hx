@@ -47,7 +47,7 @@ typedef BGFXStats =
 	var height:Int;
 	var textWidth:Int;
 	var textHeight:Int;
-	var numViews:Int;
+	var numViewStats:Int;
 	var viewStats:Array<BGFXViewStats>;
 	var numEncoders:Int;
 	var encoderStats:Array<BGFXEncoderStats>;

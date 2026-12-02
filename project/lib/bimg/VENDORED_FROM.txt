@@ -1,4 +1,4 @@
-77bebb28e12956bfced82bb2cf7c19ac5735b6c8 (bkaradzic/bimg)
+38ceda5c7778228f976f75900623fb5923b49107 (bkaradzic/bimg)
 
 Local changes on top of that commit (keep them when re-vendoring):
 - 3rdparty/astc-encoder/source/astcenc_vecmathlib_sse_4.h: popcount uses __builtin_popcountll on

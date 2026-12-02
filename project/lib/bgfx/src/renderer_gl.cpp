@@ -1748,6 +1748,23 @@ namespace bgfx { namespace gl
 					&& (!_srgb || emscripten_webgl_enable_extension(ctx, "WEBGL_compressed_texture_s3tc_srgb") )
 					;
 
+			case TextureFormat::BC4:
+			case TextureFormat::BC4S:
+			case TextureFormat::BC5:
+			case TextureFormat::BC5S:
+				return !_srgb
+					&& emscripten_webgl_enable_extension(ctx, "EXT_texture_compression_rgtc")
+					;
+
+			case TextureFormat::BC6H:
+			case TextureFormat::BC6HU:
+				return !_srgb
+					&& emscripten_webgl_enable_extension(ctx, "EXT_texture_compression_bptc")
+					;
+
+			case TextureFormat::BC7:
+				return emscripten_webgl_enable_extension(ctx, "EXT_texture_compression_bptc");
+
 			case TextureFormat::PTC12:
 			case TextureFormat::PTC14:
 			case TextureFormat::PTC12A:
@@ -2249,10 +2266,12 @@ namespace bgfx { namespace gl
 	{
 		void reset()
 		{
-			m_detachShader = true;
+			m_detachShader    = true;
+			m_copyImageViaFbo = false;
 		}
 
 		bool m_detachShader;
+		bool m_copyImageViaFbo;
 	};
 
 	static void glBindStorageBuffer(uint32_t _index, GLuint _id, uint32_t _bufferSize, uint32_t _offset, uint32_t _size)
@@ -2277,6 +2296,7 @@ namespace bgfx { namespace gl
 	{
 		RendererContextGL()
 			: m_numWindows(1)
+			, m_resolveArea(0, 0, 0, 0)
 			, m_rtMsaa(false)
 			, m_fbDiscard(BGFX_CLEAR_NONE)
 			, m_capture(NULL)
@@ -2293,6 +2313,7 @@ namespace bgfx { namespace gl
 			, m_readBackSupported(BX_ENABLED(BGFX_CONFIG_RENDERER_OPENGL) )
 			, m_readBackFboSupported(false)
 			, m_vaoSupport(false)
+			, m_clipControl(false)
 			, m_samplerObjectSupport(false)
 			, m_srgbWriteControlSupport(BX_ENABLED(BGFX_CONFIG_RENDERER_OPENGL) )
 			, m_srgbDecodeSupport(false)
@@ -2310,6 +2331,7 @@ namespace bgfx { namespace gl
 			, m_msaaBlitProgram(0)
 			, m_clearQuadColor(BGFX_INVALID_HANDLE)
 			, m_clearQuadDepth(BGFX_INVALID_HANDLE)
+			, m_currentFbo(0)
 		{
 			bx::memSet(m_msaaBackBufferRbos, 0, sizeof(m_msaaBackBufferRbos) );
 		}
@@ -2540,8 +2562,20 @@ namespace bgfx { namespace gl
 			}
 
 			{
-				// Allow all texture filters.
 				bx::memSet(s_textureFilter, true, BX_COUNTOF(s_textureFilter) );
+
+				if constexpr (BX_ENABLED(BGFX_CONFIG_RENDERER_OPENGLES) )
+				{
+					for (uint32_t ii = TextureFormat::UnknownDepth + 1; ii < TextureFormat::Count; ++ii)
+					{
+						s_textureFilter[ii] = false;
+					}
+
+					const bool floatLinear = s_extension[Extension::OES_texture_float_linear].m_supported;
+					s_textureFilter[TextureFormat::R32F   ] = floatLinear;
+					s_textureFilter[TextureFormat::RG32F  ] = floatLinear;
+					s_textureFilter[TextureFormat::RGBA32F] = floatLinear;
+				}
 
 				bool bc123Supported = 0
 					|| s_extension[Extension::EXT_texture_compression_s3tc        ].m_supported
@@ -2588,8 +2622,10 @@ namespace bgfx { namespace gl
 				if (s_extension[Extension::ARB_texture_compression_rgtc].m_supported
 				||  s_extension[Extension::EXT_texture_compression_rgtc].m_supported)
 				{
-					setTextureFormat(TextureFormat::BC4, GL_COMPRESSED_RED_RGTC1, GL_COMPRESSED_RED_RGTC1);
-					setTextureFormat(TextureFormat::BC5, GL_COMPRESSED_RG_RGTC2,  GL_COMPRESSED_RG_RGTC2);
+					setTextureFormat(TextureFormat::BC4,  GL_COMPRESSED_RED_RGTC1,        GL_COMPRESSED_RED_RGTC1);
+					setTextureFormat(TextureFormat::BC4S, GL_COMPRESSED_SIGNED_RED_RGTC1, GL_COMPRESSED_SIGNED_RED_RGTC1);
+					setTextureFormat(TextureFormat::BC5,  GL_COMPRESSED_RG_RGTC2,         GL_COMPRESSED_RG_RGTC2);
+					setTextureFormat(TextureFormat::BC5S, GL_COMPRESSED_SIGNED_RG_RGTC2,  GL_COMPRESSED_SIGNED_RG_RGTC2);
 				}
 
 				bool etc1Supported = 0
@@ -2805,7 +2841,12 @@ namespace bgfx { namespace gl
 
 					if (!bimg::isCompressed(bimg::TextureFormat::Enum(fmt) ) )
 					{
-						supported |= isTextureFormatValid(fmt, false, true)
+						const TextureFormat::Enum storageFmt = TextureFormat::BGRA8 == fmt && !s_textureFormat[fmt].m_supported
+							? TextureFormat::RGBA8
+							: fmt
+							;
+
+						supported |= isTextureFormatValid(storageFmt, false, true)
 							? BGFX_CAPS_FORMAT_TEXTURE_MIP_AUTOGEN
 							: BGFX_CAPS_FORMAT_TEXTURE_NONE
 							;
@@ -2968,6 +3009,12 @@ namespace bgfx { namespace gl
 					m_blitSupported = NULL != glCopyImageSubData;
 				}
 
+				m_workaround.m_copyImageViaFbo = true
+					&& m_blitSupported
+					&& BX_ENABLED(BGFX_CONFIG_RENDERER_OPENGLES)
+					&& BGFX_PCI_ID_ARM == g_caps.vendorId
+					;
+
 				if (s_extension[Extension::ARB_texture_view].m_supported
 				||  s_extension[Extension::EXT_texture_view].m_supported
 				||  s_extension[Extension::OES_texture_view].m_supported)
@@ -3026,6 +3073,15 @@ namespace bgfx { namespace gl
 				{
 					g_caps.homogeneousDepth = true;
 					g_caps.originBottomLeft = true;
+				}
+				else
+				{
+					m_clipControl = true
+						&& BX_ENABLED(BGFX_CONFIG_RENDERER_OPENGL)
+						&& s_extension[Extension::ARB_clip_control].m_supported
+						&& NULL != glClipControl
+						;
+					setClipControl();
 				}
 
 				m_vaoSupport = !BX_ENABLED(BX_PLATFORM_EMSCRIPTEN)
@@ -3286,6 +3342,18 @@ namespace bgfx { namespace gl
 			captureFinish();
 
 			invalidateCache();
+
+			m_frameBuffers.each([](FrameBufferGL& _frameBuffer) { _frameBuffer.destroy(); });
+
+			m_indexBuffers.each([](IndexBufferGL& _indexBuffer) { _indexBuffer.destroy(); });
+
+			m_vertexBuffers.each([](VertexBufferGL& _vertexBuffer) { _vertexBuffer.destroy(); });
+
+			m_shaders.each([](ShaderGL& _shader) { _shader.destroy(); });
+
+			m_program.each([](ProgramGL& _program) { _program.destroy(); });
+
+			m_textures.each([](TextureGL& _texture) { _texture.destroy(); });
 
 			if (m_timerQuerySupport)
 			{
@@ -3607,7 +3675,7 @@ namespace bgfx { namespace gl
 					else
 					{
 						const uint32_t numTexels = blocksW*blocksH;
-						uint32_t* temp = (uint32_t*)bx::alloc(g_allocator, numTexels*16);
+						uint32_t* temp = (uint32_t*)bx::allocPtr(g_allocatorBlk, numTexels*16);
 
 						GL_CHECK(glReadPixels(0, 0, blocksW, blocksH, GL_RGBA_INTEGER, GL_UNSIGNED_INT, temp) );
 
@@ -3623,7 +3691,7 @@ namespace bgfx { namespace gl
 							}
 						}
 
-						bx::free(g_allocator, temp);
+						bx::freePtr(temp);
 					}
 
 					result = true;
@@ -3640,6 +3708,34 @@ namespace bgfx { namespace gl
 
 		void readTexture(TextureHandle _handle, void* _data, uint16_t _layer, uint8_t _mip) override
 		{
+			const TextureGL& texture = m_textures[_handle.idx];
+
+			const bimg::TextureFormat::Enum storageFormat   = bimg::TextureFormat::Enum(texture.m_textureFormat);
+			const bimg::TextureFormat::Enum requestedFormat = bimg::TextureFormat::Enum(texture.m_requestedFormat);
+
+			if (storageFormat == requestedFormat)
+			{
+				readTextureStorage(_handle, _data, _layer, _mip);
+				return;
+			}
+
+			if (!bimg::imageConvert(requestedFormat, storageFormat) )
+			{
+				BX_WARN(false, "Can't read back %s texture stored as %s.", bimg::getName(requestedFormat), bimg::getName(storageFormat) );
+				return;
+			}
+
+			const uint32_t mipWidth  = bx::max<uint32_t>(1, texture.m_width  >> _mip);
+			const uint32_t mipHeight = bx::max<uint32_t>(1, texture.m_height >> _mip);
+
+			void* temp = bx::allocPtr(g_allocatorBlk, mipWidth*mipHeight*bimg::getBitsPerPixel(storageFormat)/8);
+			readTextureStorage(_handle, temp, _layer, _mip);
+			bimg::imageConvert(g_allocator, _data, requestedFormat, temp, storageFormat, mipWidth, mipHeight, 1);
+			bx::freePtr(temp);
+		}
+
+		void readTextureStorage(TextureHandle _handle, void* _data, uint16_t _layer, uint8_t _mip)
+		{
 			if (m_readBackSupported)
 			{
 				const TextureGL& texture = m_textures[_handle.idx];
@@ -3650,21 +3746,59 @@ namespace bgfx { namespace gl
 
 				GL_CHECK(glPixelStorei(GL_PACK_ALIGNMENT, 1) );
 
-				if (texture.m_numLayers > 1
-				&&  NULL != glGetTextureSubImage)
-				{
-					bimg::TextureInfo ti;
-					bimg::imageGetSize(
-						  &ti
-						, uint16_t(mipWidth)
-						, uint16_t(mipHeight)
-						, 1
-						, false
-						, false
-						, 1
-						, bimg::TextureFormat::Enum(texture.m_textureFormat)
-						);
+				const bool sliced = false
+					|| texture.m_numLayers > 1
+					|| GL_TEXTURE_3D == texture.m_target
+					;
 
+				bimg::TextureInfo ti;
+				bimg::imageGetSize(
+					  &ti
+					, uint16_t(mipWidth)
+					, uint16_t(mipHeight)
+					, 1
+					, false
+					, false
+					, 1
+					, bimg::TextureFormat::Enum(texture.m_textureFormat)
+					);
+
+				if (sliced
+				&&  NULL == glGetTextureSubImage)
+				{
+					const uint32_t numSlices = GL_TEXTURE_3D == texture.m_target
+						? bx::max<uint32_t>(1, texture.m_depth >> _mip)
+						: texture.m_numLayers * (GL_TEXTURE_CUBE_MAP_ARRAY == texture.m_target ? 6 : 1)
+						;
+
+					uint8_t* temp = (uint8_t*)bx::allocPtr(g_allocatorBlk, ti.storageSize*numSlices);
+
+					GL_CHECK(glBindTexture(texture.m_target, texture.m_id) );
+
+					if (compressed)
+					{
+						GL_CHECK(glGetCompressedTexImage(texture.m_target
+							, _mip
+							, temp
+							) );
+					}
+					else
+					{
+						GL_CHECK(glGetTexImage(texture.m_target
+							, _mip
+							, texture.m_fmt
+							, texture.m_type
+							, temp
+							) );
+					}
+
+					GL_CHECK(glBindTexture(texture.m_target, 0) );
+
+					bx::memCopy(_data, temp + ti.storageSize*_layer, ti.storageSize);
+					bx::freePtr(temp);
+				}
+				else if (sliced)
+				{
 					if (compressed)
 					{
 						GL_CHECK(glGetCompressedTextureSubImage(texture.m_id
@@ -3795,6 +3929,8 @@ namespace bgfx { namespace gl
 						GLenum readFmt  = rgba8 ? m_readPixelsFmt  : texture.m_fmt;
 						GLenum readType = rgba8 ? GL_UNSIGNED_BYTE : texture.m_type;
 
+						bimg::TextureFormat::Enum readFormat = bimg::TextureFormat::Count;
+
 						if (color
 						&& !rgba8)
 						{
@@ -3810,22 +3946,63 @@ namespace bgfx { namespace gl
 							{
 								readType = GLenum(implType);
 							}
+							else if (BX_ENABLED(BX_PLATFORM_EMSCRIPTEN)
+							&&  (GLenum(implFmt) != readFmt || GLenum(implType) != readType) )
+							{
+								switch (bimg::getBlockInfo(bimg::TextureFormat::Enum(texture.m_textureFormat) ).encoding)
+								{
+								case bx::EncodingType::Float: readFmt = GL_RGBA;         readType = GL_FLOAT;         readFormat = bimg::TextureFormat::RGBA32F; break;
+								case bx::EncodingType::Int:   readFmt = GL_RGBA_INTEGER; readType = GL_INT;           readFormat = bimg::TextureFormat::RGBA32I; break;
+								case bx::EncodingType::Uint:  readFmt = GL_RGBA_INTEGER; readType = GL_UNSIGNED_INT;  readFormat = bimg::TextureFormat::RGBA32U; break;
+								default:                      readFmt = GL_RGBA;         readType = GL_UNSIGNED_BYTE; readFormat = bimg::TextureFormat::RGBA8;   break;
+								}
+							}
 						}
 
-						GL_CHECK(glReadPixels(
-							  0
-							, 0
-							, mipWidth
-							, mipHeight
-							, readFmt
-							, readType
-							, _data
-							) );
+						if (bimg::TextureFormat::Count != readFormat)
+						{
+							void* temp = bx::allocPtr(g_allocatorBlk, mipWidth*mipHeight*bimg::getBitsPerPixel(readFormat)/8);
+
+							GL_CHECK(glReadPixels(
+								  0
+								, 0
+								, mipWidth
+								, mipHeight
+								, readFmt
+								, readType
+								, temp
+								) );
+
+							bimg::imageConvert(
+								  g_allocator
+								, _data
+								, bimg::TextureFormat::Enum(texture.m_textureFormat)
+								, temp
+								, readFormat
+								, mipWidth
+								, mipHeight
+								, 1
+								);
+
+							bx::freePtr(temp);
+						}
+						else
+						{
+							GL_CHECK(glReadPixels(
+								  0
+								, 0
+								, mipWidth
+								, mipHeight
+								, readFmt
+								, readType
+								, _data
+								) );
+						}
 
 						GL_CHECK(glPixelStorei(GL_PACK_ALIGNMENT, 4) );
 
-						if (GL_RGBA == m_readPixelsFmt
-						&&  TextureFormat::BGRA8 == texture.m_textureFormat)
+						if (rgba8
+						&&  (GL_BGRA == readFmt) != (TextureFormat::BGRA8 == texture.m_textureFormat) )
 						{
 							bimg::imageSwizzleBgra8(
 								  _data
@@ -3952,6 +4129,14 @@ namespace bgfx { namespace gl
 				m_fbh = BGFX_INVALID_HANDLE;
 			}
 
+			const FrameBufferGL& frameBuffer = m_frameBuffers[_handle.idx];
+
+			if (0 != m_currentFbo
+			&& (m_currentFbo == frameBuffer.m_fbo[0] || m_currentFbo == frameBuffer.m_fbo[1]) )
+			{
+				m_currentFbo = m_msaaBackBufferFbo;
+			}
+
 			uint16_t denseIdx = m_frameBuffers[_handle.idx].destroy();
 			m_frameBuffers.release(_handle.idx);
 			if (UINT16_MAX != denseIdx)
@@ -4011,7 +4196,7 @@ namespace bgfx { namespace gl
 			}
 
 			uint32_t length = width*height*4;
-			uint8_t* data = (uint8_t*)bx::alloc(g_allocator, length);
+			uint8_t* data = (uint8_t*)bx::allocPtr(g_allocatorBlk, length);
 
 			GL_CHECK(glReadPixels(0
 				, 0
@@ -4048,7 +4233,7 @@ namespace bgfx { namespace gl
 				, length
 				, true
 				);
-			bx::free(g_allocator, data);
+			bx::freePtr(data);
 
 			m_glctx.makeCurrent(NULL);
 			GL_CHECK(glBindFramebuffer(GL_FRAMEBUFFER, m_backBufferFbo) );
@@ -4103,6 +4288,7 @@ namespace bgfx { namespace gl
 		}
 
 		void submitBlit(BlitState& _bs, uint16_t _view);
+		void blitCopyTexSubImage(const BlitItem& _bi, const TextureGL& _src, const TextureGL& _dst);
 
 		bool submitBlitBufferItem(const BlitItem& _bi);
 
@@ -4131,6 +4317,11 @@ namespace bgfx { namespace gl
 				{
 					m_glctx.makeCurrent(NULL);
 					GL_CHECK(glBindFramebuffer(GL_FRAMEBUFFER, frameBuffer.m_fbo[0]) );
+				}
+
+				if (m_fbh.idx == _handle.idx)
+				{
+					m_resolveArea.set(0, 0, bx::narrowCast<uint16_t>(width), bx::narrowCast<uint16_t>(height) );
 				}
 			}
 			else
@@ -4318,7 +4509,7 @@ namespace bgfx { namespace gl
 				if (UINT16_MAX == frameBuffer.m_denseIdx)
 				{
 					m_glctx.makeCurrent(NULL);
-					frameBuffer.resolve();
+					frameBuffer.resolve(m_resolveArea);
 				}
 
 				m_rtMsaa = false;
@@ -4328,6 +4519,11 @@ namespace bgfx { namespace gl
 		uint32_t setFrameBuffer(FrameBufferHandle _fbh, uint32_t _height, uint16_t _discard = BGFX_CLEAR_NONE, bool _msaa = true)
 		{
 			resolveFrameBuffer(_fbh);
+
+			if (m_fbh.idx != _fbh.idx)
+			{
+				m_resolveArea.clear();
+			}
 
 			if (isValid(m_fbh)
 			&&  m_fbh.idx != _fbh.idx)
@@ -4414,6 +4610,32 @@ namespace bgfx { namespace gl
 			return _height;
 		}
 
+		void setDrawBuffers(uint8_t _mask)
+		{
+			if (!BX_ENABLED(BX_PLATFORM_EMSCRIPTEN)
+			||  !isValid(m_fbh) )
+			{
+				return;
+			}
+
+			FrameBufferGL& frameBuffer = m_frameBuffers[m_fbh.idx];
+			const uint8_t mask = _mask & uint8_t( (1<<frameBuffer.m_num)-1);
+
+			if (0 < frameBuffer.m_num
+			&&  mask != frameBuffer.m_drawBufferMask)
+			{
+				GLenum buffers[BGFX_CONFIG_MAX_FRAME_BUFFER_ATTACHMENTS];
+
+				for (uint32_t ii = 0; ii < frameBuffer.m_num; ++ii)
+				{
+					buffers[ii] = 0 != (mask & (1<<ii) ) ? GL_COLOR_ATTACHMENT0 + ii : GL_NONE;
+				}
+
+				GL_CHECK(glDrawBuffers(frameBuffer.m_num, buffers) );
+				frameBuffer.m_drawBufferMask = mask;
+			}
+		}
+
 		uint32_t getNumRt() const
 		{
 			if (isValid(m_fbh) )
@@ -4441,7 +4663,14 @@ namespace bgfx { namespace gl
 				GL_CHECK(glGenFramebuffers(1, &m_msaaBackBufferFbo) );
 				GL_CHECK(glBindFramebuffer(GL_FRAMEBUFFER, m_msaaBackBufferFbo) );
 
-				if constexpr (BX_ENABLED(BGFX_CONFIG_RENDERER_OPENGLES))
+				const bool renderToTexture = false
+					|| s_extension[Extension::EXT_multisampled_render_to_texture].m_supported
+					|| s_extension[Extension::IMG_multisampled_render_to_texture].m_supported
+					;
+
+				if (BX_ENABLED(BGFX_CONFIG_RENDERER_OPENGLES)
+				&&  renderToTexture
+				&&  NULL != glFramebufferTexture2DMultisampleEXT)
 				{
 					GL_CHECK(glGenTextures(BX_COUNTOF(m_msaaBackBufferTextures), m_msaaBackBufferTextures) );
 					GL_CHECK(glBindTexture(GL_TEXTURE_2D, m_msaaBackBufferTextures[0]) );
@@ -4607,28 +4836,20 @@ namespace bgfx { namespace gl
 				GL_CHECK(glDeleteFramebuffers(1, &m_msaaBackBufferFbo) );
 				m_msaaBackBufferFbo = 0;
 
-				if constexpr (BX_ENABLED(BGFX_CONFIG_RENDERER_OPENGLES))
+				if (0 != m_msaaBlitProgram)
 				{
-					if (0 != m_msaaBackBufferTextures[0])
-					{
-						GL_CHECK(glDeleteTextures(BX_COUNTOF(m_msaaBackBufferTextures), m_msaaBackBufferTextures) );
-						m_msaaBackBufferTextures[0] = 0;
-						m_msaaBackBufferTextures[1] = 0;
-					}
-					if (0 != m_msaaBlitProgram)
-					{
-						GL_CHECK(glDeleteProgram(m_msaaBlitProgram) );
-						m_msaaBlitProgram = 0;
-					}
+					GL_CHECK(glDeleteTextures(BX_COUNTOF(m_msaaBackBufferTextures), m_msaaBackBufferTextures) );
+					m_msaaBackBufferTextures[0] = 0;
+					m_msaaBackBufferTextures[1] = 0;
+
+					GL_CHECK(glDeleteProgram(m_msaaBlitProgram) );
+					m_msaaBlitProgram = 0;
 				}
-				else
+				else if (0 != m_msaaBackBufferRbos[0])
 				{
-					if (0 != m_msaaBackBufferRbos[0])
-					{
-						GL_CHECK(glDeleteRenderbuffers(BX_COUNTOF(m_msaaBackBufferRbos), m_msaaBackBufferRbos) );
-						m_msaaBackBufferRbos[0] = 0;
-						m_msaaBackBufferRbos[1] = 0;
-					}
+					GL_CHECK(glDeleteRenderbuffers(BX_COUNTOF(m_msaaBackBufferRbos), m_msaaBackBufferRbos) );
+					m_msaaBackBufferRbos[0] = 0;
+					m_msaaBackBufferRbos[1] = 0;
 				}
 			}
 		}
@@ -4645,12 +4866,8 @@ namespace bgfx { namespace gl
 
 				const uint32_t width  = m_mainSwapChain.width;
 				const uint32_t height = m_mainSwapChain.height;
-				const GLenum filter = BX_ENABLED(BGFX_CONFIG_RENDERER_OPENGL)
-					? GL_NEAREST
-					: GL_LINEAR
-					;
 
-				if constexpr (BX_ENABLED(BGFX_CONFIG_RENDERER_OPENGLES))
+				if (0 != m_msaaBlitProgram)
 				{
 					GL_CHECK(glUseProgram(m_msaaBlitProgram) );
 					GL_CHECK(glActiveTexture(GL_TEXTURE0) );
@@ -4669,7 +4886,7 @@ namespace bgfx { namespace gl
 						, width
 						, height
 						, GL_COLOR_BUFFER_BIT
-						, filter
+						, GL_NEAREST
 						) );
 				}
 
@@ -4833,7 +5050,7 @@ namespace bgfx { namespace gl
 			if (m_reset&BGFX_RESET_CAPTURE)
 			{
 				m_captureSize = m_mainSwapChain.width*m_mainSwapChain.height*4;
-				m_capture = bx::realloc(g_allocator, m_capture, m_captureSize);
+				m_capture = bx::reallocPtr(g_allocatorBlk, m_capture, m_captureSize);
 				g_callback->captureBegin(m_mainSwapChain.width, m_mainSwapChain.height, m_mainSwapChain.width*4, TextureFormat::BGRA8, true);
 			}
 			else
@@ -4876,7 +5093,7 @@ namespace bgfx { namespace gl
 			if (NULL != m_capture)
 			{
 				g_callback->captureEnd();
-				bx::free(g_allocator, m_capture);
+				bx::freePtr(m_capture);
 				m_capture = NULL;
 				m_captureSize = 0;
 			}
@@ -4895,7 +5112,7 @@ namespace bgfx { namespace gl
 
 				if (cached)
 				{
-					void* data = bx::alloc(g_allocator, length);
+					void* data = bx::allocPtr(g_allocatorBlk, length);
 					if (g_callback->cacheRead(_id, data, length) )
 					{
 						bx::Error err;
@@ -4907,7 +5124,7 @@ namespace bgfx { namespace gl
 						GL_CHECK(glProgramBinary(programId, format, reader.getDataPtr(), (GLsizei)reader.remaining() ) );
 					}
 
-					bx::free(g_allocator, data);
+					bx::freePtr(data);
 				}
 
 #if BGFX_CONFIG_RENDERER_OPENGL
@@ -4931,13 +5148,13 @@ namespace bgfx { namespace gl
 				if (0 < programLength)
 				{
 					uint32_t length = programLength + 4;
-					uint8_t* data = (uint8_t*)bx::alloc(g_allocator, length);
+					uint8_t* data = (uint8_t*)bx::allocPtr(g_allocatorBlk, length);
 					GL_CHECK(glGetProgramBinary(programId, programLength, NULL, &format, &data[4]) );
 					*(uint32_t*)data = format;
 
 					g_callback->cacheWrite(_id, data, length);
 
-					bx::free(g_allocator, data);
+					bx::freePtr(data);
 				}
 			}
 		}
@@ -5033,6 +5250,8 @@ namespace bgfx { namespace gl
 
 		void clearQuad(const ClearQuad& _clearQuad, const Rect& _rect, const Clear& _clear, uint32_t _height, const float _palette[][4])
 		{
+			setDrawBuffers(UINT8_MAX);
+
 			uint32_t numMrt = 1;
 			FrameBufferHandle fbh = m_fbh;
 			if (isValid(fbh) )
@@ -5470,6 +5689,14 @@ namespace bgfx { namespace gl
 			}
 		}
 
+		void setClipControl()
+		{
+			if (m_clipControl)
+			{
+				GL_CHECK(glClipControl(GL_LOWER_LEFT, GL_ZERO_TO_ONE) );
+			}
+		}
+
 		void setProgram(GLuint program)
 		{
 			m_uniformStateCache.saveCurrentProgram(program);
@@ -5580,6 +5807,7 @@ namespace bgfx { namespace gl
 		UniformStateCache m_uniformStateCache;
 
 		TextVideoMem m_textVideoMem;
+		Rect m_resolveArea;
 		bool m_rtMsaa;
 
 		FrameBufferHandle m_fbh;
@@ -5602,6 +5830,7 @@ namespace bgfx { namespace gl
 		bool m_readBackSupported;
 		bool m_readBackFboSupported;
 		bool m_vaoSupport;
+		bool m_clipControl;
 		bool m_samplerObjectSupport;
 		bool m_srgbWriteControlSupport;
 		bool m_srgbDecodeSupport;
@@ -5646,10 +5875,10 @@ namespace bgfx { namespace gl
 
 	RendererContextI* rendererCreate(const Init& _init)
 	{
-		s_renderGL = BX_NEW(g_allocator, RendererContextGL);
+		s_renderGL = BX_NEW_PTR(g_allocatorBlk, RendererContextGL);
 		if (!s_renderGL->init(_init) )
 		{
-			bx::deleteObject(g_allocator, s_renderGL);
+			bx::deletePtr(s_renderGL);
 			s_renderGL = NULL;
 		}
 		return s_renderGL;
@@ -5658,7 +5887,7 @@ namespace bgfx { namespace gl
 	void rendererDestroy()
 	{
 		s_renderGL->shutdown();
-		bx::deleteObject(g_allocator, s_renderGL);
+		bx::deletePtr(s_renderGL);
 		s_renderGL = NULL;
 	}
 
@@ -5915,7 +6144,8 @@ namespace bgfx { namespace gl
 
 	void ProgramGL::create(const ShaderGL& _vsh, const ShaderGL& _fsh)
 	{
-		m_id = glCreateProgram();
+		m_id           = glCreateProgram();
+		m_fragDataMask = _fsh.m_fragDataMask;
 		BX_TRACE("Program create: GL%d: GL%d, GL%d", m_id, _vsh.m_id, _fsh.m_id);
 
 		const uint64_t id = (uint64_t(_vsh.m_hash)<<32) | _fsh.m_hash;
@@ -6401,7 +6631,6 @@ namespace bgfx { namespace gl
 			lazyEnableVertexAttribArray(loc);
 			GL_CHECK(glVertexAttribDivisor(loc, 0) );
 
-			// A float attribute needs glVertexAttribPointer even when the data is not floats, WebGL 2 rejects the draw otherwise
 			const bool integerInput = 0 != ( (m_intAttribMask|m_uintAttribMask) & (UINT32_C(1) << (loc & 31) ) );
 
 			if (!isFloat(type)
@@ -6435,11 +6664,20 @@ namespace bgfx { namespace gl
 		for (uint32_t ii = 0; -1 != m_instanceData[ii]; ++ii)
 		{
 			GLint loc = m_instanceData[ii];
-			lazyEnableVertexAttribArray(loc);
 
-			const uint32_t baseVertex = _baseVertex + m_instanceOffset[ii];
-			GL_CHECK(glVertexAttribPointer(loc, 4, GL_FLOAT, GL_FALSE, _stride, (void*)(uintptr_t)baseVertex) );
-			GL_CHECK(glVertexAttribDivisor(loc, 1) );
+			if (m_instanceOffset[ii] < _stride)
+			{
+				lazyEnableVertexAttribArray(loc);
+
+				const uint32_t baseVertex = _baseVertex + m_instanceOffset[ii];
+				GL_CHECK(glVertexAttribPointer(loc, 4, GL_FLOAT, GL_FALSE, _stride, (void*)(uintptr_t)baseVertex) );
+				GL_CHECK(glVertexAttribDivisor(loc, 1) );
+			}
+			else
+			{
+				lazyDisableVertexAttribArray(loc);
+				GL_CHECK(glVertexAttrib4f(loc, 0.0f, 0.0f, 0.0f, 1.0f) );
+			}
 		}
 	}
 
@@ -6452,6 +6690,23 @@ namespace bgfx { namespace gl
 				Attrib::Enum attr = Attrib::Enum(m_unboundUsedAttrib[ii]);
 				GLint loc = m_attributes[attr];
 				lazyDisableVertexAttribArray(loc);
+
+				const uint32_t bit = UINT32_C(1) << (loc & 31);
+
+				if (0 != (m_intAttribMask & bit)
+				&&  NULL != glVertexAttribI4i)
+				{
+					GL_CHECK(glVertexAttribI4i(loc, 0, 0, 0, 0) );
+				}
+				else if (0 != (m_uintAttribMask & bit)
+				     &&  NULL != glVertexAttribI4ui)
+				{
+					GL_CHECK(glVertexAttribI4ui(loc, 0, 0, 0, 0) );
+				}
+				else
+				{
+					GL_CHECK(glVertexAttrib4f(loc, 0.0f, 0.0f, 0.0f, 1.0f) );
+				}
 			}
 		}
 
@@ -6482,14 +6737,22 @@ namespace bgfx { namespace gl
 
 	void IndexBufferGL::destroy()
 	{
-		GL_CHECK(glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, 0) );
-		GL_CHECK(glDeleteBuffers(1, &m_id) );
+		if (0 != m_id)
+		{
+			GL_CHECK(glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, 0) );
+			GL_CHECK(glDeleteBuffers(1, &m_id) );
+			m_id = 0;
+		}
 	}
 
 	void VertexBufferGL::destroy()
 	{
-		GL_CHECK(glBindBuffer(m_target, 0) );
-		GL_CHECK(glDeleteBuffers(1, &m_id) );
+		if (0 != m_id)
+		{
+			GL_CHECK(glBindBuffer(m_target, 0) );
+			GL_CHECK(glDeleteBuffers(1, &m_id) );
+			m_id = 0;
+		}
 	}
 
 	bool TextureGL::init(GLenum _target, uint32_t _width, uint32_t _height, uint32_t _depth, uint8_t _numMips, uint64_t _flags, uint64_t _external)
@@ -6761,7 +7024,7 @@ namespace bgfx { namespace gl
 			: _texture.m_target
 			;
 
-		void* zero = bx::alloc(g_allocator, size);
+		void* zero = bx::allocPtr(g_allocatorBlk, size);
 		bx::memSet(zero, 0, size);
 
 		GL_CHECK(glBindTexture(_texture.m_target, _texture.m_id) );
@@ -6770,7 +7033,7 @@ namespace bgfx { namespace gl
 		GL_CHECK(glPixelStorei(GL_UNPACK_ALIGNMENT, 4) );
 		GL_CHECK(glBindTexture(_texture.m_target, 0) );
 
-		bx::free(g_allocator, zero);
+		bx::freePtr(zero);
 	}
 
 	void TextureGL::clearAttached(uint8_t _mipBeg, uint8_t _mipEnd, uint16_t _layer, uint16_t _numLayers)
@@ -7017,7 +7280,7 @@ namespace bgfx { namespace gl
 			uint8_t* temp = NULL;
 			if (convert)
 			{
-				temp = (uint8_t*)bx::alloc(g_allocator, ti.width*ti.height*ti.depth*4);
+				temp = (uint8_t*)bx::allocPtr(g_allocatorBlk, ti.width*ti.height*ti.depth*4);
 			}
 
 			const uint16_t numSides = ti.numLayers * (imageContainer.m_cubeMap ? 6 : 1);
@@ -7186,6 +7449,16 @@ namespace bgfx { namespace gl
 				s_textureFormat[m_textureFormat].m_mapping[2],
 				s_textureFormat[m_textureFormat].m_mapping[3],
 			};
+
+			if (BX_ENABLED(BGFX_CONFIG_RENDERER_OPENGL)
+			&&  bimg::isDepth(bimg::TextureFormat::Enum(m_textureFormat) ) )
+			{
+				mapping[0] = GL_RED;
+				mapping[1] = GL_ZERO;
+				mapping[2] = GL_ZERO;
+				mapping[3] = GL_ONE;
+			}
+
 			if (s_renderGL->m_textureSwizzleSupport
 			&& (-1 != mapping[0] || -1 != mapping[1] || -1 != mapping[2] || -1 != mapping[3]) )
 			{
@@ -7199,7 +7472,7 @@ namespace bgfx { namespace gl
 
 			if (NULL != temp)
 			{
-				bx::free(g_allocator, temp);
+				bx::freePtr(temp);
 			}
 		}
 
@@ -7290,7 +7563,7 @@ namespace bgfx { namespace gl
 		||  !unpackRowLength
 		||  (compressed && UINT16_MAX != _pitch && srcPitch != rectPitch) )
 		{
-			temp = (uint8_t*)bx::alloc(g_allocator, rectPitch*height*_depth);
+			temp = (uint8_t*)bx::allocPtr(g_allocatorBlk, rectPitch*height*_depth);
 		}
 		else if (unpackRowLength
 		     &&  !compressed)
@@ -7307,7 +7580,7 @@ namespace bgfx { namespace gl
 
 			if (NULL != temp)
 			{
-				bimg::imageCopy(temp, numBlocksY, srcPitch, 1, data, rectPitch);
+				bimg::imageCopy(temp, numBlocksY, srcPitch, _depth, data, rectPitch);
 				data = temp;
 			}
 			const GLenum internalFmt = (0 != (m_flags & BGFX_TEXTURE_SRGB) )
@@ -7333,16 +7606,34 @@ namespace bgfx { namespace gl
 
 			if (convert)
 			{
+				const uint32_t packedPitch = width*bimg::getBitsPerPixel(bimg::TextureFormat::Enum(m_requestedFormat) )/8;
+
+				uint8_t* packed = NULL;
+
+				if (!compressed
+				&&  UINT16_MAX != _pitch
+				&&  packedPitch != _pitch)
+				{
+					packed = (uint8_t*)bx::allocPtr(g_allocatorBlk, packedPitch*height*_depth);
+					bimg::imageCopy(packed, height, _pitch, _depth, data, packedPitch);
+					data = packed;
+				}
+
 				imageDecodeToRgba8(temp, data, width, height, _depth, rectPitch, rectPitch*height, bimg::TextureFormat::Enum(m_requestedFormat) );
 				data = temp;
 				srcPitch = rectPitch;
+
+				if (NULL != packed)
+				{
+					bx::freePtr(packed);
+				}
 			}
 
 			if (BX_IGNORE_C4127(true
 			&&  !unpackRowLength
 			&&  !convert) )
 			{
-				bimg::imageCopy(temp, width, height, 1, bpp, srcPitch, data);
+				bimg::imageCopy(temp, width, height, _depth, bpp, srcPitch, data);
 				data = temp;
 			}
 
@@ -7368,28 +7659,12 @@ namespace bgfx { namespace gl
 
 		if (NULL != temp)
 		{
-			bx::free(g_allocator, temp);
+			bx::freePtr(temp);
 		}
 	}
 
 	void TextureGL::setSamplerState(uint32_t _flags, const float _rgba[4], uint8_t _lodMin, uint8_t _lodMax)
 	{
-		if (BX_ENABLED(BGFX_CONFIG_RENDERER_OPENGL)
-		&&  !s_textureFilter[m_textureFormat])
-		{
-			// Force point sampling when texture format doesn't support linear sampling.
-			_flags &= ~(0
-				| BGFX_SAMPLER_MIN_MASK
-				| BGFX_SAMPLER_MAG_MASK
-				| BGFX_SAMPLER_MIP_MASK
-				);
-			_flags |= 0
-				| BGFX_SAMPLER_MIN_POINT
-				| BGFX_SAMPLER_MAG_POINT
-				| BGFX_SAMPLER_MIP_POINT
-				;
-		}
-
 		const uint32_t flags = (0 != (BGFX_SAMPLER_INTERNAL_DEFAULT & _flags) ? m_flags : _flags) & (BGFX_SAMPLER_BITS_MASK|BGFX_SAMPLER_SRGB);
 		const uint16_t lod   = uint16_t( (uint16_t(_lodMin) << 8) | _lodMax);
 
@@ -7677,9 +7952,19 @@ namespace bgfx { namespace gl
 			}
 		}
 
+		const bool pointSampled = false
+			|| isIntegerFormat(TextureFormat::Enum(m_textureFormat) )
+			|| (!s_textureFilter[m_textureFormat] && 0 == (flags & BGFX_SAMPLER_COMPARE_MASK) )
+			;
+
+		const uint32_t filterFlags = pointSampled
+			? (flags & ~(BGFX_SAMPLER_MIN_MASK|BGFX_SAMPLER_MAG_MASK|BGFX_SAMPLER_MIP_MASK) ) | BGFX_SAMPLER_POINT
+			: flags
+			;
+
 		const uint32_t samplerFlags = 0 != (m_flags & BGFX_TEXTURE_SRGB_MUTABLE)
-			? flags
-			: flags | BGFX_SAMPLER_SRGB
+			? filterFlags
+			: filterFlags | BGFX_SAMPLER_SRGB
 			;
 
 		if (s_renderGL->m_samplerObjectSupport)
@@ -7784,6 +8069,8 @@ namespace bgfx { namespace gl
 	static bx::StringView patchNdcConventions(
 		  const bx::StringView& _code
 		, GLenum _type
+		, bool _writePointSize
+		, bool _clipControl
 		, char* _temp
 		, int32_t _tempLen
 		)
@@ -7838,17 +8125,20 @@ namespace bgfx { namespace gl
 			bx::write(&writer, "#define main bgfx_ndcMain\n", &err);
 			bx::write(&writer, split, int32_t(_code.getTerm() - split), &err);
 			bx::write(&writer
+				, &err
 				, "\n#undef main\n"
 				  "void main()\n"
 				  "{\n"
 				  "\tbgfx_ndcMain();\n"
+				  "%s"
 				  "\tif (0.0 != bgfx_indirectArgBase.w)\n"
 				  "\t{\n"
-				  "\t\tgl_Position.z = gl_Position.z*2.0 - gl_Position.w;\n"
+				  "%s"
 				  "\t\tgl_Position.y = 0.0 > bgfx_indirectArgBase.w ? -gl_Position.y : gl_Position.y;\n"
 				  "\t}\n"
 				  "}\n"
-				, &err
+				, _writePointSize ? "\tgl_PointSize = 1.0;\n" : ""
+				, _clipControl    ? "" : "\t\tgl_Position.z = gl_Position.z*2.0 - gl_Position.w;\n"
 				);
 		}
 		else
@@ -7972,8 +8262,30 @@ namespace bgfx { namespace gl
 
 		bx::StringView code( (const char*)reader.getDataPtr(), shaderSize);
 
+		if (GL_FRAGMENT_SHADER == m_type)
+		{
+			const bx::StringView fragData = bx::strFind(code, "bgfx_FragData[");
+
+			if (0 != (kFragDataValid & hashOut) )
+			{
+				m_fragDataMask = getFragDataMask(hashOut);
+			}
+			else if (!fragData.isEmpty() )
+			{
+				uint32_t num = 0;
+				bx::fromString(&num, bx::StringView(fragData.getTerm(), code.getTerm() ) );
+				m_fragDataMask = uint8_t( (1<<bx::min<uint32_t>(num, kFragDataMaxNum) )-1);
+			}
+			else
+			{
+				m_fragDataMask = bx::strFind(code, "bgfx_FragColor").isEmpty() ? 0 : 1;
+			}
+		}
+
 		if (0 != m_id)
 		{
+			bool writePointSize = false;
+
 			// On the heap: a shader can be larger than the render thread's stack
 			char* temp      = NULL;
 			char* constTemp = NULL;
@@ -8012,7 +8324,36 @@ namespace bgfx { namespace gl
 					bx::write(&writer, &err, "#version %d\n", BGFX_CONFIG_RENDERER_OPENGL*10);
 				}
 
+				writePointSize = true
+					&& BX_ENABLED(BX_PLATFORM_EMSCRIPTEN)
+					&& GL_VERTEX_SHADER == m_type
+					&& bx::strFind(code, "gl_PointSize").isEmpty()
+					;
+
+				const bool wrapMain = true
+					&& writePointSize
+					&& !BX_ENABLED(BGFX_CONFIG_GL_NORMALIZE_NDC_CONVENTIONS)
+					;
+
+				if (wrapMain)
+				{
+					bx::write(&writer, &err, "#define main bgfx_main\n");
+				}
+
 				bx::write(&writer, code.getPtr(), code.getLength(), &err);
+
+				if (wrapMain)
+				{
+					bx::write(&writer, &err
+						, "\n#undef main\n"
+						  "void main()\n"
+						  "{\n"
+						  "\tbgfx_main();\n"
+						  "\tgl_PointSize = 1.0;\n"
+						  "}\n"
+						);
+				}
+
 				bx::write(&writer, '\0', &err);
 
 				code.set(temp);
@@ -8029,7 +8370,7 @@ namespace bgfx { namespace gl
 				{
 					const int32_t ndcTempLen = code.getLength() + (4<<10);
 					ndcTemp = (char*)bx::alloc(g_allocator, ndcTempLen);
-					code = patchNdcConventions(code, m_type, ndcTemp, ndcTempLen);
+					code = patchNdcConventions(code, m_type, writePointSize, s_renderGL->m_clipControl, ndcTemp, ndcTempLen);
 				}
 #endif // BGFX_CONFIG_GL_NORMALIZE_NDC_CONVENTIONS
 
@@ -8212,7 +8553,8 @@ namespace bgfx { namespace gl
 				}
 			}
 
-			m_num = uint8_t(colorIdx);
+			m_num            = uint8_t(colorIdx);
+			m_drawBufferMask = uint8_t( (1<<colorIdx)-1);
 
 			if (0 == colorIdx && BX_ENABLED(BGFX_CONFIG_RENDERER_OPENGL) )
 			{
@@ -8295,6 +8637,13 @@ namespace bgfx { namespace gl
 		m_numTh     = 0;
 		m_denseIdx  = _denseIdx;
 		m_needPresent = false;
+
+		if (s_renderGL->m_clipControl)
+		{
+			s_renderGL->m_glctx.makeCurrent(m_swapChain);
+			s_renderGL->setClipControl();
+			s_renderGL->m_glctx.makeCurrent(NULL);
+		}
 
 		createSwapChainFbo(_desc);
 	}
@@ -8606,10 +8955,18 @@ namespace bgfx { namespace gl
 		return true;
 	}
 
-	void FrameBufferGL::resolve()
+	void FrameBufferGL::resolve(const Rect& _rect)
 	{
 		if (0 != m_fbo[1])
 		{
+			constexpr int32_t kPointRadiusMax = 8;
+
+			const bool whole = _rect.isZeroArea();
+			const GLint x0 = whole ? 0               : bx::max<int32_t>(_rect.m_x - kPointRadiusMax, 0);
+			const GLint y0 = whole ? 0               : bx::max<int32_t>(_rect.m_y - kPointRadiusMax, 0);
+			const GLint x1 = whole ? GLint(m_width)  : bx::min<int32_t>(_rect.m_x + _rect.m_width  + kPointRadiusMax, m_width);
+			const GLint y1 = whole ? GLint(m_height) : bx::min<int32_t>(_rect.m_y + _rect.m_height + kPointRadiusMax, m_height);
+
 			uint32_t colorIdx = 0;
 			for (uint32_t ii = 0; ii < m_numTh; ++ii)
 			{
@@ -8655,14 +9012,14 @@ namespace bgfx { namespace gl
 
 						colorIdx++;
 
-						GL_CHECK(glBlitFramebuffer(0
-							, 0
-							, m_width
-							, m_height
-							, 0
-							, 0
-							, m_width
-							, m_height
+						GL_CHECK(glBlitFramebuffer(x0
+							, y0
+							, x1
+							, y1
+							, x0
+							, y0
+							, x1
+							, y1
 							, GL_COLOR_BUFFER_BIT
 							, GL_NEAREST
 							) );
@@ -8674,14 +9031,14 @@ namespace bgfx { namespace gl
 						GL_CHECK(glBindFramebuffer(GL_READ_FRAMEBUFFER, m_fbo[0]) );
 						GL_CHECK(glBindFramebuffer(GL_DRAW_FRAMEBUFFER, m_fbo[1]) );
 
-						GL_CHECK(glBlitFramebuffer(0
-							, 0
-							, m_width
-							, m_height
-							, 0
-							, 0
-							, m_width
-							, m_height
+						GL_CHECK(glBlitFramebuffer(x0
+							, y0
+							, x1
+							, y1
+							, x0
+							, y0
+							, x1
+							, y1
 							, GL_DEPTH_BUFFER_BIT
 							, GL_NEAREST
 							) );
@@ -8991,7 +9348,7 @@ namespace bgfx { namespace gl
 		const uint32_t srcMipBytes = srcBlocksX*srcBlocksY*blockSize;
 		const uint32_t numBytes   = numBlocksX*numBlocksY*blockSize;
 
-		uint8_t* mip    = (uint8_t*)bx::alloc(g_allocator, srcMipBytes + numBytes);
+		uint8_t* mip    = (uint8_t*)bx::allocPtr(g_allocatorBlk, srcMipBytes + numBytes);
 		uint8_t* blocks = mip + srcMipBytes;
 
 		GL_CHECK(glBindTexture(_src.m_target, _src.m_id) );
@@ -9024,7 +9381,7 @@ namespace bgfx { namespace gl
 			) );
 		GL_CHECK(glBindTexture(_dst.m_target, 0) );
 
-		bx::free(g_allocator, mip);
+		bx::freePtr(mip);
 
 		return true;
 	}
@@ -9127,7 +9484,7 @@ namespace bgfx { namespace gl
 		}
 
 		const uint32_t size = numBlocksX*numBlocksY*blockSize*depth;
-		uint8_t* blocks = (uint8_t*)bx::alloc(g_allocator, size);
+		uint8_t* blocks = (uint8_t*)bx::allocPtr(g_allocatorBlk, size);
 
 		GL_CHECK(glGetCompressedTextureSubImage(_src.m_id
 			, _bi.m_srcMip
@@ -9155,7 +9512,7 @@ namespace bgfx { namespace gl
 			);
 		GL_CHECK(glBindTexture(_dst.m_target, 0) );
 
-		bx::free(g_allocator, blocks);
+		bx::freePtr(blocks);
 
 		return true;
 	}
@@ -9488,6 +9845,116 @@ namespace bgfx { namespace gl
 		return false;
 	}
 
+	void RendererContextGL::blitCopyTexSubImage(const BlitItem& _bi, const TextureGL& _src, const TextureGL& _dst)
+	{
+		GLuint fbo;
+		GL_CHECK(glGenFramebuffers(1, &fbo) );
+
+		GL_CHECK(glBindFramebuffer(GL_FRAMEBUFFER, fbo) );
+
+		const uint32_t numSlices = bx::max<uint32_t>(_bi.m_depth, 1);
+
+		GL_CHECK(glActiveTexture(GL_TEXTURE0) );
+		GL_CHECK(glBindTexture(_dst.m_target, _dst.m_id) );
+
+		const bool dstLayered = false
+			|| GL_TEXTURE_3D             == _dst.m_target
+			|| GL_TEXTURE_2D_ARRAY       == _dst.m_target
+			|| GL_TEXTURE_CUBE_MAP_ARRAY == _dst.m_target
+			;
+
+		const bool sameImage = true
+			&& &_src == &_dst
+			&& _bi.m_srcMip == _bi.m_dstMip
+			&& _bi.m_srcZ   == _bi.m_dstZ
+			;
+
+		GLuint temp = 0;
+
+		if (sameImage)
+		{
+			const GLenum internalFmt = 0 != (_src.m_flags & BGFX_TEXTURE_SRGB)
+				? s_textureFormat[_src.m_textureFormat].m_internalFmtSrgb
+				: s_textureFormat[_src.m_textureFormat].m_internalFmt
+				;
+
+			GL_CHECK(glGenTextures(1, &temp) );
+			GL_CHECK(glBindTexture(GL_TEXTURE_2D, temp) );
+			GL_CHECK(glTexImage2D(GL_TEXTURE_2D, 0, internalFmt, _bi.m_width, _bi.m_height, 0, _src.m_fmt, _src.m_type, NULL) );
+			GL_CHECK(glBindTexture(_dst.m_target, _dst.m_id) );
+		}
+
+		for (uint32_t ii = 0; ii < numSlices; ++ii)
+		{
+			framebufferAttachSlice(GL_COLOR_ATTACHMENT0, _src, _bi.m_srcMip, uint16_t(_bi.m_srcZ + ii) );
+
+			const GLenum status = glCheckFramebufferStatus(GL_FRAMEBUFFER);
+
+			if (GL_FRAMEBUFFER_COMPLETE != status)
+			{
+				BX_WARN(false
+					, "Blit skipped, %s can't be read through a frame buffer (0x%08x)."
+					, getName(TextureFormat::Enum(_src.m_textureFormat) )
+					, status
+					);
+				break;
+			}
+
+			uint16_t srcX = _bi.m_srcX;
+			uint16_t srcY = _bi.m_srcY;
+
+			if (sameImage)
+			{
+				GL_CHECK(glBindTexture(GL_TEXTURE_2D, temp) );
+				GL_CHECK(glCopyTexSubImage2D(GL_TEXTURE_2D, 0, 0, 0, srcX, srcY, _bi.m_width, _bi.m_height) );
+				GL_CHECK(glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, temp, 0) );
+				GL_CHECK(glBindTexture(_dst.m_target, _dst.m_id) );
+
+				srcX = 0;
+				srcY = 0;
+			}
+
+			if (dstLayered)
+			{
+				GL_CHECK(glCopyTexSubImage3D(_dst.m_target
+					, _bi.m_dstMip
+					, _bi.m_dstX
+					, _bi.m_dstY
+					, _bi.m_dstZ + ii
+					, srcX
+					, srcY
+					, _bi.m_width
+					, _bi.m_height
+					) );
+			}
+			else
+			{
+				const GLenum target = GL_TEXTURE_CUBE_MAP == _dst.m_target
+					? GL_TEXTURE_CUBE_MAP_POSITIVE_X + _bi.m_dstZ + ii
+					: _dst.m_target
+					;
+
+				GL_CHECK(glCopyTexSubImage2D(target
+					, _bi.m_dstMip
+					, _bi.m_dstX
+					, _bi.m_dstY
+					, srcX
+					, srcY
+					, _bi.m_width
+					, _bi.m_height
+					) );
+			}
+		}
+
+		if (0 != temp)
+		{
+			GL_CHECK(glDeleteTextures(1, &temp) );
+		}
+
+		GL_CHECK(glDeleteFramebuffers(1, &fbo) );
+		GL_CHECK(glBindFramebuffer(GL_FRAMEBUFFER, m_currentFbo) );
+	}
+
 	void RendererContextGL::submitBlit(BlitState& _bs, uint16_t _view)
 	{
 		if (m_blitSupported)
@@ -9548,6 +10015,19 @@ namespace bgfx { namespace gl
 					resolveMsaaRbo(src, m_currentFbo);
 				}
 
+				if (m_workaround.m_copyImageViaFbo
+				&&  !srcReadsMsaaRbo
+				&&  !bimg::isCompressed(format)
+				&&  !bimg::isDepth(format)
+				&&  0 != (g_caps.formats[format] & BGFX_CAPS_FORMAT_TEXTURE_FRAMEBUFFER)
+				&&  0 == ( (src.m_flags ^ dst.m_flags) & BGFX_TEXTURE_SRGB)
+				&& (bi.m_src.idx != bi.m_dst.idx || bi.m_srcMip != bi.m_dstMip)
+				&&  !dst.isMsaaSurface() )
+				{
+					blitCopyTexSubImage(bi, src, dst);
+					continue;
+				}
+
 				GL_CHECK(glCopyImageSubData(
 					  srcReadsMsaaRbo ? src.m_rbo       : src.m_id
 					, srcReadsMsaaRbo ? GL_RENDERBUFFER : src.m_target
@@ -9587,64 +10067,7 @@ namespace bgfx { namespace gl
 					resolveMsaaRbo(src, m_currentFbo);
 				}
 
-				GLuint fbo;
-				GL_CHECK(glGenFramebuffers(1, &fbo) );
-
-				GL_CHECK(glBindFramebuffer(GL_FRAMEBUFFER, fbo) );
-
-				const uint32_t numSlices = bx::max<uint32_t>(bi.m_depth, 1);
-
-				GL_CHECK(glActiveTexture(GL_TEXTURE0) );
-				GL_CHECK(glBindTexture(dst.m_target, dst.m_id) );
-
-				const bool dstLayered = false
-					|| GL_TEXTURE_3D             == dst.m_target
-					|| GL_TEXTURE_2D_ARRAY       == dst.m_target
-					|| GL_TEXTURE_CUBE_MAP_ARRAY == dst.m_target
-					;
-
-				for (uint32_t ii = 0; ii < numSlices; ++ii)
-				{
-					framebufferAttachSlice(GL_COLOR_ATTACHMENT0, src, bi.m_srcMip, uint16_t(bi.m_srcZ + ii) );
-
-					GLenum status = glCheckFramebufferStatus(GL_FRAMEBUFFER);
-					BX_ASSERT(GL_FRAMEBUFFER_COMPLETE == status, "glCheckFramebufferStatus failed 0x%08x", status);
-					BX_UNUSED(status);
-
-					if (dstLayered)
-					{
-						GL_CHECK(glCopyTexSubImage3D(dst.m_target
-							, bi.m_dstMip
-							, bi.m_dstX
-							, bi.m_dstY
-							, bi.m_dstZ + ii
-							, bi.m_srcX
-							, bi.m_srcY
-							, bi.m_width
-							, bi.m_height
-							) );
-					}
-					else
-					{
-						const GLenum target = GL_TEXTURE_CUBE_MAP == dst.m_target
-							? GL_TEXTURE_CUBE_MAP_POSITIVE_X + bi.m_dstZ + ii
-							: dst.m_target
-							;
-
-						GL_CHECK(glCopyTexSubImage2D(target
-							, bi.m_dstMip
-							, bi.m_dstX
-							, bi.m_dstY
-							, bi.m_srcX
-							, bi.m_srcY
-							, bi.m_width
-							, bi.m_height
-							) );
-					}
-				}
-
-				GL_CHECK(glDeleteFramebuffers(1, &fbo) );
-				GL_CHECK(glBindFramebuffer(GL_FRAMEBUFFER, m_currentFbo) );
+				blitCopyTexSubImage(bi, src, dst);
 			}
 		}
 		else
@@ -9704,21 +10127,33 @@ namespace bgfx { namespace gl
 		if (m_timerQuerySupport)
 		{
 			m_gpuTimer.resize(getNumTimerQueries(_render, m_gpuTimer.m_control.getSize() ) );
-			frameQueryIdx = m_gpuTimer.begin(BGFX_CONFIG_MAX_VIEWS, _render->m_frameNum);
+			frameQueryIdx = m_gpuTimer.begin(kTimerResultFrame, _render->m_frameNum);
 		}
 
 		if (0 < _render->m_iboffset)
 		{
 			BGFX_PROFILER_SCOPE("bgfx/Update transient index buffer", kColorResource);
-			TransientIndexBuffer* ib = _render->m_transientIb;
-			m_indexBuffers[ib->handle.idx].update(0, _render->m_iboffset, ib->data, true);
+
+			for (const TransientBufferChunk& chunk : _render->m_transientIb.m_chunks)
+			{
+				if (0 < chunk.m_offset)
+				{
+					m_indexBuffers[chunk.m_handle].update(0, chunk.m_offset, chunk.m_data, true);
+				}
+			}
 		}
 
 		if (0 < _render->m_vboffset)
 		{
 			BGFX_PROFILER_SCOPE("bgfx/Update transient vertex buffer", kColorResource);
-			TransientVertexBuffer* vb = _render->m_transientVb;
-			m_vertexBuffers[vb->handle.idx].update(0, _render->m_vboffset, vb->data, true);
+
+			for (const TransientBufferChunk& chunk : _render->m_transientVb.m_chunks)
+			{
+				if (0 < chunk.m_offset)
+				{
+					m_vertexBuffers[chunk.m_handle].update(0, chunk.m_offset, chunk.m_data, true);
+				}
+			}
 		}
 
 		_render->sort();
@@ -9846,6 +10281,8 @@ namespace bgfx { namespace gl
 					viewState.setView(*renderView);
 					currentProgram = BGFX_INVALID_HANDLE;
 
+					resolveFrameBuffer(renderView->m_fbh);
+
 					if (item > 1)
 					{
 						profiler.end();
@@ -9853,7 +10290,9 @@ namespace bgfx { namespace gl
 
 					BGFX_GL_PROFILER_END();
 
-					resolveFrameBuffer(renderView->m_fbh);
+					profiler.blit(this, bs, view);
+					profiler.begin(view, isCompute ? ViewStatsType::Compute : ViewStatsType::Draw);
+
 					submitUniformCache(ucs, view);
 					submitBlit(bs, view);
 
@@ -9868,6 +10307,28 @@ namespace bgfx { namespace gl
 							: UINT64_MAX
 							;
 
+						if (BX_ENABLED(BX_PLATFORM_EMSCRIPTEN)
+						&&  isValid(fbh) )
+						{
+							const FrameBufferGL& frameBuffer = m_frameBuffers[fbh.idx];
+
+							for (uint32_t ii = 0; ii < frameBuffer.m_numTh; ++ii)
+							{
+								if (isValid(frameBuffer.m_attachment[ii].handle)
+								&&  isIntegerFormat(TextureFormat::Enum(m_textures[frameBuffer.m_attachment[ii].handle.idx].m_textureFormat) ) )
+								{
+									BX_WARN(false, "WebGL can't blend a frame buffer with an integer color attachment, blending is off for it.");
+
+									stateMask &= ~(0
+										| BGFX_STATE_BLEND_MASK
+										| BGFX_STATE_BLEND_EQUATION_MASK
+										| BGFX_STATE_BLEND_INDEPENDENT
+										);
+									break;
+								}
+							}
+						}
+
 						stencilMask = isValid(fbh)
 							? getAttachmentStencilMask(m_frameBuffers[fbh.idx].m_attachment, m_frameBuffers[fbh.idx].m_numTh)
 							: UINT64_MAX
@@ -9876,8 +10337,6 @@ namespace bgfx { namespace gl
 
 					formatViewName(viewName, _render, view, "  ");
 					BGFX_GL_PROFILER_BEGIN(view, kColorView);
-
-					profiler.begin(view);
 
 					viewState.m_rect = renderView->m_rect;
 
@@ -9899,6 +10358,16 @@ namespace bgfx { namespace gl
 					const Rect& scissorRect = renderView->m_scissor;
 					viewHasScissor  = !scissorRect.isZero();
 					viewScissorRect = viewHasScissor ? scissorRect : clippedRect;
+
+					m_resolveArea.expand(Rect(
+						  clippedRect.m_x
+						, int16_t(ndcFlipRectY
+							? resolutionHeight-clippedRect.m_height-clippedRect.m_y
+							: clippedRect.m_y
+							)
+						, clippedRect.m_width
+						, clippedRect.m_height
+						) );
 
 					GL_CHECK(glViewport(viewState.m_rect.m_x
 						, ndcFlipRectY
@@ -10093,6 +10562,8 @@ namespace bgfx { namespace gl
 				if (wasCompute)
 				{
 					wasCompute = false;
+
+					profiler.setType(ViewStatsType::Draw);
 
 					setViewType(viewName, " ");
 					BGFX_GL_PROFILER_END();
@@ -10586,6 +11057,8 @@ namespace bgfx { namespace gl
 
 					viewState.setPredefined<1>(this, view, *renderView, program, _render, draw);
 
+					setDrawBuffers(program.m_fragDataMask);
+
 					{
 						GLbitfield barrier = 0;
 						for (uint32_t stage = 0; stage < BGFX_CONFIG_MAX_TEXTURE_SAMPLERS; ++stage)
@@ -10987,6 +11460,7 @@ namespace bgfx { namespace gl
 				BGFX_GL_PROFILER_BEGIN(view, kColorCompute);
 			}
 
+			profiler.blit(this, bs, BGFX_CONFIG_MAX_VIEWS);
 			submitBlit(bs, BGFX_CONFIG_MAX_VIEWS);
 
 			blitMsaaFbo();
@@ -11031,7 +11505,7 @@ namespace bgfx { namespace gl
 		{
 			m_gpuTimer.end(frameQueryIdx);
 
-			const TimerQueryGL::Result& result = m_gpuTimer.m_result[BGFX_CONFIG_MAX_VIEWS];
+			const TimerQueryGL::Result& result = m_gpuTimer.m_result[kTimerResultFrame];
 			double toGpuMs = 1000.0 / 1e9;
 			elapsedGpuMs   = (result.m_end - result.m_begin) * toGpuMs;
 			maxGpuElapsed  = elapsedGpuMs > maxGpuElapsed ? elapsedGpuMs : maxGpuElapsed;
@@ -11045,7 +11519,7 @@ namespace bgfx { namespace gl
 		perfStats.cpuTimeBegin  = timeBegin;
 		perfStats.cpuTimeEnd    = timeEnd;
 		perfStats.cpuTimerFreq  = timerFreq;
-		const TimerQueryGL::Result& result = m_gpuTimer.m_result[BGFX_CONFIG_MAX_VIEWS];
+		const TimerQueryGL::Result& result = m_gpuTimer.m_result[kTimerResultFrame];
 		perfStats.gpuTimeBegin  = result.m_begin;
 		perfStats.gpuTimeEnd    = result.m_end;
 		perfStats.gpuTimerFreq  = 1000000000;
