@@ -43,3 +43,5 @@ Local changes on top of that commit (keep them when re-vendoring):
 - include/bgfx/bgfx.h, src/bgfx.cpp: bgfx::getInternalTexture returns the renderer's own object for a texture
   (the WGPUTexture, the OpenGL texture name...). The web build uses it to copy video frames into a texture on
   the GPU. bgfx only offers overrideInternal, which replaces the object instead of reading it.
+- tools/shaderc/shaderc_hlsl.cpp: includes windows.h and objbase.h on Windows before the D3D headers. They need the COM
+  interface macro, which COM_NO_WINDOWS_H leaves out, and nothing else included brings it in on Windows ARM64.
