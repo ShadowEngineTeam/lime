@@ -2004,6 +2004,7 @@ static_assert(BX_COUNTOF(s_accessNames) == Access::Count, "Invalid s_accessNames
 					);
 
 				MTL::RenderCommandEncoder* rce = m_commandBuffer->renderCommandEncoder(renderPassDescriptor);
+				rce->setLabel(nsstr("bgfx read depth") );
 				setRenderCommandEncoder(rce);
 				m_renderCommandEncoderFbh = fbh;
 				m_renderTargetWidth  = 0;
@@ -2337,6 +2338,7 @@ static_assert(BX_COUNTOF(s_accessNames) == Access::Count, "Invalid s_accessNames
 				}
 
 				setRenderCommandEncoder(m_commandBuffer->renderCommandEncoder(renderPassDescriptor) );
+				m_renderCommandEncoder->setLabel(nsstr("bgfx resumed pass") );
 				MTL_RELEASE(renderPassDescriptor, 0);
 			}
 		}
@@ -3820,6 +3822,8 @@ static_assert(BX_COUNTOF(s_accessNames) == Access::Count, "Invalid s_accessNames
 					m_blitCommandEncoder = m_commandBuffer->blitCommandEncoder();
 				}
 
+				m_blitCommandEncoder->setLabel(nsstr("bgfx blit") );
+
 				// Retained, since it can stay open past the end of renderFrame's autorelease pool
 				// when submit is skipped (e.g. resource updates pending at shutdown).
 				retain(m_blitCommandEncoder);
@@ -3890,6 +3894,7 @@ static_assert(BX_COUNTOF(s_accessNames) == Access::Count, "Invalid s_accessNames
 				m_gpuTimer.attach(renderPassDescriptor);
 
 				setRenderCommandEncoder(m_commandBuffer->renderCommandEncoder(renderPassDescriptor) );
+				m_renderCommandEncoder->setLabel(nsstr("bgfx resumed pass") );
 				MTL_RELEASE(renderPassDescriptor, 0);
 			}
 
@@ -6035,7 +6040,7 @@ static_assert(BX_COUNTOF(s_accessNames) == Access::Count, "Invalid s_accessNames
 			if (__builtin_available(macOS 11.0, iOS 14.0, tvOS 14.0, macCatalyst 14.0, VISION_OS_MINIMUM *) )
 			{
 				MTL::CommandBufferDescriptor* desc = MTL::CommandBufferDescriptor::alloc()->init();
-				desc->setRetainedReferences(false);
+				desc->setRetainedReferences(true);
 				desc->setErrorOptions(MTL::CommandBufferErrorOptionEncoderExecutionStatus);
 				m_activeCommandBuffer = m_commandQueue->commandBuffer(desc);
 				desc->release();
@@ -7234,6 +7239,7 @@ static_assert(BX_COUNTOF(s_accessNames) == Access::Count, "Invalid s_accessNames
 								}
 
 								rce = m_commandBuffer->renderCommandEncoder(clearRenderPassDescriptor);
+								rce->setLabel(nsstr("bgfx clear") );
 								setRenderCommandEncoder(rce);
 								m_renderCommandEncoderFbh = fbh;
 								MTL_RELEASE(clearRenderPassDescriptor, 0);
@@ -7381,6 +7387,7 @@ static_assert(BX_COUNTOF(s_accessNames) == Access::Count, "Invalid s_accessNames
 							}
 
 							rce = m_commandBuffer->renderCommandEncoder(renderPassDescriptor);
+							rce->setLabel(nsstr(viewName) );
 							setRenderCommandEncoder(rce);
 							m_renderCommandEncoderFbh = fbh;
 							blendFactor = 0;
@@ -7455,6 +7462,8 @@ static_assert(BX_COUNTOF(s_accessNames) == Access::Count, "Invalid s_accessNames
 						{
 							m_computeCommandEncoder = m_commandBuffer->computeCommandEncoder();
 						}
+
+						m_computeCommandEncoder->setLabel(nsstr(viewName) );
 					}
 					else if (viewChanged && BX_ENABLED(BGFX_CONFIG_DEBUG_ANNOTATION) )
 					{
@@ -8387,6 +8396,7 @@ static_assert(BX_COUNTOF(s_accessNames) == Access::Count, "Invalid s_accessNames
 			renderPassDescriptor->colorAttachments()->object(0)->setStoreAction(MTL::StoreActionStore);
 
 			rce = m_commandBuffer->renderCommandEncoder(renderPassDescriptor);
+			rce->setLabel(nsstr("bgfx debug text") );
 
 			MTL_RELEASE(renderPassDescriptor, 0);
 
