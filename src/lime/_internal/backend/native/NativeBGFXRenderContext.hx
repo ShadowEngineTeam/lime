@@ -1390,6 +1390,15 @@ class NativeBGFXRenderContext
 		return null;
 	}
 
+	public function getInternalTexture(handle:BGFXTexture):Float
+	{
+		#if (lime_cffi && lime_bgfx && !macro)
+		return NativeCFFI.lime_bgfx_get_internal_texture(handle);
+		#end
+
+		return 0;
+	}
+
 	public function getSupportedRenderers():Array<BGFXRendererType>
 	{
 		#if (lime_cffi && lime_bgfx && !macro)

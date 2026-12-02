@@ -840,6 +840,11 @@ class BGFX
 		return context.getDeviceName();
 	}
 
+	public static inline function getInternalTexture(handle:BGFXTexture):Float
+	{
+		return context.getInternalTexture(handle);
+	}
+
 	public static inline function getSupportedRenderers():Array<BGFXRendererType>
 	{
 		return context.getSupportedRenderers();

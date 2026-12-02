@@ -4554,6 +4554,16 @@ namespace bgfx
 	///
 	const InternalData* getInternalData();
 
+	/// Get the renderer's own object for a texture (a WGPUTexture, an OpenGL texture name...).
+	///
+	/// @param[in] _handle Texture handle.
+	///
+	/// @returns The object, 0 until a frame has created the texture.
+	///
+	/// @warning Must be called only on render thread.
+	///
+	uintptr_t getInternalTexture(TextureHandle _handle);
+
 	/// Sets a debug marker. This allows you to group graphics calls together for easy browsing in
 	/// graphics debugging tools.
 	///

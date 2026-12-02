@@ -40,3 +40,6 @@ Local changes on top of that commit (keep them when re-vendoring):
 - tools/shaderc/shaderc.cpp: the asm.js platform defines BGFX_SHADER_LANGUAGE_WGSL for the wgsl profile
   instead of the GLSL and ESSL defines, the way the other platforms do. Emscripten compiles its shaders
   for WebGPU at runtime.
+- include/bgfx/bgfx.h, src/bgfx.cpp: bgfx::getInternalTexture returns the renderer's own object for a texture
+  (the WGPUTexture, the OpenGL texture name...). The web build uses it to copy video frames into a texture on
+  the GPU. bgfx only offers overrideInternal, which replaces the object instead of reading it.
