@@ -1509,6 +1509,7 @@ class NativeCFFI
 	private static final lime_bgfx_get_renderer_type = Prime.load("lime", "lime_bgfx_get_renderer_type", "i");
 	private static final lime_bgfx_get_renderer_name = Prime.load("lime", "lime_bgfx_get_renderer_name", "io");
 	private static final lime_bgfx_get_device_name = Prime.load("lime", "lime_bgfx_get_device_name", "o");
+	private static final lime_bgfx_get_internal_texture = Prime.load("lime", "lime_bgfx_get_internal_texture", "od");
 	private static final lime_bgfx_get_supported_renderers = Prime.load("lime", "lime_bgfx_get_supported_renderers", "o");
 	private static final lime_bgfx_alloc = Prime.load("lime", "lime_bgfx_alloc", "io");
 	private static final lime_bgfx_copy = Prime.load("lime", "lime_bgfx_copy", "dio");
@@ -1675,6 +1676,7 @@ class NativeCFFI
 	private static final lime_bgfx_get_renderer_type = CFFI.load("lime", "lime_bgfx_get_renderer_type", 0);
 	private static final lime_bgfx_get_renderer_name = CFFI.load("lime", "lime_bgfx_get_renderer_name", 1);
 	private static final lime_bgfx_get_device_name = CFFI.load("lime", "lime_bgfx_get_device_name", 0);
+	private static final lime_bgfx_get_internal_texture = CFFI.load("lime", "lime_bgfx_get_internal_texture", 1);
 	private static final lime_bgfx_get_supported_renderers = CFFI.load("lime", "lime_bgfx_get_supported_renderers", 0);
 	private static final lime_bgfx_alloc = CFFI.load("lime", "lime_bgfx_alloc", 1);
 	private static final lime_bgfx_copy = CFFI.load("lime", "lime_bgfx_copy", 2);

@@ -4828,6 +4828,12 @@ namespace bgfx
 		return g_deviceName;
 	}
 
+	uintptr_t getInternalTexture(TextureHandle _handle)
+	{
+		BGFX_CHECK_HANDLE("getInternalTexture", s_ctx->m_textureHandle, _handle);
+		return s_ctx->m_renderCtx->getInternal(_handle);
+	}
+
 	PlatformData::PlatformData()
 		: context(NULL)
 		, queue(NULL)
