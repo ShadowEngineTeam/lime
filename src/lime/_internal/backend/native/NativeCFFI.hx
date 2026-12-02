@@ -60,6 +60,7 @@ class NativeCFFI
 	private static final lime_gamepad_add_mappings = Prime.load("lime", "lime_gamepad_add_mappings", "ov");
 	private static final lime_gamepad_get_device_guid = Prime.load("lime", "lime_gamepad_get_device_guid", "io");
 	private static final lime_gamepad_get_device_name = Prime.load("lime", "lime_gamepad_get_device_name", "io");
+	private static final lime_gamepad_get_power_info = Prime.load("lime", "lime_gamepad_get_power_info", "io");
 	private static final lime_gamepad_rumble = Prime.load("lime", "lime_gamepad_rumble", "iddiv");
 	private static final lime_gamepad_set_led = Prime.load("lime", "lime_gamepad_set_led", "iiiiv");
 	private static final lime_gamepad_event_manager_register = Prime.load("lime", "lime_gamepad_event_manager_register", "oov");
@@ -70,6 +71,7 @@ class NativeCFFI
 	private static final lime_image_load_file = Prime.load("lime", "lime_image_load_file", "oob");
 	private static final lime_joystick_get_device_guid = Prime.load("lime", "lime_joystick_get_device_guid", "io");
 	private static final lime_joystick_get_device_name = Prime.load("lime", "lime_joystick_get_device_name", "io");
+	private static final lime_joystick_get_power_info = Prime.load("lime", "lime_joystick_get_power_info", "io");
 	private static final lime_joystick_get_num_axes = Prime.load("lime", "lime_joystick_get_num_axes", "ii");
 	private static final lime_joystick_get_num_buttons = Prime.load("lime", "lime_joystick_get_num_buttons", "ii");
 	private static final lime_joystick_get_num_hats = Prime.load("lime", "lime_joystick_get_num_hats", "ii");
@@ -114,6 +116,7 @@ class NativeCFFI
 	private static final lime_system_get_preferred_locales = Prime.load("lime", "lime_system_get_preferred_locales", "o");
 	private static final lime_system_get_timer = Prime.load("lime", "lime_system_get_timer", "d");
 	private static final lime_system_get_theme = Prime.load("lime", "lime_system_get_theme", "i");
+	private static final lime_system_get_power_info = Prime.load("lime", "lime_system_get_power_info", "o");
 	private static final lime_system_open_file = Prime.load("lime", "lime_system_open_file", "sv");
 	private static final lime_system_open_url = Prime.load("lime", "lime_system_open_url", "ssv");
 	private static final lime_text_event_manager_register = Prime.load("lime", "lime_text_event_manager_register", "oov");
@@ -225,6 +228,7 @@ class NativeCFFI
 	private static final lime_gamepad_add_mappings = CFFI.load("lime", "lime_gamepad_add_mappings", 1);
 	private static final lime_gamepad_get_device_guid = CFFI.load("lime", "lime_gamepad_get_device_guid", 1);
 	private static final lime_gamepad_get_device_name = CFFI.load("lime", "lime_gamepad_get_device_name", 1);
+	private static final lime_gamepad_get_power_info = CFFI.load("lime", "lime_gamepad_get_power_info", 1);
 	private static final lime_gamepad_rumble = CFFI.load("lime", "lime_gamepad_rumble", 4);
 	private static final lime_gamepad_set_led = CFFI.load("lime", "lime_gamepad_set_led", 4);
 	private static final lime_gamepad_event_manager_register = CFFI.load("lime", "lime_gamepad_event_manager_register", 2);
@@ -235,6 +239,7 @@ class NativeCFFI
 	private static final lime_image_load_file = CFFI.load("lime", "lime_image_load_file", 2);
 	private static final lime_joystick_get_device_guid = CFFI.load("lime", "lime_joystick_get_device_guid", 1);
 	private static final lime_joystick_get_device_name = CFFI.load("lime", "lime_joystick_get_device_name", 1);
+	private static final lime_joystick_get_power_info = CFFI.load("lime", "lime_joystick_get_power_info", 1);
 	private static final lime_joystick_get_num_axes = CFFI.load("lime", "lime_joystick_get_num_axes", 1);
 	private static final lime_joystick_get_num_buttons = CFFI.load("lime", "lime_joystick_get_num_buttons", 1);
 	private static final lime_joystick_get_num_hats = CFFI.load("lime", "lime_joystick_get_num_hats", 1);
@@ -278,6 +283,7 @@ class NativeCFFI
 	private static final lime_system_get_platform_version = CFFI.load("lime", "lime_system_get_platform_version", 0);
 	private static final lime_system_get_timer = CFFI.load("lime", "lime_system_get_timer", 0);
 	private static final lime_system_get_theme = CFFI.load("lime", "lime_system_get_theme", 0);
+	private static final lime_system_get_power_info = CFFI.load("lime", "lime_system_get_power_info", 0);
 	private static final lime_system_open_file = CFFI.load("lime", "lime_system_open_file", 1);
 	private static final lime_system_open_url = CFFI.load("lime", "lime_system_open_url", 2);
 	private static final lime_system_get_preferred_locales = CFFI.load("lime", "lime_system_get_preferred_locales", 0);

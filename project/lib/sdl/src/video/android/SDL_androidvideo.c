@@ -215,7 +215,7 @@ bool Android_VideoInit(SDL_VideoDevice *_this)
 
     SDL_AddHintCallback(SDL_HINT_ANDROID_TRAP_BACK_BUTTON, Android_Video_InternalHintCallback, 0);
     SDL_AddHintCallback("SDL_ANDROID_DRAW_SCALE", Android_DrawScaleHintChanged, NULL);
-    SDL_AddHintCallback(SDL_HINT_ANDROID_MAX_PIXEL_SCALE, Android_DrawScaleHintChanged, NULL);
+    SDL_AddHintCallback(SDL_HINT_ANDROID_RENDER_SCALE, Android_DrawScaleHintChanged, NULL);
 
     Android_InitTouch();
 
@@ -229,7 +229,7 @@ void Android_VideoQuit(SDL_VideoDevice *_this)
 {
     SDL_RemoveHintCallback(SDL_HINT_ANDROID_TRAP_BACK_BUTTON, Android_Video_InternalHintCallback, 0);
     SDL_RemoveHintCallback("SDL_ANDROID_DRAW_SCALE", Android_DrawScaleHintChanged, NULL);
-    SDL_RemoveHintCallback(SDL_HINT_ANDROID_MAX_PIXEL_SCALE, Android_DrawScaleHintChanged, NULL);
+    SDL_RemoveHintCallback(SDL_HINT_ANDROID_RENDER_SCALE, Android_DrawScaleHintChanged, NULL);
     Android_QuitMouse();
     Android_QuitTouch();
 }
@@ -244,21 +244,26 @@ float Android_GetDrawScale(void)
 
     float scale = scale_hint ? (float)SDL_atof(scale_hint) : 1.0f;
 
-    // SDL_HINT_ANDROID_MAX_PIXEL_SCALE caps the pixel density, the smaller of the two scales wins
-    const char *max_hint = SDL_GetHint(SDL_HINT_ANDROID_MAX_PIXEL_SCALE);
+    // SDL_ANDROID_DRAW_SCALE keeps its 0.5 to 1.0 range
+    scale = scale < 0.5f ? 0.5f : scale > 1.0f ? 1.0f : scale;
 
-    float max_scale = (max_hint && *max_hint) ? (float)SDL_atof(max_hint) : 0.0f;
+    // SDL_HINT_ANDROID_RENDER_SCALE (0.1 to 1.0) is applied on top, the smaller of the two scales wins
+    const char *render_hint = SDL_GetHint(SDL_HINT_ANDROID_RENDER_SCALE);
 
-    if (max_scale > 0.0f && max_scale < Android_ScreenDensity && max_scale / Android_ScreenDensity < scale) {
-        scale = max_scale / Android_ScreenDensity;
+    if (render_hint && *render_hint) {
+        const float render_scale = SDL_clamp((float)SDL_atof(render_hint), 0.1f, 1.0f);
+
+        if (render_scale < scale) {
+            scale = render_scale;
+        }
     }
 
-    return scale < 0.5f ? 0.5f : scale > 1.0f ? 1.0f : scale;
+    return scale;
 }
 
 bool Android_ShouldUseDrawScale(float scale)
 {
-    return scale >= 0.5 && scale < 1.0 && !(Android_JNI_IsInMultiWindowMode() || SDL_IsDeXMode() || SDL_IsChromebook());
+    return scale >= 0.1 && scale < 1.0 && !(Android_JNI_IsInMultiWindowMode() || SDL_IsDeXMode() || SDL_IsChromebook());
 }
 
 void Android_SetScreenResolution(int surfaceWidth, int surfaceHeight, int deviceWidth, int deviceHeight, float density, float rate)
