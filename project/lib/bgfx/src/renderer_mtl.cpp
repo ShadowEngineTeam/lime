@@ -11,6 +11,7 @@
 #define MTL_PRIVATE_IMPLEMENTATION
 #define NS_PRIVATE_IMPLEMENTATION
 #include <metal-cpp/metal.hpp>
+#include <os/log.h>
 
 #include "renderer_mtl.h"
 #include "video_mtl.h"
@@ -6031,8 +6032,37 @@ static_assert(BX_COUNTOF(s_accessNames) == Access::Count, "Invalid s_accessNames
 		{
 			NS::AutoreleasePool* pool = NS::AutoreleasePool::alloc()->init();
 
-			m_activeCommandBuffer = m_commandQueue->commandBufferWithUnretainedReferences();
+			if (__builtin_available(macOS 11.0, iOS 14.0, tvOS 14.0, macCatalyst 14.0, VISION_OS_MINIMUM *) )
+			{
+				MTL::CommandBufferDescriptor* desc = MTL::CommandBufferDescriptor::alloc()->init();
+				desc->setRetainedReferences(false);
+				desc->setErrorOptions(MTL::CommandBufferErrorOptionEncoderExecutionStatus);
+				m_activeCommandBuffer = m_commandQueue->commandBuffer(desc);
+				desc->release();
+			}
+			else
+			{
+				m_activeCommandBuffer = m_commandQueue->commandBufferWithUnretainedReferences();
+			}
+
 			retain(m_activeCommandBuffer);
+
+			m_activeCommandBuffer->addCompletedHandler(
+				MTL::HandlerFunction([](MTL::CommandBuffer* _cmdBuf)
+				{
+					static uint32_t s_logged = 0;
+
+					if (MTL::CommandBufferStatusError == _cmdBuf->status()
+					&&  NULL != _cmdBuf->error()
+					&&  bx::atomicFetchAndAdd<uint32_t>(&s_logged, 1) < 8)
+					{
+						NS::String* description = _cmdBuf->error()->description();
+						os_log_error(OS_LOG_DEFAULT, "bgfx: Metal command buffer failed: %{public}s"
+							, NULL != description ? description->utf8String() : "(no description)"
+							);
+					}
+				})
+				);
 
 			pool->release();
 		}

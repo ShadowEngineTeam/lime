@@ -45,3 +45,6 @@ Local changes on top of that commit (keep them when re-vendoring):
   the GPU. bgfx only offers overrideInternal, which replaces the object instead of reading it.
 - tools/shaderc/shaderc_hlsl.cpp: includes windows.h and objbase.h on Windows before the D3D headers. They need the COM
   interface macro, which COM_NO_WINDOWS_H leaves out, and nothing else included brings it in on Windows ARM64.
+- src/renderer_mtl.cpp: command buffers ask for encoder execution status (iOS 14, macOS 11 and later), and
+  the first few that fail log their error with os_log, publicly. Metal only logs "an error during
+  execution" with the details private, which tells nothing from a device log.
