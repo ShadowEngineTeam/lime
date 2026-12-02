@@ -38,6 +38,8 @@ Local changes on top of that commit (keep them when re-vendoring):
   started with fork and exec. The posix_spawn path also frees process->internal when it fails.
 - src/video/SDL_video.c: Wayland comes before X11 in the video driver list (the
   Wayland_preferred_bootstrap entry is gone), and SDL_ShowMessageBox logs the title and message on iOS.
+- src/video/SDL_video.c: SDL_ShowMessageBox uses the browser's confirm() for two buttons and alert() otherwise
+  on Emscripten, which has no message box of its own.
 - src/dialog/emscripten/SDL_emscriptendialog.c includes SDL_internal.h before ../SDL_dialog.h, which
   needs SDL's types.
 - src/video/uikit/SDL_uikitmessagebox.m: below iOS 26, where the blocking message box freezes,

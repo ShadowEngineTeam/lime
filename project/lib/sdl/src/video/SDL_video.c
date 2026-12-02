@@ -6146,7 +6146,33 @@ bool SDL_ShowMessageBox(const SDL_MessageBoxData *messageboxdata, int *buttonID)
 
     if (_this && _this->ShowMessageBox) {
         result = _this->ShowMessageBox(_this, messageboxdata, buttonID);
+    }
+#ifdef SDL_PLATFORM_EMSCRIPTEN
+    // Browsers only have alert() and confirm(), which block like a message box does
+    else if (messageboxdata->numbuttons == 2) {
+        int accepted = MAIN_THREAD_EM_ASM_INT({
+            var title = UTF8ToString($0);
+            var message = UTF8ToString($1);
+            return confirm(title ? title + "\n\n" + message : message) ? 1 : 0;
+        }, messageboxdata->title, messageboxdata->message);
+        *buttonID = messageboxdata->buttons[accepted ? 0 : 1].buttonID;
+        result = true;
     } else {
+        MAIN_THREAD_EM_ASM({
+            var title = UTF8ToString($0);
+            var message = UTF8ToString($1);
+            alert(title ? title + "\n\n" + message : message);
+        }, messageboxdata->title, messageboxdata->message);
+        *buttonID = 0;
+        for (int i = 0; i < messageboxdata->numbuttons; ++i) {
+            if (i == 0 || (messageboxdata->buttons[i].flags & SDL_MESSAGEBOX_BUTTON_RETURNKEY_DEFAULT)) {
+                *buttonID = messageboxdata->buttons[i].buttonID;
+            }
+        }
+        result = true;
+    }
+#else
+    else {
         // It's completely fine to call this function before video is initialized
         const char *driver_name = SDL_GetHint(SDL_HINT_VIDEO_DRIVER);
         if (driver_name && *driver_name != 0) {
@@ -6176,6 +6202,7 @@ bool SDL_ShowMessageBox(const SDL_MessageBoxData *messageboxdata, int *buttonID)
             }
         }
     }
+#endif
 
     if (!result) {
         const char *error = SDL_GetError();
