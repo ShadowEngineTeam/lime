@@ -352,6 +352,18 @@ namespace lime
 				ProcessWindowEvent(event);
 				break;
 
+#if defined(LIME_BGFX) && defined(HX_MACOS)
+			case SDL_EVENT_WINDOW_ENTER_FULLSCREEN:
+			case SDL_EVENT_WINDOW_LEAVE_FULLSCREEN:
+
+				if (BGFXBindings::defaultWindow && event->window.windowID == SDL_GetWindowID(BGFXBindings::defaultWindow))
+				{
+					BGFXBindings::SetMetalLayerComposited(event->type == SDL_EVENT_WINDOW_LEAVE_FULLSCREEN);
+				}
+
+				break;
+#endif
+
 			case SDL_EVENT_WINDOW_CLOSE_REQUESTED:
 
 				ProcessWindowEvent(event);

@@ -671,6 +671,10 @@ BX_PRAGMA_DIAGNOSTIC_POP();
 					| BGFX_CAPS_FORMAT_TEXTURE_IMAGE_WRITE
 					;
 			}
+			else if (TextureFormat::RG11B10F == _fmt)
+			{
+				caps |= BGFX_CAPS_FORMAT_TEXTURE_IMAGE_WRITE;
+			}
 
 			if (autoMipmap)
 			{
@@ -892,6 +896,8 @@ static_assert(BX_COUNTOF(s_accessNames) == Access::Count, "Invalid s_accessNames
 			, m_renderCommandEncoder(NULL)
 			, m_computeCommandEncoder(NULL)
 			, m_renderCommandEncoderFbh(BGFX_INVALID_HANDLE)
+			, m_renderTargetWidth(0)
+			, m_renderTargetHeight(0)
 			, m_maxAnisotropy(1)
 		{
 			bx::memSet(&m_windows, 0xff, sizeof(m_windows) );
@@ -1270,6 +1276,7 @@ static_assert(BX_COUNTOF(s_accessNames) == Access::Count, "Invalid s_accessNames
 			m_gpuTimer.init();
 
 			g_internalData.context = m_device;
+			g_internalData.queue   = m_cmd.m_commandQueue;
 
 			return true;
 		}
@@ -1300,6 +1307,10 @@ static_assert(BX_COUNTOF(s_accessNames) == Access::Count, "Invalid s_accessNames
 				m_shaders.each([](ShaderMtl& _shader) { _shader.destroy(); });
 
 				m_textures.each([](TextureMtl& _texture) { _texture.destroy(); });
+
+				m_indexBuffers.each([](IndexBufferMtl& _ib) { _ib.destroy(); });
+
+				m_vertexBuffers.each([](VertexBufferMtl& _vb) { _vb.destroy(); });
 
 				m_screenshotBlitProgramVsh.destroy();
 				m_screenshotBlitProgramFsh.destroy();
@@ -1422,16 +1433,19 @@ static_assert(BX_COUNTOF(s_accessNames) == Access::Count, "Invalid s_accessNames
 
 		void destroyProgram(ProgramHandle _handle) override
 		{
-			for (PipelineProgramArray::iterator it = m_pipelineProgram.begin(); it != m_pipelineProgram.end();)
+			for (uint32_t ii = 0, num = m_pipelineProgram.getCount(); ii < num;)
 			{
-				if (it->program.idx == _handle.idx)
+				const PipelineProgram& pipelineProgram = m_pipelineProgram[ii];
+
+				if (pipelineProgram.program.idx == _handle.idx)
 				{
-					m_pipelineStateCache.invalidate(it->key);
-					it = m_pipelineProgram.erase(it);
+					m_pipelineStateCache.invalidate(pipelineProgram.key);
+					m_pipelineProgram.remove(ii, bx::kOrdered);
+					--num;
 				}
 				else
 				{
-					++it;
+					++ii;
 				}
 			}
 
@@ -1675,9 +1689,13 @@ static_assert(BX_COUNTOF(s_accessNames) == Access::Count, "Invalid s_accessNames
 				return;
 			}
 
+			const bool     texture3d = TextureMtl::Texture3D == texture.m_type;
+			const uint16_t slice     = texture3d ? 0 : _layer;
+			const uint16_t zz        = texture3d ? _layer : 0;
+
 			MTL::BlitCommandEncoder* bce = s_renderMtl->getBlitCommandEncoder();
 #if BX_PLATFORM_OSX
-			bce->synchronizeTexture(texture.m_ptr, _layer, _mip);
+			bce->synchronizeTexture(texture.m_ptr, slice, _mip);
 #endif  // BX_PLATFORM_OSX
 			BX_UNUSED(bce);
 			endEncoding();
@@ -1697,9 +1715,12 @@ static_assert(BX_COUNTOF(s_accessNames) == Access::Count, "Invalid s_accessNames
 				;
 			BX_UNUSED(bpp);
 
-			MTL::Region region(0, 0, 0, srcWidth, srcHeight, 1);
+			const uint32_t numBlocksY    = (srcHeight + blockInfo.blockHeight - 1) / blockInfo.blockHeight;
+			const uint32_t bytesPerImage = texture3d ? bytesPerRow*numBlocksY : 0;
 
-			texture.m_ptr->getBytes(_data, bytesPerRow, 0, region, _mip, _layer);
+			MTL::Region region(0, 0, zz, srcWidth, srcHeight, 1);
+
+			texture.m_ptr->getBytes(_data, bytesPerRow, bytesPerImage, region, _mip, slice);
 		}
 
 		BufferMtl& getBuffer(Handle _handle)
@@ -1870,7 +1891,7 @@ static_assert(BX_COUNTOF(s_accessNames) == Access::Count, "Invalid s_accessNames
 			const uint8_t  bpp    = bimg::getBitsPerPixel(bimg::TextureFormat::Enum(format) );
 			const uint32_t pitch  = width * bpp / 8;
 			const uint32_t size   = height*pitch;
-			uint8_t* data   = (uint8_t*)bx::alloc(g_allocator, size);
+			uint8_t* data   = (uint8_t*)bx::allocPtr(g_allocatorBlk, size);
 
 			MTL::Region region(0, 0, 0, width, height, 1);
 
@@ -1887,7 +1908,7 @@ static_assert(BX_COUNTOF(s_accessNames) == Access::Count, "Invalid s_accessNames
 				, false
 				);
 
-			bx::free(g_allocator, data);
+			bx::freePtr(data);
 		}
 
 		void invalidateOcclusionQuery(OcclusionQueryHandle _handle) override
@@ -1984,6 +2005,8 @@ static_assert(BX_COUNTOF(s_accessNames) == Access::Count, "Invalid s_accessNames
 				MTL::RenderCommandEncoder* rce = m_commandBuffer->renderCommandEncoder(renderPassDescriptor);
 				setRenderCommandEncoder(rce);
 				m_renderCommandEncoderFbh = fbh;
+				m_renderTargetWidth  = 0;
+				m_renderTargetHeight = 0;
 				MTL_RELEASE(renderPassDescriptor, 0);
 
 				{
@@ -2235,7 +2258,7 @@ static_assert(BX_COUNTOF(s_accessNames) == Access::Count, "Invalid s_accessNames
 			if (m_reset&BGFX_RESET_CAPTURE)
 			{
 				m_captureSize = m_mainSwapChain.width*m_mainSwapChain.height*4;
-				m_capture = bx::realloc(g_allocator, m_capture, m_captureSize);
+				m_capture = bx::reallocPtr(g_allocatorBlk, m_capture, m_captureSize);
 				g_callback->captureBegin(m_mainSwapChain.width, m_mainSwapChain.height, m_mainSwapChain.width*4, TextureFormat::BGRA8, false);
 			}
 			else
@@ -2274,6 +2297,7 @@ static_assert(BX_COUNTOF(s_accessNames) == Access::Count, "Invalid s_accessNames
 
 				MTL::RenderPassDescriptor* renderPassDescriptor = newRenderPassDescriptor();
 				setFrameBuffer(renderPassDescriptor, m_renderCommandEncoderFbh);
+				setRenderTargetArea(renderPassDescriptor);
 
 				for (uint32_t ii = 0; ii < g_caps.limits.maxFBAttachments; ++ii)
 				{
@@ -2321,7 +2345,7 @@ static_assert(BX_COUNTOF(s_accessNames) == Access::Count, "Invalid s_accessNames
 			if (NULL != m_capture)
 			{
 				g_callback->captureEnd();
-				bx::free(g_allocator, m_capture);
+				bx::freePtr(m_capture);
 				m_capture     = NULL;
 				m_captureSize = 0;
 			}
@@ -2425,6 +2449,33 @@ static_assert(BX_COUNTOF(s_accessNames) == Access::Count, "Invalid s_accessNames
 			}
 		}
 
+		uint8_t getIntegerColorAttachmentMask(FrameBufferHandle _fbh) const
+		{
+			if (!isValid(_fbh)
+			||  NULL != m_frameBuffers[_fbh.idx].m_swapChain)
+			{
+				return 0;
+			}
+
+			const FrameBufferMtl& fb = m_frameBuffers[_fbh.idx];
+			uint8_t mask = 0;
+
+			for (uint32_t ii = 0; ii < fb.m_num; ++ii)
+			{
+				if (isIntegerFormat(TextureFormat::Enum(m_textures[fb.m_colorHandle[ii].idx].m_textureFormat) ) )
+				{
+					mask |= uint8_t(1<<ii);
+				}
+			}
+
+			return mask;
+		}
+
+		bool hasIntegerColorAttachment(FrameBufferHandle _fbh) const
+		{
+			return 0 != getIntegerColorAttachmentMask(_fbh);
+		}
+
 		bool clearIntegerColor(FrameBufferHandle _fbh, const Rect& _rect, const Clear& _clear, const float _palette[][4])
 		{
 			if (!isValid(_fbh)
@@ -2510,7 +2561,7 @@ static_assert(BX_COUNTOF(s_accessNames) == Access::Count, "Invalid s_accessNames
 			return true;
 		}
 
-		void clearQuad(const ClearQuad& _clearQuad, const Rect& /*_rect*/, const Clear& _clear, const float _palette[][4])
+		void clearQuad(const ClearQuad& _clearQuad, const Rect& /*_rect*/, const Clear& _clear, const float _palette[][4], uint8_t _mrtFormatMask = UINT8_MAX)
 		{
 			const uint64_t state = 0
 				| (_clear.m_flags & BGFX_CLEAR_COLOR ? BGFX_STATE_WRITE_RGB|BGFX_STATE_WRITE_A         : 0)
@@ -2551,6 +2602,7 @@ static_assert(BX_COUNTOF(s_accessNames) == Access::Count, "Invalid s_accessNames
 				, 0
 				, UINT32_MAX
 				, uint8_t(~_clear.getColorSkipMask(numMrt) )
+				, _mrtFormatMask
 				);
 			setRenderPipelineState(pso->m_rps);
 
@@ -2650,6 +2702,15 @@ static_assert(BX_COUNTOF(s_accessNames) == Access::Count, "Invalid s_accessNames
 			{
 				m_frameBuffers[m_fbh.idx].resolve();
 				m_fbh = BGFX_INVALID_HANDLE;
+			}
+		}
+
+		void setRenderTargetArea(MTL::RenderPassDescriptor* _renderPassDescriptor)
+		{
+			if (0 != m_renderTargetWidth)
+			{
+				_renderPassDescriptor->setRenderTargetWidth(m_renderTargetWidth);
+				_renderPassDescriptor->setRenderTargetHeight(m_renderTargetHeight);
 			}
 		}
 
@@ -3069,7 +3130,7 @@ static_assert(BX_COUNTOF(s_accessNames) == Access::Count, "Invalid s_accessNames
 								const char* name = utf8String(arg->name() );
 								BX_UNUSED(name);
 
-								if (arg->index() >= BGFX_CONFIG_MAX_TEXTURE_SAMPLERS)
+								if (arg->index() - 1 >= BGFX_CONFIG_MAX_TEXTURE_SAMPLERS)
 								{
 									BX_TRACE(
 										"Binding index is too large %d max is %d. "
@@ -3142,6 +3203,7 @@ static_assert(BX_COUNTOF(s_accessNames) == Access::Count, "Invalid s_accessNames
 			, uint8_t _numInstanceData
 			, uint32_t _sampleMask = UINT32_MAX
 			, uint8_t _mrtMask = UINT8_MAX
+			, uint8_t _mrtFormatMask = UINT8_MAX
 			)
 		{
 			_state &= (0
@@ -3166,7 +3228,8 @@ static_assert(BX_COUNTOF(s_accessNames) == Access::Count, "Invalid s_accessNames
 			&&  m_lastPsoState.m_numStreams      == _numStreams
 			&&  m_lastPsoState.m_numInstanceData == _numInstanceData
 			&&  m_lastPsoState.m_sampleMask      == _sampleMask
-			&&  m_lastPsoState.m_mrtMask         == _mrtMask)
+			&&  m_lastPsoState.m_mrtMask         == _mrtMask
+			&&  m_lastPsoState.m_mrtFormatMask   == _mrtFormatMask)
 			{
 				bool match = true;
 				for (uint8_t ii = 0; ii < _numStreams && match; ++ii)
@@ -3188,6 +3251,7 @@ static_assert(BX_COUNTOF(s_accessNames) == Access::Count, "Invalid s_accessNames
 			m_lastPsoState.m_numInstanceData = _numInstanceData;
 			m_lastPsoState.m_sampleMask      = _sampleMask;
 			m_lastPsoState.m_mrtMask         = _mrtMask;
+			m_lastPsoState.m_mrtFormatMask   = _mrtFormatMask;
 			for (uint8_t ii = 0; ii < _numStreams; ++ii)
 			{
 				m_lastPsoState.m_layouts[ii] = _layouts[ii];
@@ -3202,6 +3266,7 @@ static_assert(BX_COUNTOF(s_accessNames) == Access::Count, "Invalid s_accessNames
 			murmur.add(_numInstanceData);
 			murmur.add(_sampleMask);
 			murmur.add(_mrtMask);
+			murmur.add(_mrtFormatMask);
 
 			if (!isValid(_fbh) )
 			{
@@ -3231,7 +3296,7 @@ static_assert(BX_COUNTOF(s_accessNames) == Access::Count, "Invalid s_accessNames
 
 			if (NULL == pso)
 			{
-				pso = BX_NEW(g_allocator, PipelineStateMtl);
+				pso = BX_NEW_PTR(g_allocatorBlk, PipelineStateMtl);
 
 				MTL::RenderPipelineDescriptor* pd = m_renderPipelineDescriptor;
 				reset(pd);
@@ -3239,6 +3304,7 @@ static_assert(BX_COUNTOF(s_accessNames) == Access::Count, "Invalid s_accessNames
 				pd->setAlphaToCoverageEnabled(!!(BGFX_STATE_BLEND_ALPHA_TO_COVERAGE & _state) );
 
 				uint32_t frameBufferAttachment = 1;
+				uint8_t integerAttachmentMask = 0;
 
 				if (!isValid(_fbh)
 				||  s_renderMtl->m_frameBuffers[_fbh.idx].m_swapChain)
@@ -3277,7 +3343,15 @@ static_assert(BX_COUNTOF(s_accessNames) == Access::Count, "Invalid s_accessNames
 							? texture.m_ptrMsaa->sampleCount()
 							: 1
 							);
-						pd->colorAttachments()->object(ii)->setPixelFormat(texture.getAttachmentPixelFormat(frameBuffer.m_colorAttachment[ii].flags) );
+						pd->colorAttachments()->object(ii)->setPixelFormat(0 != (_mrtFormatMask & (1<<ii) )
+							? texture.getAttachmentPixelFormat(frameBuffer.m_colorAttachment[ii].flags)
+							: MTL::PixelFormatInvalid
+							);
+
+						if (isIntegerFormat(TextureFormat::Enum(texture.m_textureFormat) ) )
+						{
+							integerAttachmentMask |= uint8_t(1<<ii);
+						}
 					}
 
 					if (isValid(frameBuffer.m_depthHandle) )
@@ -3364,6 +3438,14 @@ static_assert(BX_COUNTOF(s_accessNames) == Access::Count, "Invalid s_accessNames
 						drt->setAlphaBlendOperation(        (MTL::BlendOperation)s_blendEquation[equationIndex]);
 
 						drt->setWriteMask(writeMask);
+					}
+				}
+
+				for (uint32_t ii = 0; ii < frameBufferAttachment; ++ii)
+				{
+					if (0 != (integerAttachmentMask & (1<<ii) ) )
+					{
+						pd->colorAttachments()->object(ii)->setBlendingEnabled(false);
 					}
 				}
 
@@ -3470,41 +3552,38 @@ static_assert(BX_COUNTOF(s_accessNames) == Access::Count, "Invalid s_accessNames
 					}
 				}
 
-				if (0 < _numInstanceData)
+				uint32_t numInstanceAttribs = 0;
+
+				for (uint32_t ii = 0; ii < BX_COUNTOF(s_instanceDataName); ++ii)
 				{
-					uint32_t numAttribs = 0;
-					for (uint32_t ii = 0; ii < BX_COUNTOF(s_instanceDataName); ++ii)
+					const uint32_t loc = program.m_instanceData[ii];
+
+					if (UINT32_MAX == loc)
 					{
-						const uint32_t loc = program.m_instanceData[ii];
-						if (UINT32_MAX != loc)
-						{
-							vertexDesc->attributes()->object(loc)->setFormat(MTL::VertexFormatFloat4);
-							vertexDesc->attributes()->object(loc)->setBufferIndex(stream+1);
-							vertexDesc->attributes()->object(loc)->setOffset(ii*16);
-							++numAttribs;
-						}
+						continue;
 					}
 
-					if (0 < numAttribs)
+					if (ii < _numInstanceData)
 					{
-						vertexDesc->layouts()->object(stream+1)->setStride(_numInstanceData * 16);
-						vertexDesc->layouts()->object(stream+1)->setStepFunction(MTL::VertexStepFunctionPerInstance);
-						vertexDesc->layouts()->object(stream+1)->setStepRate(1);
+						vertexDesc->attributes()->object(loc)->setFormat(MTL::VertexFormatFloat4);
+						vertexDesc->attributes()->object(loc)->setBufferIndex(stream+1);
+						vertexDesc->attributes()->object(loc)->setOffset(ii*16);
+						++numInstanceAttribs;
+					}
+					else
+					{
+						vertexDesc->attributes()->object(loc)->setFormat(MTL::VertexFormatUChar4);
+						vertexDesc->attributes()->object(loc)->setBufferIndex(1);
+						vertexDesc->attributes()->object(loc)->setOffset(0);
+						usedFallbackAttrib = true;
 					}
 				}
-				else
+
+				if (0 < numInstanceAttribs)
 				{
-					for (uint32_t ii = 0; ii < BX_COUNTOF(s_instanceDataName); ++ii)
-					{
-						const uint32_t loc = program.m_instanceData[ii];
-						if (UINT32_MAX != loc)
-						{
-							vertexDesc->attributes()->object(loc)->setFormat(MTL::VertexFormatUChar4);
-							vertexDesc->attributes()->object(loc)->setBufferIndex(1);
-							vertexDesc->attributes()->object(loc)->setOffset(0);
-							usedFallbackAttrib = true;
-						}
-					}
+					vertexDesc->layouts()->object(stream+1)->setStride(_numInstanceData * 16);
+					vertexDesc->layouts()->object(stream+1)->setStepFunction(MTL::VertexStepFunctionPerInstance);
+					vertexDesc->layouts()->object(stream+1)->setStepRate(1);
 				}
 
 				MTL::VertexBufferLayoutDescriptor* vbld = vertexDesc->layouts()->object(1);
@@ -3539,7 +3618,7 @@ static_assert(BX_COUNTOF(s_accessNames) == Access::Count, "Invalid s_accessNames
 				}
 
 				m_pipelineStateCache.add(hash, pso);
-				m_pipelineProgram.push_back({hash, _program});
+				m_pipelineProgram.add({hash, _program});
 			}
 
 			m_lastPso = pso;
@@ -3573,7 +3652,7 @@ static_assert(BX_COUNTOF(s_accessNames) == Access::Count, "Invalid s_accessNames
 
 			if (NULL == program.m_computePS)
 			{
-				PipelineStateMtl* pso = BX_NEW(g_allocator, PipelineStateMtl);
+				PipelineStateMtl* pso = BX_NEW_PTR(g_allocatorBlk, PipelineStateMtl);
 				program.m_computePS = pso;
 
 				MTL::ComputePipelineReflection* reflection = NULL;
@@ -3717,7 +3796,7 @@ static_assert(BX_COUNTOF(s_accessNames) == Access::Count, "Invalid s_accessNames
 			return _visible == (0 != _render->m_occlusion[_handle.idx]);
 		}
 
-		MTL::BlitCommandEncoder* getBlitCommandEncoder()
+		MTL::BlitCommandEncoder* getBlitCommandEncoder(bool _profile = false)
 		{
 			if (NULL == m_blitCommandEncoder)
 			{
@@ -3728,9 +3807,20 @@ static_assert(BX_COUNTOF(s_accessNames) == Access::Count, "Invalid s_accessNames
 					m_commandBuffer = m_cmd.alloc();
 				}
 
+				if (_profile)
+				{
+					MTL::BlitPassDescriptor* blitPassDescriptor = newBlitPassDescriptor();
+					m_gpuTimer.attach(blitPassDescriptor);
+					m_blitCommandEncoder = m_commandBuffer->blitCommandEncoder(blitPassDescriptor);
+					MTL_RELEASE(blitPassDescriptor, 0);
+				}
+				else
+				{
+					m_blitCommandEncoder = m_commandBuffer->blitCommandEncoder();
+				}
+
 				// Retained, since it can stay open past the end of renderFrame's autorelease pool
 				// when submit is skipped (e.g. resource updates pending at shutdown).
-				m_blitCommandEncoder = m_commandBuffer->blitCommandEncoder();
 				retain(m_blitCommandEncoder);
 			}
 
@@ -3787,6 +3877,7 @@ static_assert(BX_COUNTOF(s_accessNames) == Access::Count, "Invalid s_accessNames
 				MTL::RenderPassDescriptor* renderPassDescriptor = newRenderPassDescriptor();
 
 				setFrameBuffer(renderPassDescriptor, m_renderCommandEncoderFbh);
+				setRenderTargetArea(renderPassDescriptor);
 
 				renderPassDescriptor->colorAttachments()->object(0)->setLoadAction(MTL::LoadActionLoad);
 				renderPassDescriptor->colorAttachments()->object(0)->setStoreAction(
@@ -3869,9 +3960,9 @@ static_assert(BX_COUNTOF(s_accessNames) == Access::Count, "Invalid s_accessNames
 			ProgramHandle program;
 		};
 
-		typedef stl::vector<PipelineProgram> PipelineProgramArray;
+		using PipelineProgramArray = bx::ArrayT<PipelineProgram>;
 
-		PipelineProgramArray m_pipelineProgram;
+		PipelineProgramArray m_pipelineProgram{g_allocatorHandle};
 
 		StateCacheT<PipelineStateMtl*>       m_pipelineStateCache;
 		StateCacheT<MTL::DepthStencilState*> m_depthStencilStateCache;
@@ -3888,6 +3979,7 @@ static_assert(BX_COUNTOF(s_accessNames) == Access::Count, "Invalid s_accessNames
 			uint8_t             m_numStreams;
 			uint8_t             m_numInstanceData;
 			uint8_t             m_mrtMask;
+			uint8_t             m_mrtFormatMask;
 		};
 
 		PipelineState m_lastPsoState;
@@ -3931,6 +4023,8 @@ static_assert(BX_COUNTOF(s_accessNames) == Access::Count, "Invalid s_accessNames
 		MTL::RenderCommandEncoder*  m_renderCommandEncoder;
 		MTL::ComputeCommandEncoder* m_computeCommandEncoder;
 		FrameBufferHandle           m_renderCommandEncoderFbh;
+		uint16_t                    m_renderTargetWidth;
+		uint16_t                    m_renderTargetHeight;
 		uint32_t                    m_maxAnisotropy;
 		FrameBufferHandle           m_dbgTextFbh;
 	};
@@ -3990,10 +4084,10 @@ static_assert(BX_COUNTOF(s_accessNames) == Access::Count, "Invalid s_accessNames
 
 	RendererContextI* rendererCreate(const Init& _init)
 	{
-		s_renderMtl = BX_NEW(g_allocator, RendererContextMtl);
+		s_renderMtl = BX_NEW_PTR(g_allocatorBlk, RendererContextMtl);
 		if (!s_renderMtl->init(_init) )
 		{
-			bx::deleteObject(g_allocator, s_renderMtl);
+			bx::deletePtr(s_renderMtl);
 			s_renderMtl = NULL;
 		}
 		return s_renderMtl;
@@ -4002,7 +4096,7 @@ static_assert(BX_COUNTOF(s_accessNames) == Access::Count, "Invalid s_accessNames
 	void rendererDestroy()
 	{
 		s_renderMtl->shutdown();
-		bx::deleteObject(g_allocator, s_renderMtl);
+		bx::deletePtr(s_renderMtl);
 		s_renderMtl = NULL;
 	}
 
@@ -4015,10 +4109,10 @@ static_assert(BX_COUNTOF(s_accessNames) == Access::Count, "Invalid s_accessNames
 	{
 		UniformHandle handle = BGFX_INVALID_HANDLE;
 
-		UniformMap::const_iterator it = m_uniforms.find(bx::hash<bx::HashMurmur2A>(_name) );
-		if (m_uniforms.end() != it)
+		const UniformHandle* found = m_uniforms.find(bx::hash<bx::HashMurmur2A>(_name) );
+		if (NULL != found)
 		{
-			handle = it->second;
+			handle = *found;
 		}
 
 		return handle;
@@ -4087,7 +4181,7 @@ static_assert(BX_COUNTOF(s_accessNames) == Access::Count, "Invalid s_accessNames
 
 				if (NULL != info)
 				{
-					m_uniforms[bx::hash<bx::HashMurmur2A>(bx::StringView(name) )] = info->m_handle;
+					m_uniforms.add(bx::hash<bx::HashMurmur2A>(bx::StringView(name) ), info->m_handle, true);
 				}
 			}
 
@@ -4154,11 +4248,11 @@ static_assert(BX_COUNTOF(s_accessNames) == Access::Count, "Invalid s_accessNames
 			return m_function;
 		}
 
-		FunctionMap::const_iterator it = m_functions.find(_sampleMask);
+		MTL::Function* const* found = m_functions.find(_sampleMask);
 
-		if (it != m_functions.end() )
+		if (NULL != found)
 		{
-			return it->second;
+			return *found;
 		}
 
 		MTL::FunctionConstantValues* constantValues = MTL::FunctionConstantValues::alloc()->init();
@@ -4177,7 +4271,7 @@ static_assert(BX_COUNTOF(s_accessNames) == Access::Count, "Invalid s_accessNames
 			return m_function;
 		}
 
-		m_functions[_sampleMask] = function;
+		m_functions.add(_sampleMask, function);
 
 		return function;
 	}
@@ -4243,7 +4337,7 @@ static_assert(BX_COUNTOF(s_accessNames) == Access::Count, "Invalid s_accessNames
 		m_fsh = NULL;
 		if (NULL != m_computePS)
 		{
-			bx::deleteObject(g_allocator, m_computePS);
+			bx::deletePtr(m_computePS);
 			m_computePS = NULL;
 		}
 	}
@@ -4256,13 +4350,20 @@ static_assert(BX_COUNTOF(s_accessNames) == Access::Count, "Invalid s_accessNames
 		m_flags  = _flags;
 		m_vertex = _vertex;
 
+		const uint32_t size = _vertex ? _size : bx::strideAlign(_size, 4);
+
 		if (NULL == _data)
 		{
-			m_ptr = s_renderMtl->m_device->newBuffer(_size, MTL::ResourceCPUCacheModeDefaultCache);
+			m_ptr = s_renderMtl->m_device->newBuffer(size, MTL::ResourceCPUCacheModeDefaultCache);
+		}
+		else if (size == _size)
+		{
+			m_ptr = s_renderMtl->m_device->newBuffer(_data, _size, MTL::ResourceCPUCacheModeDefaultCache);
 		}
 		else
 		{
-			m_ptr = s_renderMtl->m_device->newBuffer(_data, _size, MTL::ResourceCPUCacheModeDefaultCache);
+			m_ptr = s_renderMtl->m_device->newBuffer(size, MTL::ResourceCPUCacheModeDefaultCache);
+			bx::memCopy(m_ptr->contents(), _data, _size);
 		}
 	}
 
@@ -4275,7 +4376,9 @@ static_assert(BX_COUNTOF(s_accessNames) == Access::Count, "Invalid s_accessNames
 		{
 			if (NULL == m_dynamic)
 			{
-				m_dynamic = (uint8_t*)bx::alloc(g_allocator, m_size);
+				const uint32_t size = bx::strideAlign(m_size, 4);
+				m_dynamic = (uint8_t*)bx::allocPtr(g_allocatorBlk, size);
+				bx::memSet(m_dynamic + m_size, 0, size - m_size);
 			}
 
 			bx::memCopy(m_dynamic + _offset, _data, _size);
@@ -4622,7 +4725,7 @@ static_assert(BX_COUNTOF(s_accessNames) == Access::Count, "Invalid s_accessNames
 			uint8_t* temp = NULL;
 			if (convert)
 			{
-				temp = (uint8_t*)bx::alloc(g_allocator, ti.width*ti.height*ti.depth*4);
+				temp = (uint8_t*)bx::allocPtr(g_allocatorBlk, ti.width*ti.height*ti.depth*4);
 			}
 
 			for (uint16_t side = 0; side < numSides; ++side)
@@ -4729,7 +4832,7 @@ static_assert(BX_COUNTOF(s_accessNames) == Access::Count, "Invalid s_accessNames
 
 			if (NULL != temp)
 			{
-				bx::free(g_allocator, temp);
+				bx::freePtr(temp);
 			}
 		}
 	}
@@ -4750,9 +4853,9 @@ static_assert(BX_COUNTOF(s_accessNames) == Access::Count, "Invalid s_accessNames
 		MTL_RELEASE_DEFERRED(m_ptrAlt);
 		MTL_RELEASE_DEFERRED(m_ptrMsaaAlt);
 
-		for (stl::unordered_map<uint64_t, MTL::Texture*>::iterator it = m_ptrViews.begin(), itEnd = m_ptrViews.end(); it != itEnd; ++it)
+		for (bx::HashMapT<uint64_t, MTL::Texture*>::Iterator it = m_ptrViews.begin(), itEnd = m_ptrViews.end(); it != itEnd; ++it)
 		{
-			MTL::Texture* view = it->second;
+			MTL::Texture* view = it.getValue();
 			MTL_RELEASE_DEFERRED(view);
 		}
 		m_ptrViews.clear();
@@ -4812,7 +4915,7 @@ static_assert(BX_COUNTOF(s_accessNames) == Access::Count, "Invalid s_accessNames
 
 		if (convert)
 		{
-			temp = (uint8_t*)bx::alloc(g_allocator, rectpitch*_rect.m_height*_depth);
+			temp = (uint8_t*)bx::allocPtr(g_allocatorBlk, rectpitch*_rect.m_height*_depth);
 			imageDecodeToBgra8(
 				  temp
 				, data
@@ -4882,7 +4985,7 @@ static_assert(BX_COUNTOF(s_accessNames) == Access::Count, "Invalid s_accessNames
 
 		if (NULL != temp)
 		{
-			bx::free(g_allocator, temp);
+			bx::freePtr(temp);
 		}
 	}
 
@@ -5123,10 +5226,10 @@ static_assert(BX_COUNTOF(s_accessNames) == Access::Count, "Invalid s_accessNames
 			| (uint64_t(_stencil)   << 63)
 			;
 
-		stl::unordered_map<uint64_t, MTL::Texture*>::iterator it = m_ptrViews.find(key);
-		if (it != m_ptrViews.end() )
+		MTL::Texture* const* found = m_ptrViews.find(key);
+		if (NULL != found)
 		{
-			return it->second;
+			return *found;
 		}
 
 		MTL::Texture* view = swizzleDepth
@@ -5144,7 +5247,7 @@ static_assert(BX_COUNTOF(s_accessNames) == Access::Count, "Invalid s_accessNames
 				, NS::Range::Make(firstLayer, numLayers)
 				)
 			;
-		m_ptrViews[key] = view;
+		m_ptrViews.add(key, view);
 
 		return view;
 	}
@@ -5182,10 +5285,10 @@ static_assert(BX_COUNTOF(s_accessNames) == Access::Count, "Invalid s_accessNames
 			| (uint64_t(1)          << 62) // image, so it can't collide with a sampled view
 			;
 
-		stl::unordered_map<uint64_t, MTL::Texture*>::iterator it = m_ptrViews.find(key);
-		if (it != m_ptrViews.end() )
+		MTL::Texture* const* found = m_ptrViews.find(key);
+		if (NULL != found)
 		{
-			return it->second;
+			return *found;
 		}
 
 		MTL::Texture* view = m_ptr->newTextureView(
@@ -5194,7 +5297,7 @@ static_assert(BX_COUNTOF(s_accessNames) == Access::Count, "Invalid s_accessNames
 			, NS::Range::Make(firstMip, 1)
 			, NS::Range::Make(firstLayer, numLayers)
 			);
-		m_ptrViews[key] = view;
+		m_ptrViews.add(key, view);
 
 		return view;
 	}
@@ -5767,7 +5870,7 @@ static_assert(BX_COUNTOF(s_accessNames) == Access::Count, "Invalid s_accessNames
 
 	void FrameBufferMtl::create(uint16_t _denseIdx, const SwapChain& _desc)
 	{
-		m_swapChain = BX_NEW(g_allocator, SwapChainMtl);
+		m_swapChain = BX_NEW_PTR(g_allocatorBlk, SwapChainMtl);
 		m_num       = 0;
 		m_width     = _desc.width;
 		m_height    = _desc.height;
@@ -5818,7 +5921,7 @@ static_assert(BX_COUNTOF(s_accessNames) == Access::Count, "Invalid s_accessNames
 	{
 		if (NULL != m_swapChain)
 		{
-			bx::deleteObject(g_allocator, m_swapChain);
+			bx::deletePtr(m_swapChain);
 			m_swapChain = NULL;
 		}
 
@@ -5863,7 +5966,19 @@ static_assert(BX_COUNTOF(s_accessNames) == Access::Count, "Invalid s_accessNames
 
 	void CommandQueueMtl::init(MTL::Device* _device, uint32_t _maxFrameLatency)
 	{
-		m_commandQueue = _device->newCommandQueue();
+		m_externalQueue = NULL != g_platformData.queue;
+
+		if (m_externalQueue)
+		{
+			m_commandQueue = (MTL::CommandQueue*)g_platformData.queue;
+			BX_ASSERT(m_commandQueue->device() == _device, "PlatformData::queue must be created by the device used by bgfx.");
+			m_commandQueue->retain();
+		}
+		else
+		{
+			m_commandQueue = _device->newCommandQueue();
+		}
+
 		m_maxFrameLatency = bx::min<uint32_t>(
 			  _maxFrameLatency != 0 ? _maxFrameLatency : BGFX_CONFIG_MAX_FRAME_LATENCY
 			, BGFX_CONFIG_MAX_FRAME_LATENCY
@@ -5878,14 +5993,21 @@ static_assert(BX_COUNTOF(s_accessNames) == Access::Count, "Invalid s_accessNames
 		{
 			NS::AutoreleasePool* pool = NS::AutoreleasePool::alloc()->init();
 
-			for (ReleaseArray::iterator it = m_release.begin(), itEnd = m_release.end(); it != itEnd; ++it)
+			for (Release& release : m_release)
 			{
-				MTL_RELEASE_I(it->ptr);
+				MTL_RELEASE_I(release.ptr);
 			}
 
 			m_release.clear();
 
-			MTL_RELEASE(m_commandQueue, 0);
+			if (m_externalQueue)
+			{
+				MTL_RELEASE_I(m_commandQueue);
+			}
+			else
+			{
+				MTL_RELEASE(m_commandQueue, 0);
+			}
 
 			pool->release();
 		}
@@ -5981,7 +6103,7 @@ static_assert(BX_COUNTOF(s_accessNames) == Access::Count, "Invalid s_accessNames
 
 	void CommandQueueMtl::release(NS::Object* _ptr)
 	{
-		m_release.push_back({ _ptr, m_submittedFrames });
+		m_release.add({ _ptr, m_submittedFrames });
 	}
 
 	void CommandQueueMtl::consume()
@@ -5990,14 +6112,17 @@ static_assert(BX_COUNTOF(s_accessNames) == Access::Count, "Invalid s_accessNames
 
 		const uint32_t completedFrames = bx::atomicLoad(&m_completedFrames);
 
-		ReleaseArray::iterator it = m_release.begin();
+		uint32_t numReleased = 0;
 
-		for (ReleaseArray::iterator itEnd = m_release.end(); it != itEnd && 0 < int32_t(completedFrames - it->frame); ++it)
+		for (uint32_t num = m_release.getCount(); numReleased < num && 0 < int32_t(completedFrames - m_release[numReleased].frame); ++numReleased)
 		{
-			MTL_RELEASE_I(it->ptr);
+			MTL_RELEASE_I(m_release[numReleased].ptr);
 		}
 
-		m_release.erase(m_release.begin(), it);
+		if (0 < numReleased)
+		{
+			m_release.remove(0, bx::kOrdered, numReleased);
+		}
 	}
 
 	static constexpr uint64_t kNanosecondsPerSecond = UINT64_C(1000000000);
@@ -6160,6 +6285,54 @@ static_assert(BX_COUNTOF(s_accessNames) == Access::Count, "Invalid s_accessNames
 		sampling.m_numSamples += 2;
 	}
 
+	void TimerQueryMtl::attach(MTL::ComputePassDescriptor* _computePassDescriptor)
+	{
+		if (!isViewTimingSupported() )
+		{
+			return;
+		}
+
+		Sampling& sampling = m_sampling[m_samplingIdx];
+
+		if (UINT32_MAX == sampling.m_activeQuery
+		||  sampling.m_numSamples + 2 > kMaxTimestampSamples)
+		{
+			return;
+		}
+
+		MTL::ComputePassSampleBufferAttachmentDescriptor* desc = _computePassDescriptor->sampleBufferAttachments()->object(0);
+		desc->setSampleBuffer(sampling.m_sampleBuffer);
+		desc->setStartOfEncoderSampleIndex(sampling.m_numSamples);
+		desc->setEndOfEncoderSampleIndex(sampling.m_numSamples + 1);
+
+		sampling.m_query[sampling.m_activeQuery].m_num += 2;
+		sampling.m_numSamples += 2;
+	}
+
+	void TimerQueryMtl::attach(MTL::BlitPassDescriptor* _blitPassDescriptor)
+	{
+		if (!isViewTimingSupported() )
+		{
+			return;
+		}
+
+		Sampling& sampling = m_sampling[m_samplingIdx];
+
+		if (UINT32_MAX == sampling.m_activeQuery
+		||  sampling.m_numSamples + 2 > kMaxTimestampSamples)
+		{
+			return;
+		}
+
+		MTL::BlitPassSampleBufferAttachmentDescriptor* desc = _blitPassDescriptor->sampleBufferAttachments()->object(0);
+		desc->setSampleBuffer(sampling.m_sampleBuffer);
+		desc->setStartOfEncoderSampleIndex(sampling.m_numSamples);
+		desc->setEndOfEncoderSampleIndex(sampling.m_numSamples + 1);
+
+		sampling.m_query[sampling.m_activeQuery].m_num += 2;
+		sampling.m_numSamples += 2;
+	}
+
 	void TimerQueryMtl::resolve(uint32_t _samplingIdx)
 	{
 		Sampling& sampling = m_sampling[_samplingIdx];
@@ -6215,12 +6388,18 @@ static_assert(BX_COUNTOF(s_accessNames) == Access::Count, "Invalid s_accessNames
 				end   = bx::max(end,   value);
 			}
 
+			Result& result = m_result[query.m_resultIdx];
+			result.m_frameNum = query.m_frameNum;
+
 			if (UINT64_MAX != begin)
 			{
-				Result& result = m_result[query.m_resultIdx];
-				result.m_begin    = sampling.m_cpuTimestamp + uint64_t(double(begin - sampling.m_gpuTimestamp)*scale);
-				result.m_end      = sampling.m_cpuTimestamp + uint64_t(double(end   - sampling.m_gpuTimestamp)*scale);
-				result.m_frameNum = query.m_frameNum;
+				result.m_begin = sampling.m_cpuTimestamp + uint64_t(double(begin - sampling.m_gpuTimestamp)*scale);
+				result.m_end   = sampling.m_cpuTimestamp + uint64_t(double(end   - sampling.m_gpuTimestamp)*scale);
+			}
+			else
+			{
+				result.m_begin = 0;
+				result.m_end   = 0;
 			}
 		}
 	}
@@ -6349,7 +6528,11 @@ static_assert(BX_COUNTOF(s_accessNames) == Access::Count, "Invalid s_accessNames
 
 		endEncoding();
 
-		m_blitCommandEncoder = getBlitCommandEncoder();
+		const bool profileViews = m_gpuTimer.isViewTimingSupported()
+			&& 0 != (_bs.m_frame->m_debug & BGFX_DEBUG_PROFILER)
+			;
+
+		m_blitCommandEncoder = getBlitCommandEncoder(profileViews);
 
 		while (_bs.hasItem(_view) )
 		{
@@ -6593,7 +6776,25 @@ static_assert(BX_COUNTOF(s_accessNames) == Access::Count, "Invalid s_accessNames
 			MTL::CaptureManager* captureMgr = getSharedCaptureManager();
 			MTL::CaptureDescriptor* captureDesc = newCaptureDescriptor();
 			captureDesc->setCaptureObject( (MTL::Device*)m_device);
-			captureDesc->setDestination(MTL::CaptureDestinationDeveloperTools);
+
+			if (captureMgr->supportsDestination(MTL::CaptureDestinationDeveloperTools) )
+			{
+				captureDesc->setDestination(MTL::CaptureDestinationDeveloperTools);
+			}
+			else if (captureMgr->supportsDestination(MTL::CaptureDestinationGPUTraceDocument) )
+			{
+				char filePath[64];
+				bx::snprintf(filePath, sizeof(filePath), "bgfx-frame-%u.gputrace", _render->m_frameNum);
+
+				captureDesc->setDestination(MTL::CaptureDestinationGPUTraceDocument);
+				captureDesc->setOutputURL(NS::URL::fileURLWithPath(nsstr(filePath) ) );
+
+				BX_TRACE("Capturing frame to %s.", filePath);
+			}
+			else
+			{
+				BX_TRACE("Frame capture isn't supported: set MTL_CAPTURE_ENABLED=1 to capture to a file.");
+			}
 
 			NS::Error* err = NULL;
 			captureMgr->startCapture(captureDesc, &err);
@@ -6602,6 +6803,8 @@ static_assert(BX_COUNTOF(s_accessNames) == Access::Count, "Invalid s_accessNames
 			{
 				BX_TRACE("Failed to start capture. Error %ld: %s", (long)err->code(), err->localizedDescription()->utf8String() );
 			}
+
+			MTL_RELEASE_I(captureDesc);
 		}
 
 		BGFX_MTL_PROFILER_BEGIN_LITERAL("rendererSubmit", kColorFrame);
@@ -6688,15 +6891,27 @@ static_assert(BX_COUNTOF(s_accessNames) == Access::Count, "Invalid s_accessNames
 		if (0 < _render->m_iboffset)
 		{
 			BGFX_PROFILER_SCOPE("bgfx/Update transient index buffer", kColorResource);
-			TransientIndexBuffer* ib = _render->m_transientIb;
-			m_indexBuffers[ib->handle.idx].update(0, bx::strideAlign(_render->m_iboffset,4), ib->data, true);
+
+			for (const TransientBufferChunk& chunk : _render->m_transientIb.m_chunks)
+			{
+				if (0 < chunk.m_offset)
+				{
+					m_indexBuffers[chunk.m_handle].update(0, bx::strideAlign(chunk.m_offset,4), chunk.m_data, true);
+				}
+			}
 		}
 
 		if (0 < _render->m_vboffset)
 		{
 			BGFX_PROFILER_SCOPE("bgfx/Update transient vertex buffer", kColorResource);
-			TransientVertexBuffer* vb = _render->m_transientVb;
-			m_vertexBuffers[vb->handle.idx].update(0, bx::strideAlign(_render->m_vboffset,4), vb->data, true);
+
+			for (const TransientBufferChunk& chunk : _render->m_transientVb.m_chunks)
+			{
+				if (0 < chunk.m_offset)
+				{
+					m_vertexBuffers[chunk.m_handle].update(0, bx::strideAlign(chunk.m_offset,4), chunk.m_data, true);
+				}
+			}
 		}
 
 		_render->sort();
@@ -6795,7 +7010,14 @@ static_assert(BX_COUNTOF(s_accessNames) == Access::Count, "Invalid s_accessNames
 					viewState.setView(*renderView);
 					currentProgram = BGFX_INVALID_HANDLE;
 
-					if (item > 1)
+					if (isValid(m_fbh)
+					&&  m_fbh.idx != renderView->m_fbh.idx)
+					{
+						resolveFrameBuffer();
+					}
+
+					if (viewChanged
+					&&  item > 1)
 					{
 						profiler.end();
 					}
@@ -6804,18 +7026,19 @@ static_assert(BX_COUNTOF(s_accessNames) == Access::Count, "Invalid s_accessNames
 					formatViewName(viewName, _render, view, "  ");
 					BGFX_MTL_PROFILER_BEGIN(view, kColorView);
 
-					profiler.begin(view);
+					if (viewChanged)
+					{
+						profiler.blit(this, bs, view);
+						profiler.begin(view, isCompute ? ViewStatsType::Compute : ViewStatsType::Draw);
+					}
+					else
+					{
+						profiler.setType(ViewStatsType::Draw);
+					}
 
 					viewState.m_rect = renderView->m_rect;
 
 					submitUniformCache(ucs, view);
-
-					if (isValid(m_fbh)
-					&&  m_fbh.idx != renderView->m_fbh.idx)
-					{
-						resolveFrameBuffer();
-					}
-
 					submitBlit(bs, view);
 
 					if (!isCompute)
@@ -6853,11 +7076,39 @@ static_assert(BX_COUNTOF(s_accessNames) == Access::Count, "Invalid s_accessNames
 						bool clearWithRenderPass = false;
 						bool integerCleared      = false;
 
+						uint16_t areaWidth  = 0;
+						uint16_t areaHeight = 0;
+
+						if (isValid(viewFbh)
+						&&  NULL == m_frameBuffers[viewFbh.idx].m_swapChain)
+						{
+							const uint32_t right  = bx::min<uint32_t>(width,  viewRect.m_x + viewRect.m_width);
+							const uint32_t bottom = bx::min<uint32_t>(height, viewRect.m_y + viewRect.m_height);
+
+							if (right  < width
+							||  bottom < height)
+							{
+								areaWidth  = bx::narrowCast<uint16_t>(bx::max<uint32_t>(right,  1) );
+								areaHeight = bx::narrowCast<uint16_t>(bx::max<uint32_t>(bottom, 1) );
+							}
+						}
+
+						const bool outsideArea = 0 != m_renderTargetWidth
+							&& (0 == areaWidth
+							||  areaWidth  > m_renderTargetWidth
+							||  areaHeight > m_renderTargetHeight)
+							;
+
 						if (NULL == m_renderCommandEncoder
 						||  fbh.idx != renderView->m_fbh.idx
-						||  profileViews)
+						||  profileViews
+						||  outsideArea
+						||  (BGFX_CLEAR_NONE != (clr.m_flags & BGFX_CLEAR_MASK) && hasIntegerColorAttachment(renderView->m_fbh) ) )
 						{
 							endEncoding();
+
+							m_renderTargetWidth  = areaWidth;
+							m_renderTargetHeight = areaHeight;
 
 							MTL::RenderPassDescriptor* renderPassDescriptor = newRenderPassDescriptor();
 							renderPassDescriptor->setVisibilityResultBuffer(m_occlusionQuery.m_buffer);
@@ -6888,11 +7139,102 @@ static_assert(BX_COUNTOF(s_accessNames) == Access::Count, "Invalid s_accessNames
 								&& height == viewRect.m_height
 								;
 
+							const uint8_t integerAttachmentMask = getIntegerColorAttachmentMask(fbh);
 							integerCleared = !clearWithRenderPass
-								&& clearIntegerColor(fbh, clippedRect, clr, _render->m_colorPalette)
+								&& 0 != integerAttachmentMask
+								;
+							if (integerCleared)
+							{
+								clearIntegerColor(fbh, clippedRect, clr, _render->m_colorPalette);
+							}
+
+							const uint8_t colorClearMask = uint8_t(~clr.getColorSkipMask(g_caps.limits.maxFBAttachments) );
+							const uint8_t colorAttachmentMask = isValid(fbh)
+								? uint8_t( (1<<m_frameBuffers[fbh.idx].m_num)-1)
+								: 0
+								;
+							const bool clearNonInteger = 0 != (clr.m_flags & BGFX_CLEAR_COLOR)
+								&& 0 != (colorClearMask & colorAttachmentMask & ~integerAttachmentMask)
+								;
+							const bool clearDepthStencil = hasDepthAttachment
+								&& 0 != (clr.m_flags & (BGFX_CLEAR_DEPTH|BGFX_CLEAR_STENCIL) )
 								;
 
+							if (integerCleared
+							&&  (clearNonInteger || clearDepthStencil) )
+							{
+								MTL::RenderPassDescriptor* clearRenderPassDescriptor = newRenderPassDescriptor();
+								setFrameBuffer(clearRenderPassDescriptor, fbh);
+								setRenderTargetArea(clearRenderPassDescriptor);
+
+								for (uint32_t ii = 0; ii < g_caps.limits.maxFBAttachments; ++ii)
+								{
+									MTL::RenderPassColorAttachmentDescriptor* desc = clearRenderPassDescriptor->colorAttachments()->object(ii);
+
+									if (0 != (integerAttachmentMask & (1<<ii) ) )
+									{
+										desc->setTexture(NULL);
+										desc->setResolveTexture(NULL);
+									}
+									else if (NULL != desc->texture() )
+									{
+										desc->setLoadAction(MTL::LoadActionLoad);
+										desc->setStoreAction(NULL != desc->resolveTexture()
+											? (m_hasStoreActionStoreAndMultisampleResolve ? MTL::StoreActionStoreAndMultisampleResolve : MTL::StoreActionMultisampleResolve)
+											: MTL::StoreActionStore
+											);
+									}
+								}
+
+								MTL::RenderPassDepthAttachmentDescriptor* depthAttachment = clearRenderPassDescriptor->depthAttachment();
+								if (NULL != depthAttachment->texture() )
+								{
+									depthAttachment->setLoadAction(MTL::LoadActionLoad);
+									depthAttachment->setStoreAction(NULL != depthAttachment->resolveTexture()
+										? (m_hasStoreActionStoreAndMultisampleResolve ? MTL::StoreActionStoreAndMultisampleResolve : MTL::StoreActionMultisampleResolve)
+										: MTL::StoreActionStore
+										);
+								}
+
+								MTL::RenderPassStencilAttachmentDescriptor* stencilAttachment = clearRenderPassDescriptor->stencilAttachment();
+								if (NULL != stencilAttachment->texture() )
+								{
+									stencilAttachment->setLoadAction(MTL::LoadActionLoad);
+									stencilAttachment->setStoreAction(MTL::StoreActionStore);
+								}
+
+								rce = m_commandBuffer->renderCommandEncoder(clearRenderPassDescriptor);
+								setRenderCommandEncoder(rce);
+								m_renderCommandEncoderFbh = fbh;
+								MTL_RELEASE(clearRenderPassDescriptor, 0);
+
+								const MTL::Viewport clearViewport =
+								{
+									.originX = double(viewState.m_rect.m_x),
+									.originY = double(viewState.m_rect.m_y),
+									.width   = double(viewState.m_rect.m_width),
+									.height  = double(viewState.m_rect.m_height),
+									.znear   = 0.0,
+									.zfar    = 1.0,
+								};
+								rce->setViewport(clearViewport);
+
+								const MTL::ScissorRect clearScissorRect =
+								{
+									.x      = NS::UInteger(clippedRect.m_x),
+									.y      = NS::UInteger(clippedRect.m_y),
+									.width  = NS::UInteger(clippedRect.m_width),
+									.height = NS::UInteger(clippedRect.m_height),
+								};
+								rce->setScissorRect(clearScissorRect);
+
+								clearQuad(_clearQuad, clippedRect, clr, _render->m_colorPalette, uint8_t(~integerAttachmentMask) );
+								endEncoding();
+								rce = NULL;
+							}
+
 							setFrameBuffer(renderPassDescriptor, fbh);
+							setRenderTargetArea(renderPassDescriptor);
 
 							if (clearWithRenderPass)
 							{
@@ -6907,25 +7249,10 @@ static_assert(BX_COUNTOF(s_accessNames) == Access::Count, "Invalid s_accessNames
 										if (0 != (BGFX_CLEAR_COLOR & clr.m_flags)
 										&&  0 == (colorSkipMask & (1<<ii) ) )
 										{
-											if (0 != (BGFX_CLEAR_COLOR_USE_PALETTE & clr.m_flags) )
-											{
-												uint8_t index = (uint8_t)bx::min(BGFX_CONFIG_MAX_COLOR_PALETTE-1, clr.m_index[ii]);
-												const float* rgba = _render->m_colorPalette[index];
-												const float rr = rgba[0];
-												const float gg = rgba[1];
-												const float bb = rgba[2];
-												const float aa = rgba[3];
-												desc->setClearColor(MTL::ClearColor::Make(rr, gg, bb, aa) );
-											}
-											else
-											{
-												float rr = clr.m_index[0]*1.0f/255.0f;
-												float gg = clr.m_index[1]*1.0f/255.0f;
-												float bb = clr.m_index[2]*1.0f/255.0f;
-												float aa = clr.m_index[3]*1.0f/255.0f;
-												desc->setClearColor(MTL::ClearColor::Make(rr, gg, bb, aa) );
-											}
+											float rgba[4];
+											getClearColor(rgba, clr, _render->m_colorPalette, ii, 0 != (integerAttachmentMask & (1<<ii) ) );
 
+											desc->setClearColor(MTL::ClearColor::Make(rgba[0], rgba[1], rgba[2], rgba[3]) );
 											desc->setLoadAction(MTL::LoadActionClear);
 										}
 										else
@@ -7074,7 +7401,9 @@ static_assert(BX_COUNTOF(s_accessNames) == Access::Count, "Invalid s_accessNames
 
 				if (isCompute)
 				{
-					if (!wasCompute)
+					if (!wasCompute
+					||  NULL == m_computeCommandEncoder
+					|| (profileViews && viewChanged) )
 					{
 						wasCompute = true;
 
@@ -7085,7 +7414,17 @@ static_assert(BX_COUNTOF(s_accessNames) == Access::Count, "Invalid s_accessNames
 						BGFX_MTL_PROFILER_END();
 						BGFX_MTL_PROFILER_BEGIN(view, kColorCompute);
 
-						m_computeCommandEncoder = m_commandBuffer->computeCommandEncoder();
+						if (profileViews)
+						{
+							MTL::ComputePassDescriptor* computePassDescriptor = newComputePassDescriptor();
+							m_gpuTimer.attach(computePassDescriptor);
+							m_computeCommandEncoder = m_commandBuffer->computeCommandEncoder(computePassDescriptor);
+							MTL_RELEASE(computePassDescriptor, 0);
+						}
+						else
+						{
+							m_computeCommandEncoder = m_commandBuffer->computeCommandEncoder();
+						}
 					}
 					else if (viewChanged && BX_ENABLED(BGFX_CONFIG_DEBUG_ANNOTATION) )
 					{
@@ -7776,6 +8115,7 @@ static_assert(BX_COUNTOF(s_accessNames) == Access::Count, "Invalid s_accessNames
 				BGFX_MTL_PROFILER_BEGIN(view, kColorCompute);
 			}
 
+			profiler.blit(this, bs, BGFX_CONFIG_MAX_VIEWS);
 			submitBlit(bs, BGFX_CONFIG_MAX_VIEWS);
 
 			if (0 < _render->m_numRenderItems)
@@ -7988,6 +8328,8 @@ static_assert(BX_COUNTOF(s_accessNames) == Access::Count, "Invalid s_accessNames
 		endEncoding();
 
 		m_renderCommandEncoderFbh = BGFX_INVALID_HANDLE;
+		m_renderTargetWidth  = 0;
+		m_renderTargetHeight = 0;
 
 		if (_render->m_capture)
 		{

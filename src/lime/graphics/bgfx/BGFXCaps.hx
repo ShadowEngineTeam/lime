@@ -82,8 +82,8 @@ typedef BGFXCapsLimits =
 	var maxOcclusionQueries:Int;
 	var maxEncoders:Int;
 	var minResourceCbSize:Int;
-	var maxTransientVbSize:Int;
-	var maxTransientIbSize:Int;
+	var minTransientVbSize:Int;
+	var minTransientIbSize:Int;
 	var minUniformBufferSize:Int;
 	var minUniformCacheSize:Int;
 	var blitRowPitchAlign:Int;

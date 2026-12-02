@@ -1476,7 +1476,7 @@ class NativeBGFXRenderContext
 	}
 
 	public function compileShaderString(type:BGFXShaderType, shaderSource:String, varyingDef:String, ?includes:Map<String, String>, ?defines:String = '',
-			?profile:String = '', ?includeDirs:String = ''):BGFXMemoryRef
+			?profile:String = '', ?includeDirs:String = ''):Null<Bytes>
 	{
 		#if (lime_cffi && lime_bgfx && !macro)
 		var sc:Array<String> = shaderSource.split('\n');
@@ -1497,17 +1497,19 @@ class NativeBGFXRenderContext
 			}
 		}
 
-		return NativeCFFI.lime_bgfx_compile_shader_string(type, sc.join('\n'), varyingDef, defines, profile, includeDirs);
+		var data:Bytes = Bytes.alloc(0);
+		return NativeCFFI.lime_bgfx_compile_shader_string(type, sc.join('\n'), varyingDef, defines, profile, includeDirs, data) ? data : null;
 		#end
 
 		return null;
 	}
 
 	public function compileShaderFile(type:BGFXShaderType, filePath:String, varyingPath:String, ?includeDirs:String = '', ?defines:String = '',
-			?profile:String = ''):BGFXMemoryRef
+			?profile:String = ''):Null<Bytes>
 	{
 		#if (lime_cffi && lime_bgfx && !macro)
-		return NativeCFFI.lime_bgfx_compile_shader_file(type, filePath, varyingPath, defines, profile, includeDirs);
+		var data:Bytes = Bytes.alloc(0);
+		return NativeCFFI.lime_bgfx_compile_shader_file(type, filePath, varyingPath, defines, profile, includeDirs, data) ? data : null;
 		#end
 
 		return null;

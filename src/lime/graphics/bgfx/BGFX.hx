@@ -2,6 +2,7 @@ package lime.graphics.bgfx;
 
 #if (!lime_doc_gen || lime_bgfx)
 import haxe.ds.Map;
+import haxe.io.Bytes;
 import haxe.Int64;
 
 import lime.graphics.BGFXRenderContext;
@@ -960,13 +961,13 @@ class BGFX
 	}
 
 	public static inline function compileShaderString(type:BGFXShaderType, shaderSource:String, varyingDef:String, ?includes:Map<String, String>,
-			?defines:String = '', ?profile:String = '', ?includeDirs:String = ''):BGFXMemoryRef
+			?defines:String = '', ?profile:String = '', ?includeDirs:String = ''):Null<Bytes>
 	{
 		return context.compileShaderString(type, shaderSource, varyingDef, includes, defines, profile, includeDirs);
 	}
 
 	public static inline function compileShaderFile(type:BGFXShaderType, filePath:String, varyingPath:String, ?includeDirs:String = '', ?defines:String = '',
-			?profile:String = ''):BGFXMemoryRef
+			?profile:String = ''):Null<Bytes>
 	{
 		return context.compileShaderFile(type, filePath, varyingPath, includeDirs, defines, profile);
 	}

@@ -929,10 +929,6 @@ namespace lime
 
 	bool Window::SetFullscreen(bool fullscreen)
 	{
-#if (defined(LIME_BGFX) && (defined(IPHONE) || defined(HX_MACOS)))
-		BGFXBindings::SetMetalLayerComposited(!fullscreen);
-#endif
-
 		SDL_SetWindowFullscreen(sdlWindow, fullscreen);
 		return fullscreen;
 	}

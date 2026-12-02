@@ -76,6 +76,8 @@
 
 			</section>
 
+		<compilerflag value="-msse4.2" if="linux || mac || mingw" unless="rpi || HXCPP_ARM64 || HXCPP_ARMV7" />
+
 			<compilerflag value="-DBX_CONFIG_DEBUG=1" if="debug" />
 			<compilerflag value="-DBX_CONFIG_DEBUG=0" unless="debug" />
 
@@ -163,6 +165,8 @@
 	</files>
 
 	<files id="native-toolkit-bgfx-shaderc" cxx_standard="20">
+
+		<compilerflag value="-msse4.2" if="linux || mac || mingw" unless="rpi || HXCPP_ARM64 || HXCPP_ARMV7" />
 
 		<section>
 

@@ -439,6 +439,40 @@ namespace bx
 		return _a * _b;
 	}
 
+	template<typename Ty>
+	inline BX_CONSTEXPR_FUNC Ty satMul(Ty _a, Ty _b)
+	{
+		static_assert(isInteger<Ty>(), "Type Ty must be an integer type.");
+
+		using UTy = MakeUnsignedType<Ty>;
+
+		if constexpr (isSigned<Ty>() )
+		{
+			const bool neg    = (_a < 0) != (_b < 0);
+			const UTy  ua     = UTy(_a < 0 ? UTy(0) - UTy(_a) : UTy(_a) );
+			const UTy  ub     = UTy(_b < 0 ? UTy(0) - UTy(_b) : UTy(_b) );
+			const UTy  umax   = UTy(UTy(LimitsT<Ty>::max) + UTy(neg) );
+			const Ty   satVal = neg ? LimitsT<Ty>::min : LimitsT<Ty>::max;
+
+			if (0 != ub
+			&&  UTy(umax / ub) < ua)
+			{
+				return satVal;
+			}
+
+			const UTy result = UTy(ua * ub);
+
+			return neg ? Ty(UTy(0) - result) : Ty(result);
+		}
+		else
+		{
+			return 0 != _b && UTy(LimitsT<Ty>::max / _b) < _a
+				? LimitsT<Ty>::max
+				: Ty(_a * _b)
+				;
+		}
+	}
+
 	inline BX_CONSTEXPR_FUNC float rcp(float _a)
 	{
 		return 1.0f / _a;
@@ -1622,7 +1656,14 @@ BX_FP_PRECISE_END()
 	template<>
 	inline BX_CONSTEXPR_FUNC uint8_t countLeadingZeros(unsigned long _val)
 	{
-		return countLeadingZeros<unsigned long long>(_val);
+		if constexpr (sizeof(unsigned long) == sizeof(uint32_t) )
+		{
+			return countLeadingZeros<uint32_t>(uint32_t(_val) );
+		}
+		else
+		{
+			return countLeadingZeros<unsigned long long>(_val);
+		}
 	}
 
 	template<> inline BX_CONSTEXPR_FUNC uint8_t countLeadingZeros(uint8_t  _val) { return countLeadingZeros<uint32_t>(_val)-24; }
@@ -1685,7 +1726,14 @@ BX_FP_PRECISE_END()
 	template<>
 	inline BX_CONSTEXPR_FUNC uint8_t countTrailingZeros(unsigned long _val)
 	{
-		return countTrailingZeros<unsigned long long>(_val);
+		if constexpr (sizeof(unsigned long) == sizeof(uint32_t) )
+		{
+			return countTrailingZeros<uint32_t>(uint32_t(_val) );
+		}
+		else
+		{
+			return countTrailingZeros<unsigned long long>(_val);
+		}
 	}
 
 	template<> inline BX_CONSTEXPR_FUNC uint8_t countTrailingZeros(uint8_t  _val) { return min<uint8_t>(8,  countTrailingZeros<uint32_t>(_val) ); }

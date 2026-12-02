@@ -22,6 +22,12 @@
 
 		<section>
 
+			<section if="android">
+
+				<compilerflag value="-mtp=cp15" if="HXCPP_ARMV7" />
+
+			</section>
+
 			<section if="isMsvc">
 
 				<section>
@@ -52,6 +58,8 @@
 
 			</section>
 
+		<compilerflag value="-msse4.2" if="linux || mac || mingw" unless="rpi || HXCPP_ARM64 || HXCPP_ARMV7" />
+
 			<compilerflag value="-DBX_CONFIG_DEBUG=1" if="debug" />
 			<compilerflag value="-DBX_CONFIG_DEBUG=0" unless="debug" />
 
@@ -60,6 +68,8 @@
 
 		<file name="${NATIVE_TOOLKIT_PATH}/bx/src/allocator.cpp" />
 		<file name="${NATIVE_TOOLKIT_PATH}/bx/src/bitarray.cpp" />
+		<file name="${NATIVE_TOOLKIT_PATH}/bx/src/blk.cpp" />
+		<file name="${NATIVE_TOOLKIT_PATH}/bx/src/blockstorage.cpp" />
 		<file name="${NATIVE_TOOLKIT_PATH}/bx/src/bounds.cpp" />
 		<file name="${NATIVE_TOOLKIT_PATH}/bx/src/bx.cpp" />
 		<file name="${NATIVE_TOOLKIT_PATH}/bx/src/commandline.cpp" />
@@ -69,7 +79,10 @@
 		<file name="${NATIVE_TOOLKIT_PATH}/bx/src/easing.cpp" />
 		<file name="${NATIVE_TOOLKIT_PATH}/bx/src/file.cpp" />
 		<file name="${NATIVE_TOOLKIT_PATH}/bx/src/filepath.cpp" />
+		<file name="${NATIVE_TOOLKIT_PATH}/bx/src/handletable.cpp" />
 		<file name="${NATIVE_TOOLKIT_PATH}/bx/src/hash.cpp" />
+		<file name="${NATIVE_TOOLKIT_PATH}/bx/src/hashmap.cpp" />
+		<file name="${NATIVE_TOOLKIT_PATH}/bx/src/heap.cpp" />
 		<file name="${NATIVE_TOOLKIT_PATH}/bx/src/literal-parser.cpp" />
 		<file name="${NATIVE_TOOLKIT_PATH}/bx/src/math.cpp" />
 		<file name="${NATIVE_TOOLKIT_PATH}/bx/src/mutex.cpp" />
@@ -78,10 +91,14 @@
 		<file name="${NATIVE_TOOLKIT_PATH}/bx/src/scanner.cpp" />
 		<file name="${NATIVE_TOOLKIT_PATH}/bx/src/semaphore.cpp" />
 		<file name="${NATIVE_TOOLKIT_PATH}/bx/src/settings.cpp" />
+		<file name="${NATIVE_TOOLKIT_PATH}/bx/src/sharedspanallocator.cpp" />
 		<file name="${NATIVE_TOOLKIT_PATH}/bx/src/sort.cpp" />
+		<file name="${NATIVE_TOOLKIT_PATH}/bx/src/storageblk.cpp" />
 		<file name="${NATIVE_TOOLKIT_PATH}/bx/src/string.cpp" />
+		<file name="${NATIVE_TOOLKIT_PATH}/bx/src/stringpool.cpp" />
 		<file name="${NATIVE_TOOLKIT_PATH}/bx/src/superluminal.cpp" />
 		<file name="${NATIVE_TOOLKIT_PATH}/bx/src/thread.cpp" />
+		<file name="${NATIVE_TOOLKIT_PATH}/bx/src/threadspanallocator.cpp" />
 		<file name="${NATIVE_TOOLKIT_PATH}/bx/src/timer.cpp" />
 		<file name="${NATIVE_TOOLKIT_PATH}/bx/src/url.cpp" />
 

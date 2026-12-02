@@ -1,4 +1,4 @@
-57548da89a07771c5b0f8a6711149be70e08a329 (bkaradzic/bx, vendored whole)
+b8ee10a606ae41db9fdd1dbb2bb4d1e565f9a7b7 (bkaradzic/bx, vendored whole)
 
 Local changes on top of that commit (keep them when re-vendoring):
 - src/thread.cpp: the MSVC thread naming __try/__except lives in its own function, setThreadNameSeh.

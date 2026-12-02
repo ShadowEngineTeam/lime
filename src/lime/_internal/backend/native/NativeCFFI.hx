@@ -1435,8 +1435,8 @@ class NativeCFFI
 	private static final lime_bgfx_get_avail_transient_vertex_buffer = Prime.load("lime", "lime_bgfx_get_avail_transient_vertex_buffer", "ioi");
 	private static final lime_bgfx_get_avail_transient_index_buffer = Prime.load("lime", "lime_bgfx_get_avail_transient_index_buffer", "ibi");
 	private static final lime_bgfx_register_vertex_layout = Prime.load("lime", "lime_bgfx_register_vertex_layout", "oo");
-	private static final lime_bgfx_compile_shader_string = Prime.load("lime", "lime_bgfx_compile_shader_string", "issssso");
-	private static final lime_bgfx_compile_shader_file = Prime.load("lime", "lime_bgfx_compile_shader_file", "issssso");
+	private static final lime_bgfx_compile_shader_string = Prime.load("lime", "lime_bgfx_compile_shader_string", "isssssob");
+	private static final lime_bgfx_compile_shader_file = Prime.load("lime", "lime_bgfx_compile_shader_file", "isssssob");
 	private static final lime_bgfx_get_last_shader_message = Prime.load("lime", "lime_bgfx_get_last_shader_message", "s");
 	private static final lime_bgfx_reset = Prime.load("lime", "lime_bgfx_reset", "ioov");
 	private static final lime_bgfx_create_uniform = Prime.load("lime", "lime_bgfx_create_uniform", "siio");

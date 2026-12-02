@@ -13,11 +13,11 @@
 #include <bx/allocator.h>
 #include <bindings/bgfx/BGFXBindings.h>
 #include <cstring>
-#include <hx/CFFIPrime.h>
 #include <map>
 #include <set>
 #include <shaderc/shaderc.h>
 #include <string>
+#include <system/CFFI.h>
 #include <system/CFFIPointer.h>
 #include <system/Mutex.h>
 #include <ui/Window.h>
@@ -40,6 +40,10 @@
 #include <SDL3/SDL_metal.h>
 #endif
 
+#if defined(ANDROID)
+#include <android/native_window.h>
+#endif
+
 namespace lime
 {
 
@@ -53,14 +57,9 @@ namespace lime
 			return _size;
 		}
 
-		const bgfx::Memory *finalize()
-		{
-			if (m_buffer.empty())
-				return nullptr;
-			const bgfx::Memory *mem = bgfx::alloc(static_cast<uint32_t>(m_buffer.size()));
-			std::memcpy(mem->data, m_buffer.data(), m_buffer.size());
-			return mem;
-		}
+		const uint8_t *data() const { return m_buffer.data(); }
+
+		size_t size() const { return m_buffer.size(); }
 
 		std::string str() const { return std::string(m_buffer.begin(), m_buffer.end()); }
 
@@ -158,7 +157,8 @@ namespace lime
 
 			s_screenShotRequestsMutex.Unlock();
 
-			if (!request.callback) return;
+			if (!request.callback)
+				return;
 
 			const uint8_t *data = (const uint8_t *)_data;
 			auto *screenShotData = new BGFXScreenShotData{request, _width, _height, _pitch, _format, _yflip, std::vector<uint8_t>(data, data + _size)};
@@ -390,12 +390,25 @@ namespace lime
 		bgfx::touch((bgfx::ViewId)id);
 	}
 
+#if defined(ANDROID)
+	static bool updateNativeWindow();
+	static void releaseDestroyedNativeWindows(uint32_t frame);
+#endif
+
 	int lime_bgfx_frame(int flags)
 	{
-		if (!BGFXBindings::SyncWindow())
-			return 0;
+#if defined(ANDROID)
+		if (updateNativeWindow())
+			BGFXBindings::ResetWindow(0, 0);
+#endif
 
-		return bgfx::frame(flags);
+		uint32_t frame = bgfx::frame(flags);
+
+#if defined(ANDROID)
+		releaseDestroyedNativeWindows(frame);
+#endif
+
+		return frame;
 	}
 
 	value lime_bgfx_get_stats()
@@ -460,16 +473,17 @@ namespace lime
 			alloc_field(stats, val_id("height"), alloc_int((int)bgfxStats->height));
 			alloc_field(stats, val_id("textWidth"), alloc_int((int)bgfxStats->textWidth));
 			alloc_field(stats, val_id("textHeight"), alloc_int((int)bgfxStats->textHeight));
-			alloc_field(stats, val_id("numViews"), alloc_int((int)bgfxStats->numViews));
+			alloc_field(stats, val_id("numViewStats"), alloc_int((int)bgfxStats->numViewStats));
 			alloc_field(stats, val_id("numEncoders"), alloc_int((int)bgfxStats->numEncoders));
 
-			value viewStats = alloc_array(bgfxStats->numViews);
+			value viewStats = alloc_array(bgfxStats->numViewStats);
 
-			for (int i = 0; i < bgfxStats->numViews; i++)
+			for (int i = 0; i < bgfxStats->numViewStats; i++)
 			{
 				value viewStat = alloc_empty_object();
 				alloc_field(viewStat, val_id("name"), alloc_string(bgfxStats->viewStats[i].name));
 				alloc_field(viewStat, val_id("view"), alloc_int((int)bgfxStats->viewStats[i].view));
+				alloc_field(viewStat, val_id("type"), alloc_int((int)bgfxStats->viewStats[i].type));
 				alloc_field(viewStat, val_id("cpuTimeBegin"), alloc_float((double)bgfxStats->viewStats[i].cpuTimeBegin));
 				alloc_field(viewStat, val_id("cpuTimeEnd"), alloc_float((double)bgfxStats->viewStats[i].cpuTimeEnd));
 				alloc_field(viewStat, val_id("gpuTimeBegin"), alloc_float((double)bgfxStats->viewStats[i].gpuTimeBegin));
@@ -1006,8 +1020,8 @@ namespace lime
 			alloc_field(limits, val_id("maxOcclusionQueries"), alloc_int((int)caps->limits.maxOcclusionQueries));
 			alloc_field(limits, val_id("maxEncoders"), alloc_int((int)caps->limits.maxEncoders));
 			alloc_field(limits, val_id("minResourceCbSize"), alloc_int((int)caps->limits.minResourceCbSize));
-			alloc_field(limits, val_id("maxTransientVbSize"), alloc_int((int)caps->limits.maxTransientVbSize));
-			alloc_field(limits, val_id("maxTransientIbSize"), alloc_int((int)caps->limits.maxTransientIbSize));
+			alloc_field(limits, val_id("minTransientVbSize"), alloc_int((int)caps->limits.minTransientVbSize));
+			alloc_field(limits, val_id("minTransientIbSize"), alloc_int((int)caps->limits.minTransientIbSize));
 			alloc_field(limits, val_id("minUniformBufferSize"), alloc_int((int)caps->limits.minUniformBufferSize));
 			alloc_field(limits, val_id("minUniformCacheSize"), alloc_int((int)caps->limits.minUniformCacheSize));
 			alloc_field(limits, val_id("blitRowPitchAlign"), alloc_int((int)caps->limits.blitRowPitchAlign));
@@ -1045,7 +1059,13 @@ namespace lime
 
 		std::vector<unsigned char> resource;
 
-		if (HaxeResource::GetBytes(path, resource))
+		gc_exit_blocking();
+
+		bool found = HaxeResource::GetBytes(path, resource);
+
+		gc_enter_blocking();
+
+		if (found)
 		{
 			out.append((const char *)resource.data(), resource.size());
 
@@ -1055,10 +1075,12 @@ namespace lime
 		return false;
 	}
 
-	static std::string __lastShaderMessage;
+	static thread_local std::string __lastShaderMessage;
 
-	static value compileShader(int type, const char *src, const char *varying, const char *defs, const char *prof, const char *includeDirs, const char *inputFilePath)
+	static bool compileShader(int type, const char *src, const char *varying, const char *defs, const char *prof, const char *includeDirs, const char *inputFilePath, value data)
 	{
+		__lastShaderMessage.clear();
+
 		char shaderType;
 
 		switch (type)
@@ -1073,18 +1095,18 @@ namespace lime
 				shaderType = 'c';
 				break;
 			default:
-				return alloc_null();
+				return false;
 		}
 
 		if (!src || !*src)
 		{
-			return alloc_null();
+			return false;
 		}
 
 		bgfx::Options options;
 
 		options.shaderType = shaderType;
-		options.inputFilePath = inputFilePath;
+		options.inputFilePath = bx::String(bx::StringView(inputFilePath));
 		options.readFile = shaderReadFile;
 
 		// Without it shaderc builds Direct3D shaders with D3DCOMPILE_SKIP_OPTIMIZATION
@@ -1092,62 +1114,56 @@ namespace lime
 
 		if (includeDirs && *includeDirs)
 		{
-			options.includeDirs.push_back(includeDirs);
+			options.includeDirs.add(bx::String(bx::StringView(includeDirs)));
 		}
 
 #if defined(ANDROID)
-		options.platform = "android";
+		options.platform = bx::String(bx::StringView("android"));
 #elif defined(HX_LINUX)
-		options.platform = "linux";
+		options.platform = bx::String(bx::StringView("linux"));
 #elif defined(IPHONE)
-		options.platform = "ios";
+		options.platform = bx::String(bx::StringView("ios"));
 #elif defined(HX_MACOS)
-		options.platform = "osx";
+		options.platform = bx::String(bx::StringView("osx"));
 #elif defined(HX_WINDOWS)
-		options.platform = "windows";
+		options.platform = bx::String(bx::StringView("windows"));
 #elif defined(EMSCRIPTEN)
-		options.platform = "asm.js";
+		options.platform = bx::String(bx::StringView("asm.js"));
 #endif
 
-		if (prof && *prof)
-		{
-			options.profile = prof;
-		}
-		else
+		const char *profile = prof;
+
+		if (!profile || !*profile)
 		{
 			switch (bgfx::getRendererType())
 			{
 				case bgfx::RendererType::Direct3D11:
-					options.profile = (shaderType == 'c') ? "cs_5_0" : "s_5_0";
+					profile = (shaderType == 'c') ? "cs_5_0" : "s_5_0";
 					break;
 				case bgfx::RendererType::Direct3D12:
-					options.profile = "s_5_0";
+					profile = "s_5_0";
 					break;
 				case bgfx::RendererType::OpenGL:
-					options.profile = (shaderType == 'c') ? "430" : "330";
+					profile = (shaderType == 'c') ? "430" : "330";
 					break;
 				case bgfx::RendererType::OpenGLES:
-					options.profile = (shaderType == 'c') ? "310_es" : "300_es";
+					profile = (shaderType == 'c') ? "310_es" : "300_es";
 					break;
 				case bgfx::RendererType::Metal:
-					options.profile = "metal23-14";
+					profile = "metal23-14";
 					break;
 				case bgfx::RendererType::Vulkan:
-					options.profile = "spirv";
+					profile = "spirv";
 					break;
 				case bgfx::RendererType::WebGPU:
 					options.profile = "wgsl";
 					break;
 				default:
-					options.profile = "";
-					break;
+					return false;
 			}
 		}
 
-		if (options.profile.empty())
-		{
-			return alloc_null();
-		}
+		options.profile = bx::String(bx::StringView(profile));
 
 		if (defs)
 		{
@@ -1161,40 +1177,44 @@ namespace lime
 				while (*e && *e != ';')
 					e++;
 				if (e > d)
-					options.defines.emplace_back(d, e);
+					options.defines.add(bx::String(bx::StringView(d, e)));
 				d = (*e == ';') ? e + 1 : e;
 			}
 		}
 
 		const size_t padding = 16384;
-		uint32_t srcLen = src ? static_cast<uint32_t>(std::strlen(src)) : 0;
+		uint32_t srcLen = static_cast<uint32_t>(std::strlen(src));
 		char *buf = new char[srcLen + padding + 1]();
-		if (src && srcLen)
-			std::memcpy(buf, src, srcLen);
+		std::memcpy(buf, src, srcLen);
 		buf[srcLen] = '\n';
+
+		std::string varyingSource = varying ? varying : "";
 
 		ShaderCWriter sOut, mOut;
 
-		bool compiled = bgfx::compileShader(varying ? varying : "", "", buf, srcLen, options, &sOut, &mOut);
+		gc_enter_blocking();
+
+		bool compiled = bgfx::compileShader(varyingSource.c_str(), "", buf, srcLen, options, &sOut, &mOut);
+
+		gc_exit_blocking();
 
 		__lastShaderMessage = mOut.str();
 
-		if (compiled)
+		if (!compiled || sOut.size() == 0)
 		{
-			const bgfx::Memory *mem = sOut.finalize();
-
-			if (mem)
-			{
-				return CFFIPointer(const_cast<bgfx::Memory *>(mem));
-			}
+			return false;
 		}
 
-		return alloc_null();
+		Bytes bytes(data);
+		bytes.Resize(static_cast<int>(sOut.size()));
+		std::memcpy(bytes.b, sOut.data(), sOut.size());
+
+		return true;
 	}
 
-	value lime_bgfx_compile_shader_string(int type, HxString shaderSource, HxString varyingDef, HxString defines, HxString profile, HxString includeDirs)
+	bool lime_bgfx_compile_shader_string(int type, HxString shaderSource, HxString varyingDef, HxString defines, HxString profile, HxString includeDirs, value data)
 	{
-		return compileShader(type, hxs_utf8(shaderSource, nullptr), hxs_utf8(varyingDef, nullptr), hxs_utf8(defines, nullptr), hxs_utf8(profile, nullptr), hxs_utf8(includeDirs, nullptr), "<string>");
+		return compileShader(type, hxs_utf8(shaderSource, nullptr), hxs_utf8(varyingDef, nullptr), hxs_utf8(defines, nullptr), hxs_utf8(profile, nullptr), hxs_utf8(includeDirs, nullptr), "<string>", data);
 	}
 
 	HxString lime_bgfx_get_last_shader_message()
@@ -1225,21 +1245,21 @@ namespace lime
 		return NULL;
 	}
 
-	value lime_bgfx_compile_shader_file(int type, HxString filePath, HxString varyingPath, HxString defines, HxString profile, HxString includeDirs)
+	bool lime_bgfx_compile_shader_file(int type, HxString filePath, HxString varyingPath, HxString defines, HxString profile, HxString includeDirs, value data)
 	{
 		const char *path = hxs_utf8(filePath, nullptr);
 		const char *varyingFile = hxs_utf8(varyingPath, nullptr);
 
 		if (!path || !*path)
 		{
-			return alloc_null();
+			return false;
 		}
 
 		char *src = loadShaderSource(path);
 
 		if (!src)
 		{
-			return alloc_null();
+			return false;
 		}
 
 		char *varying = NULL;
@@ -1249,7 +1269,7 @@ namespace lime
 			varying = loadShaderSource(varyingFile);
 		}
 
-		value result = compileShader(type, src, varying ? varying : "", hxs_utf8(defines, nullptr), hxs_utf8(profile, nullptr), hxs_utf8(includeDirs, nullptr), path);
+		bool result = compileShader(type, src, varying ? varying : "", hxs_utf8(defines, nullptr), hxs_utf8(profile, nullptr), hxs_utf8(includeDirs, nullptr), path, data);
 
 		SDL_free(src);
 
@@ -1321,20 +1341,6 @@ namespace lime
 		}
 	}
 
-	void BGFXBindings::SetMetalLayerComposited(bool composit)
-	{
-		if (mtlView)
-		{
-			CAMetalLayer *metalLayer = (__bridge CAMetalLayer *)SDL_Metal_GetLayer(mtlView);
-
-			if (![metalLayer isKindOfClass:[CAMetalLayer class]])
-			{
-				return;
-			}
-
-			metalLayer.opaque = !composit;
-		}
-	}
 #endif
 
 	static void *getNativeWindowHandle(SDL_Window *sdlWindow);
@@ -1376,32 +1382,15 @@ namespace lime
 
 	// Present right after rendering instead of before the next frame
 	static uint32_t __resetFlags = BGFX_RESET_FLIP_AFTER_RENDER;
-
+	static uint32_t __swapChainFlags = BGFX_SWAP_CHAIN_NONE;
 	static bgfx::SwapChain __swapChain;
 
-#if defined(ANDROID)
-	// SDL releases its window when the surface is destroyed, so bgfx keeps a reference of its own.
-	// The previous one is kept too, since the render thread can still use it until it takes the reset.
-	static ANativeWindow *__heldWindow = NULL;
-	static ANativeWindow *__previousWindow = NULL;
-
-	static void holdWindow(void *nwh)
+	static bgfx::SwapChain getSwapChain()
 	{
-		ANativeWindow *window = (ANativeWindow *)nwh;
-
-		if (window == __heldWindow)
-			return;
-
-		if (window)
-			ANativeWindow_acquire(window);
-
-		if (__previousWindow)
-			ANativeWindow_release(__previousWindow);
-
-		__previousWindow = __heldWindow;
-		__heldWindow = window;
+		bgfx::SwapChain swapChain = __swapChain;
+		swapChain.flags |= __swapChainFlags;
+		return swapChain;
 	}
-#endif
 
 	void lime_bgfx_reset(int flags, value swapChain, value window)
 	{
@@ -1414,7 +1403,8 @@ namespace lime
 		else
 		{
 			__swapChain = valToSwapChain(swapChain, window);
-			bgfx::reset(__resetFlags, &__swapChain);
+			bgfx::SwapChain forcedSwapChain = getSwapChain();
+			bgfx::reset(__resetFlags, &forcedSwapChain);
 		}
 
 #if defined(IPHONE) || defined(HX_MACOS)
@@ -2049,7 +2039,6 @@ namespace lime
 		bgfx::topologySortTriList((bgfx::TopologySort::Enum)sort, (void *)(uintptr_t)dst, (uint32_t)dstSize, (const float *)(uintptr_t)dir, (const float *)(uintptr_t)pos, (const void *)(uintptr_t)vertices, (uint32_t)stride, (const void *)(uintptr_t)indices, (uint32_t)numIndices, index32);
 	}
 
-
 	void lime_bgfx_request_screen_shot(value handle, HxString filePath, value data, value callback)
 	{
 		bgfx::FrameBufferHandle fbh = BGFX_INVALID_HANDLE;
@@ -2141,8 +2130,8 @@ namespace lime
 	DEFINE_PRIME2(lime_bgfx_get_avail_transient_vertex_buffer);
 	DEFINE_PRIME2(lime_bgfx_get_avail_transient_index_buffer);
 	DEFINE_PRIME1(lime_bgfx_register_vertex_layout);
-	DEFINE_PRIME6(lime_bgfx_compile_shader_string);
-	DEFINE_PRIME6(lime_bgfx_compile_shader_file);
+	DEFINE_PRIME7(lime_bgfx_compile_shader_string);
+	DEFINE_PRIME7(lime_bgfx_compile_shader_file);
 	DEFINE_PRIME0(lime_bgfx_get_last_shader_message);
 	DEFINE_PRIME3v(lime_bgfx_reset);
 	DEFINE_PRIME3(lime_bgfx_create_uniform);
@@ -2343,6 +2332,88 @@ namespace lime
 		return software;
 	}
 
+#if defined(ANDROID)
+	// When the app goess into the background, android destroys the window, and sdl does it's job to make a new one
+	// Vulkan would also get it's surface destroyed on bgfx and must create a new one from the window
+	// But it ends up trying to create it from the old ANativeWindow handle which is already destroyed so it throws an exception
+	// To prevent this keep track if the window handle on SDL is changed, and update bgfx's handle instantly
+	// This actually sucks honestly and i do not like it one bit, but couldn't find a better way to fix this issue :/
+	// If anyone knows a better fix for this issue i will kiss you
+	static ANativeWindow *__nativeWindow = NULL;
+	static std::vector<std::pair<ANativeWindow *, uint32_t>> __destroyedNativeWindows;
+	static uint32_t __lastFrame = 0;
+
+	static bool acquireNativeWindow(SDL_Window *sdlWindow)
+	{
+		if (!sdlWindow)
+			return false;
+
+		SDL_PropertiesID props = SDL_GetWindowProperties(sdlWindow);
+
+		SDL_LockProperties(props);
+
+		ANativeWindow *window = (ANativeWindow *)SDL_GetPointerProperty(props, SDL_PROP_WINDOW_ANDROID_WINDOW_POINTER, NULL);
+		bool changed = window && window != __nativeWindow;
+
+		if (changed)
+		{
+			ANativeWindow_acquire(window);
+
+			if (__nativeWindow)
+				__destroyedNativeWindows.push_back(std::make_pair(__nativeWindow, __lastFrame));
+
+			__nativeWindow = window;
+		}
+
+		SDL_UnlockProperties(props);
+
+		return changed;
+	}
+
+	static bool updateNativeWindow()
+	{
+		if (!__initialized)
+			return false;
+
+		return acquireNativeWindow(BGFXBindings::defaultWindow);
+	}
+
+	static void releaseDestroyedNativeWindows(uint32_t frame)
+	{
+		__lastFrame = frame;
+
+		for (size_t i = 0; i < __destroyedNativeWindows.size();)
+		{
+			if (frame - __destroyedNativeWindows[i].second >= 2)
+			{
+				ANativeWindow_release(__destroyedNativeWindows[i].first);
+				__destroyedNativeWindows.erase(__destroyedNativeWindows.begin() + i);
+			}
+			else
+			{
+				i++;
+			}
+		}
+	}
+
+	static void releaseNativeWindows()
+	{
+		for (size_t i = 0; i < __destroyedNativeWindows.size(); i++)
+		{
+			ANativeWindow_release(__destroyedNativeWindows[i].first);
+		}
+
+		__destroyedNativeWindows.clear();
+
+		if (__nativeWindow)
+		{
+			ANativeWindow_release(__nativeWindow);
+			__nativeWindow = NULL;
+		}
+	}
+
+#endif
+
 	static void *getNativeWindowHandle(SDL_Window *sdlWindow)
 	{
 		if (!sdlWindow)
@@ -2354,7 +2425,7 @@ namespace lime
 
 #if defined(ANDROID)
 
-		return SDL_GetPointerProperty(props, SDL_PROP_WINDOW_ANDROID_WINDOW_POINTER, NULL);
+		return __nativeWindow;
 
 #elif defined(IPHONE) || defined(HX_MACOS)
 
@@ -2431,7 +2502,6 @@ namespace lime
 		return bgfx::NativeWindowHandleType::Default;
 	}
 
-
 	static bgfx::TextureFormat::Enum defaultBackbufferFormat = bgfx::TextureFormat::BGRA8;
 
 	bool BGFXBindings::Init(SDL_Window *sdlWindow, int rendererType, bool software)
@@ -2480,10 +2550,15 @@ namespace lime
 #endif
 		}
 
+#if defined(ANDROID)
+		acquireNativeWindow(sdlWindow);
+#endif
+
 		// Get native window/display handles from SDL
 		init.swapChain.nwh = getNativeWindowHandle(sdlWindow);
 		init.swapChain.ndt = getNativeDisplayHandle(sdlWindow);
 		init.platformData.type = getNativeWindowHandleType(sdlWindow);
+		init.reset |= BGFX_RESET_FLIP_AFTER_RENDER;
 
 #if defined(EMSCRIPTEN)
 		// The page creates the WebGPU device, as waiting for one here would need Asyncify
@@ -2510,13 +2585,13 @@ namespace lime
 
 #if defined(IPHONE) || defined(HX_MACOS)
 		configureMetalLayer(false);
-		SetMetalLayerComposited(true);
 #endif
 
 		__swapChain = init.swapChain;
 
-#if defined(ANDROID)
-		holdWindow(init.swapChain.nwh);
+#if defined(HX_MACOS)
+		SetMetalLayerComposited(!(SDL_GetWindowFlags(sdlWindow) & SDL_WINDOW_FULLSCREEN));
+		init.swapChain = getSwapChain();
 #endif
 
 		// Init bgfx with the config
@@ -2567,13 +2642,13 @@ namespace lime
 		__swapChain.width = (uint32_t)w;
 		__swapChain.height = (uint32_t)h;
 
-// Update the VK surface
 #if defined(ANDROID)
-		__swapChain.nwh = getNativeWindowHandle(defaultWindow);
-		holdWindow(__swapChain.nwh);
+		acquireNativeWindow(defaultWindow);
+		__swapChain.nwh = __nativeWindow;
 #endif
 
-		bgfx::reset(__resetFlags, &__swapChain);
+		bgfx::SwapChain forcedSwapChain = getSwapChain();
+		bgfx::reset(__resetFlags, &forcedSwapChain);
 	}
 
 	bool BGFXBindings::SetVSync(bool vsync)
@@ -2581,7 +2656,8 @@ namespace lime
 		if (!__initialized) return false;
 
 		__resetFlags = vsync ? (__resetFlags | BGFX_RESET_VSYNC) : (__resetFlags & ~BGFX_RESET_VSYNC);
-		bgfx::reset(__resetFlags, &__swapChain);
+		bgfx::SwapChain swapChain = getSwapChain();
+		bgfx::reset(__resetFlags, &swapChain);
 
 #if defined(IPHONE) || defined(HX_MACOS)
 		configureMetalLayer(vsync);
@@ -2590,24 +2666,27 @@ namespace lime
 		return true;
 	}
 
-	bool BGFXBindings::SyncWindow()
+#if defined(IPHONE) || defined(HX_MACOS)
+	void BGFXBindings::SetMetalLayerComposited(bool composit)
 	{
-#if defined(ANDROID)
-		if (!__initialized || !defaultWindow)
-			return true;
+		uint32_t flags = __swapChainFlags;
 
-		void *nwh = getNativeWindowHandle(defaultWindow);
+		if (composit)
+			flags |= BGFX_SWAP_CHAIN_TRANSPARENT_BACKBUFFER;
+		else
+			flags &= ~BGFX_SWAP_CHAIN_TRANSPARENT_BACKBUFFER;
 
-		// No surface while in the background, and a new one after it
-		if (!nwh)
-			return false;
+		if (flags == __swapChainFlags)
+			return;
 
-		if (nwh != __swapChain.nwh)
+		__swapChainFlags = flags;
+
+		if (__initialized && defaultWindow)
+		{
 			ResetWindow(0, 0);
-#endif
-
-		return true;
+		}
 	}
+#endif
 
 	// Clean up any required resources
 	void BGFXBindings::Shutdown()
@@ -2619,14 +2698,7 @@ namespace lime
 		}
 
 #if defined(ANDROID)
-		if (__previousWindow)
-			ANativeWindow_release(__previousWindow);
-
-		if (__heldWindow)
-			ANativeWindow_release(__heldWindow);
-
-		__previousWindow = NULL;
-		__heldWindow = NULL;
+		releaseNativeWindows();
 #endif
 
 // Destroy the metal view
