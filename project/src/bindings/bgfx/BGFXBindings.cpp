@@ -2572,7 +2572,8 @@ namespace lime
 		{
 			if (!EM_ASM_INT({ return Module['preinitializedWebGPUDevice'] ? 1 : 0; }))
 			{
-				SDL_SetError("the page did not create a WebGPU device");
+				const char *reason = emscripten_run_script_string("Module['limeWebGPUError'] || ''");
+				SDL_SetError("the page did not create a WebGPU device%s%s", (reason && *reason) ? ": " : "", reason ? reason : "");
 				return false;
 			}
 

@@ -172,22 +172,53 @@
 
 		// WebGPU: bgfx takes this device instead of requesting one itself, which would need Asyncify.
 		// Without one, WebGPU does not start and bgfx moves on to the next renderer.
+		function requestAdapter ()
+		{
+			return navigator.gpu.requestAdapter ({ powerPreference: "high-performance" }).then (function (adapter)
+			{
+				return adapter || navigator.gpu.requestAdapter ();
+			}).then (function (adapter)
+			{
+				if (!adapter) throw new Error ("This browser has WebGPU, but no adapter for this device.");
+				return adapter;
+			});
+		}
+
+		// Some browsers refuse features or limits their adapter lists, so less is asked for until a device is made
 		function requestDevice ()
 		{
 			if (!navigator.gpu) return Promise.reject (new Error ("This browser does not support WebGPU."));
 
-			return navigator.gpu.requestAdapter ({ powerPreference: "high-performance" }).then (function (adapter)
-			{
-				if (!adapter) throw new Error ("No WebGPU adapter");
-
-				var limits = {};
-				for (var key in adapter.limits)
+			var requests = [
+				function (adapter)
 				{
-					if (typeof adapter.limits[key] === "number") limits[key] = adapter.limits[key];
-				}
+					var limits = {};
+					for (var key in adapter.limits)
+					{
+						if (typeof adapter.limits[key] === "number") limits[key] = adapter.limits[key];
+					}
+					return { requiredFeatures: Array.from (adapter.features), requiredLimits: limits };
+				},
+				function (adapter) { return { requiredFeatures: Array.from (adapter.features) }; },
+				function (adapter) { return {}; }
+			];
 
-				return adapter.requestDevice ({ requiredFeatures: Array.from (adapter.features), requiredLimits: limits });
-			});
+			function attempt (index, lastError)
+			{
+				if (index >= requests.length) return Promise.reject (lastError);
+
+				return requestAdapter ().then (function (adapter)
+				{
+					return adapter.requestDevice (requests[index] (adapter));
+				}).catch (function (error)
+				{
+					console.warn (error);
+					if (error && /no adapter|does not support/.test (error.message)) throw error;
+					return attempt (index + 1, error);
+				});
+			}
+
+			return attempt (0, null);
 		}
 
 		// Audio mixes on an AudioWorklet, which shares memory with the page, so the page has to be cross-origin isolated.
@@ -226,6 +257,7 @@
 			}).catch (function (error)
 			{
 				console.warn (error);
+				Module.limeWebGPUError = String ((error && error.message) || error);
 			}).then (start);
 		}
 	</script>
