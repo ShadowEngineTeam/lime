@@ -1156,7 +1156,7 @@ namespace lime
 					profile = "spirv";
 					break;
 				case bgfx::RendererType::WebGPU:
-					options.profile = "wgsl";
+					profile = "wgsl";
 					break;
 				default:
 					return false;

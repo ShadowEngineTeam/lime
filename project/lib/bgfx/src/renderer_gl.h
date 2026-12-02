@@ -1686,9 +1686,6 @@ namespace bgfx { namespace gl
 		uint8_t m_used[Attrib::Count]; // Dense.
 		GLint   m_attributes[Attrib::Count]; // Sparse.
 
-		uint32_t m_intAttribMask;  // Locations of the int attributes of the shader.
-		uint32_t m_uintAttribMask; // Locations of the uint attributes of the shader.
-
 		GLint    m_instanceData[BGFX_CONFIG_MAX_INSTANCE_DATA_COUNT+1];
 		uint16_t m_instanceOffset[BGFX_CONFIG_MAX_INSTANCE_DATA_COUNT];
 
