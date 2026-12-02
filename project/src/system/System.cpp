@@ -23,26 +23,6 @@
 namespace lime
 {
 
-	void System::GCEnterBlocking()
-	{
-		gc_enter_blocking();
-	}
-
-	void System::GCExitBlocking()
-	{
-		gc_exit_blocking();
-	}
-
-	void System::GCTryEnterBlocking()
-	{
-		gc_try_blocking();
-	}
-
-	void System::GCTryExitBlocking()
-	{
-		gc_try_unblocking();
-	}
-
 #ifdef HX_WINDOWS
 	char *GetWMIValue(BSTR query, BSTR field)
 	{
@@ -183,8 +163,6 @@ namespace lime
 	{
 		char *result = nullptr;
 
-		System::GCEnterBlocking();
-
 		switch (type)
 		{
 			case APPLICATION:
@@ -217,8 +195,6 @@ namespace lime
 				break;
 			}
 		}
-
-		System::GCExitBlocking();
 
 		return result;
 	}
@@ -392,9 +368,24 @@ namespace lime
 		return SDL_GetTicksNS();
 	}
 
-	SystemTheme System::GetTheme()
+	int System::GetTheme()
 	{
-		return (SystemTheme)SDL_GetSystemTheme();
+		return SDL_GetSystemTheme();
+	}
+
+	value System::GetPowerInfo()
+	{
+		int percent = 0;
+
+		SDL_PowerState state = SDL_GetPowerInfo(NULL, &percent);
+
+		value powerInfo = alloc_empty_object();
+
+		alloc_field(powerInfo, val_id("percent"), alloc_int(percent));
+
+		alloc_field(powerInfo, val_id("state"), alloc_int(state));
+
+		return powerInfo;
 	}
 
 	void System::OpenFile(const char *path)
