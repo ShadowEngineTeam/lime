@@ -39,6 +39,10 @@
 		<section unless="force-synchronous || force_synchronous">
 			<haxedef name="lime-threads" if="native" unless="emscripten" />
 			<haxedef name="lime-threads-deque" if="native" unless="emscripten" />
+
+			<!-- The web only has threads in a pthreads build -->
+			<haxedef name="lime-threads" if="emscripten HXCPP_WASM_PTHREADS" />
+			<haxedef name="lime-threads-deque" if="emscripten HXCPP_WASM_PTHREADS" />
 		</section>
 
 		<ndll name="lime" if="native" unless="static_link" />
