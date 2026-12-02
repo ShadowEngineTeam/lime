@@ -416,6 +416,7 @@
 				<lib name="-lpthread" />
 				<lib name="-lrt" />
 				<lib name='-ludev' />
+				<lib name="-latomic" if="HXCPP_M32" />
 
 				<!--<lib name="-lbsd" if="LIME_SDL" />-->
 
