@@ -512,7 +512,18 @@
 
             </section>
 
-            <section if="emscripten">
+            <section if="emscripten HXCPP_WASM_PTHREADS">
+
+                <file name="${NATIVE_TOOLKIT_PATH}/sdl/src/thread/pthread/SDL_syscond.c" />
+                <file name="${NATIVE_TOOLKIT_PATH}/sdl/src/thread/pthread/SDL_sysmutex.c" />
+                <file name="${NATIVE_TOOLKIT_PATH}/sdl/src/thread/pthread/SDL_sysrwlock.c" />
+                <file name="${NATIVE_TOOLKIT_PATH}/sdl/src/thread/pthread/SDL_syssem.c" />
+                <file name="${NATIVE_TOOLKIT_PATH}/sdl/src/thread/pthread/SDL_systhread.c" />
+                <file name="${NATIVE_TOOLKIT_PATH}/sdl/src/thread/pthread/SDL_systls.c" />
+
+            </section>
+
+            <section if="emscripten" unless="HXCPP_WASM_PTHREADS">
 
                 <file name="${NATIVE_TOOLKIT_PATH}/sdl/src/thread/generic/SDL_syscond.c" />
                 <file name="${NATIVE_TOOLKIT_PATH}/sdl/src/thread/generic/SDL_sysmutex.c" />
