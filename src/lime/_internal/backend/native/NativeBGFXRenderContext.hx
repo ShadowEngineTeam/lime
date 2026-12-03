@@ -1399,6 +1399,15 @@ class NativeBGFXRenderContext
 		return 0;
 	}
 
+	public function setLowLatency(mode:Int):Bool
+	{
+		#if (lime_cffi && lime_bgfx && !macro)
+		return NativeCFFI.lime_bgfx_set_low_latency(mode);
+		#end
+
+		return false;
+	}
+
 	public function getSupportedRenderers():Array<BGFXRendererType>
 	{
 		#if (lime_cffi && lime_bgfx && !macro)
