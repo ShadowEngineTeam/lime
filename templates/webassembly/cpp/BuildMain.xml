@@ -20,7 +20,7 @@
 		<flag value="-sINITIAL_MEMORY=64MB" />
 		<flag value="-sMAXIMUM_MEMORY=4GB" />
 		<flag value="-sEXIT_RUNTIME=0" />
-		<flag value="-sEXPORTED_RUNTIME_METHODS=['FS']" />
+		<flag value="-sEXPORTED_RUNTIME_METHODS=['FS','IDBFS','addRunDependency','removeRunDependency']" />
 		<flag value="-lidbfs.js" />
 		<flag value="--use-port=emdawnwebgpu" />
 		<flag value="-sMIN_WEBGL_VERSION=2" />
