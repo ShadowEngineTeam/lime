@@ -11,16 +11,6 @@ enum abstract RenderContextType(String) from String to String
 	var CAIRO = "cairo";
 
 	/**
-		Describes an OpenGL render context
-	**/
-	var OPENGL = "opengl";
-
-	/**
-		Describes an OpenGL ES render context
-	**/
-	var OPENGLES = "opengles";
-
-	/**
 		Describes a BGFX render context
 	**/
 	var BGFX = "bgfx";

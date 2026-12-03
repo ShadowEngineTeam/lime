@@ -858,51 +858,33 @@ class HXProject extends Script
 
 	public function resolveRenderer():Void
 	{
-		var names = ["lime-bgfx", "lime-opengl", "lime-opengles"];
-		var found = new Map<String, Bool>();
+		var found = false;
 
-		for (name in names)
+		for (key in ["lime-bgfx", "lime_bgfx"])
 		{
-			for (key in [name, name.split("-").join("_")])
+			if (haxedefs.exists(key) || defines.exists(key))
 			{
-				if (haxedefs.exists(key) || defines.exists(key))
-				{
-					found.set(name, true);
-				}
-
-				// Unlike Haxe, a project file tells "lime-bgfx" from "lime_bgfx": keep one spelling
-				haxedefs.remove(key);
-				defines.remove(key);
-
-				if (environment != null)
-				{
-					environment.remove(key);
-				}
+				found = true;
 			}
-		}
 
-		var chosen:String = null;
-
-		if (found.exists("lime-bgfx"))
-		{
-			chosen = "lime-bgfx";
-		}
-		else if (found.exists("lime-opengl") || found.exists("lime-opengles"))
-		{
-			var arm = architectures.indexOf(Architecture.ARMV7) != -1 || architectures.indexOf(Architecture.ARM64) != -1;
-
-			// The same split as the native side: OpenGL ES on mobile and on ARM Linux
-			chosen = (platformType == PlatformType.MOBILE || (target == Platform.LINUX && arm)) ? "lime-opengles" : "lime-opengl";
-		}
-
-		if (chosen != null)
-		{
-			haxedefs.set(chosen, "");
-			defines.set(chosen, "");
+			// Unlike Haxe, a project file tells "lime-bgfx" from "lime_bgfx": keep one spelling
+			haxedefs.remove(key);
+			defines.remove(key);
 
 			if (environment != null)
 			{
-				environment.set(chosen, "");
+				environment.remove(key);
+			}
+		}
+
+		if (found)
+		{
+			haxedefs.set("lime-bgfx", "");
+			defines.set("lime-bgfx", "");
+
+			if (environment != null)
+			{
+				environment.set("lime-bgfx", "");
 			}
 		}
 	}
