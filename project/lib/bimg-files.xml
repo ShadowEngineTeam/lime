@@ -1,0 +1,152 @@
+<xml>
+
+	<files id="native-toolkit-bimg" cxx_standard="20">
+
+		<section>
+
+			<section>
+
+				<compilerflag value="-I${NATIVE_TOOLKIT_PATH}/bimg/3rdparty/astc-encoder/include" />
+
+			</section>
+
+			<section>
+
+				<compilerflag value="-I${NATIVE_TOOLKIT_PATH}/bimg/include" />
+
+			</section>
+
+			<compilerflag value="-I${NATIVE_TOOLKIT_PATH}/bx/include" />
+
+		</section>
+
+		<section>
+
+			<section if="isMsvc">
+
+				<section>
+
+					<compilerflag value="-D_SCL_SECURE=0" />
+					<compilerflag value="-D_SECURE_SCL=0" />
+					<compilerflag value="-D_SCL_SECURE_NO_WARNINGS" />
+					<compilerflag value="-D_CRT_SECURE_NO_WARNINGS" />
+					<compilerflag value="-D_CRT_SECURE_NO_DEPRECATE" />
+
+				</section>
+
+				<section>
+
+					<compilerflag value="/wd4201" />
+					<compilerflag value="/wd4324" />
+
+				</section>
+
+				<compilerflag value="/Ob2" />
+				<compilerflag value="-D__SSE4_1__" unless="HXCPP_ARM64" />
+
+				<section>
+
+					<compilerflag value="/Zc:__cplusplus" />
+					<compilerflag value="/Zc:preprocessor" />
+
+				</section>
+
+			</section>
+			<compilerflag value="-msse4.2" if="linux || mac || mingw" unless="rpi || HXCPP_ARM64 || HXCPP_ARMV7" />
+
+			<compilerflag value="-DBX_CONFIG_DEBUG=1" if="debug" />
+			<compilerflag value="-DBX_CONFIG_DEBUG=0" unless="debug" />
+
+			<compilerflag value="-msse4.2" if="iphonesim" unless="HXCPP_ARM64" />
+
+			<compilerflag value="-DBIMG_CONFIG_ENCODE_WIC=0" />
+
+		</section>
+
+		<section>
+
+			<file name="${NATIVE_TOOLKIT_PATH}/bimg/src/image.cpp" />
+			<file name="${NATIVE_TOOLKIT_PATH}/bimg/src/image_encode_wic.cpp" />
+
+		</section>
+
+	</files>
+
+	<files id="native-toolkit-bimg-3rdparty" cxx_standard="20">
+
+		<section>
+
+			<section>
+
+				<compilerflag value="-I${NATIVE_TOOLKIT_PATH}/bimg/3rdparty/astc-encoder/include" />
+
+			</section>
+
+			<compilerflag value="-I${NATIVE_TOOLKIT_PATH}/bx/include" />
+
+		</section>
+
+		<section>
+
+			<section if="isMsvc">
+
+				<section>
+
+					<compilerflag value="-D_SCL_SECURE=0" />
+					<compilerflag value="-D_SECURE_SCL=0" />
+					<compilerflag value="-D_SCL_SECURE_NO_WARNINGS" />
+					<compilerflag value="-D_CRT_SECURE_NO_WARNINGS" />
+					<compilerflag value="-D_CRT_SECURE_NO_DEPRECATE" />
+
+				</section>
+
+				<section>
+
+					<compilerflag value="/wd4201" />
+					<compilerflag value="/wd4324" />
+
+				</section>
+
+				<compilerflag value="/Ob2" />
+				<compilerflag value="-D__SSE4_1__" unless="HXCPP_ARM64" />
+					<!-- <compilerflag value="/experimental:c11atomics" /> -->
+
+				<section>
+
+					<compilerflag value="/Zc:__cplusplus" />
+					<compilerflag value="/Zc:preprocessor" />
+
+				</section>
+
+			</section>
+
+			<compilerflag value="-DBX_CONFIG_DEBUG=1" if="debug" />
+			<compilerflag value="-DBX_CONFIG_DEBUG=0" unless="debug" />
+
+			<compilerflag value="-msse4.2" if="iphonesim" unless="HXCPP_ARM64" />
+
+			<compilerflag value="-DASTCENC_DECOMPRESS_ONLY" />
+
+		</section>
+
+		<section>
+
+			<file name="${NATIVE_TOOLKIT_PATH}/bimg/3rdparty/astc-encoder/source/astcenc_block_sizes.cpp" />
+			<file name="${NATIVE_TOOLKIT_PATH}/bimg/3rdparty/astc-encoder/source/astcenc_color_unquantize.cpp" />
+			<file name="${NATIVE_TOOLKIT_PATH}/bimg/3rdparty/astc-encoder/source/astcenc_decompress_symbolic.cpp" />
+			<file name="${NATIVE_TOOLKIT_PATH}/bimg/3rdparty/astc-encoder/source/astcenc_entry.cpp" />
+			<file name="${NATIVE_TOOLKIT_PATH}/bimg/3rdparty/astc-encoder/source/astcenc_image.cpp" />
+			<file name="${NATIVE_TOOLKIT_PATH}/bimg/3rdparty/astc-encoder/source/astcenc_integer_sequence.cpp" />
+			<file name="${NATIVE_TOOLKIT_PATH}/bimg/3rdparty/astc-encoder/source/astcenc_mathlib_softfloat.cpp" />
+			<file name="${NATIVE_TOOLKIT_PATH}/bimg/3rdparty/astc-encoder/source/astcenc_mathlib.cpp" />
+			<file name="${NATIVE_TOOLKIT_PATH}/bimg/3rdparty/astc-encoder/source/astcenc_partition_tables.cpp" />
+			<file name="${NATIVE_TOOLKIT_PATH}/bimg/3rdparty/astc-encoder/source/astcenc_percentile_tables.cpp" />
+			<file name="${NATIVE_TOOLKIT_PATH}/bimg/3rdparty/astc-encoder/source/astcenc_quantization.cpp" />
+			<file name="${NATIVE_TOOLKIT_PATH}/bimg/3rdparty/astc-encoder/source/astcenc_symbolic_physical.cpp" />
+			<file name="${NATIVE_TOOLKIT_PATH}/bimg/3rdparty/astc-encoder/source/astcenc_weight_quant_xfer_tables.cpp" />
+
+		</section>
+
+	</files>
+
+</xml>

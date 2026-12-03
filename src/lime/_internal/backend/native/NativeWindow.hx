@@ -4,10 +4,11 @@ import haxe.io.Bytes;
 
 import lime._internal.backend.native.NativeCFFI;
 import lime.app.Application;
-import lime.graphics.opengl.GL;
+import lime.graphics.bgfx.BGFX;
+import lime.graphics.bgfx.BGFXScreenShot;
 import lime.graphics.Image;
 import lime.graphics.ImageBuffer;
-import lime.graphics.OpenGLRenderContext;
+import lime.graphics.PixelFormat;
 import lime.graphics.RenderContext;
 import lime.math.Rectangle;
 import lime.math.Vector2;
@@ -21,10 +22,8 @@ import lime.ui.Window;
 import lime.utils.UInt8Array;
 
 @:access(lime._internal.backend.native.NativeCFFI)
-@:access(lime._internal.backend.native.NativeOpenGLRenderContext)
+@:access(lime._internal.backend.native.NativeBGFXRenderContext)
 @:access(lime.app.Application)
-@:access(lime.graphics.opengl.GL)
-@:access(lime.graphics.OpenGLRenderContext)
 @:access(lime.graphics.RenderContext)
 @:access(lime.system.DisplayMode)
 @:access(lime.ui.Window)
@@ -38,6 +37,8 @@ class NativeWindow
 	private var frameRate:Float;
 	private var mouseLock:Bool;
 	private var parent:Window;
+
+	private static var nextReadPixelsID:Int = 0;
 
 	public function new(parent:Window)
 	{
@@ -137,25 +138,27 @@ class NativeWindow
 		var context = new RenderContext();
 		context.window = parent;
 
-		var gl = new NativeOpenGLRenderContext();
+		// The native window tells which renderer it was created with (see `ui/Window.cpp`)
+		var useBGFX = false;
 
-		#if (lime_opengl || lime_opengles)
-		context.gl = gl;
+		#if lime_bgfx
+		var contextType:String = handle != null ? NativeCFFI.lime_window_get_context_type(handle) : null;
+		useBGFX = (contextType == "bgfx");
+
+		if (useBGFX)
+		{
+			var bgfx = new NativeBGFXRenderContext();
+
+			context.bgfx = bgfx;
+			context.type = bgfx.type;
+			context.version = Std.string(bgfx.version);
+
+			if (BGFX.context == null)
+			{
+				BGFX.context = bgfx;
+			}
+		}
 		#end
-
-		context.gles2 = gl;
-		context.type = gl.type;
-		context.version = Std.string(gl.version);
-
-		if (gl.type == OPENGLES && gl.version >= 3)
-		{
-			context.gles3 = gl;
-		}
-
-		if (GL.context == null)
-		{
-			GL.context = gl;
-		}
 
 		contextAttributes.type = context.type;
 		context.attributes = contextAttributes;
@@ -346,69 +349,16 @@ class NativeWindow
 	{
 		var imageBuffer:ImageBuffer = null;
 
-		switch (parent.context.type)
+		#if (!macro && lime_cffi)
+		imageBuffer = new ImageBuffer(new UInt8Array(Bytes.alloc(0)));
+
+		NativeCFFI.lime_window_read_pixels(handle, rect, imageBuffer);
+
+		if (imageBuffer != null)
 		{
-			case OPENGL, OPENGLES:
-				var gl = parent.context.gl;
-				var windowWidth = Std.int(parent.__width * parent.__scale);
-				var windowHeight = Std.int(parent.__height * parent.__scale);
-
-				var x:Int;
-				var y:Int;
-				var width:Int;
-				var height:Int;
-
-				if (rect != null)
-				{
-					x = Std.int(rect.x);
-					y = Std.int((windowHeight - rect.y) - rect.height);
-					width = Std.int(rect.width);
-					height = Std.int(rect.height);
-				}
-				else
-				{
-					x = 0;
-					y = 0;
-					width = windowWidth;
-					height = windowHeight;
-				}
-
-				var data = new UInt8Array(width * height * 4);
-
-				gl.readPixels(x, y, width, height, gl.RGBA, gl.UNSIGNED_BYTE, data);
-
-				var rowLength = width * 4;
-				var srcPosition = (height - 1) * rowLength;
-				var destPosition = 0;
-
-				var temp = Bytes.alloc(rowLength);
-				var buffer = data.buffer;
-				var rows = Std.int(height / 2);
-
-				while (rows-- > 0)
-				{
-					temp.blit(0, buffer, destPosition, rowLength);
-					buffer.blit(destPosition, buffer, srcPosition, rowLength);
-					buffer.blit(srcPosition, temp, 0, rowLength);
-
-					destPosition += rowLength;
-					srcPosition -= rowLength;
-				}
-
-				imageBuffer = new ImageBuffer(data, width, height, 32, RGBA32);
-
-			default:
-				#if (!macro && lime_cffi)
-				imageBuffer = new ImageBuffer(new UInt8Array(Bytes.alloc(0)));
-
-				NativeCFFI.lime_window_read_pixels(handle, rect, imageBuffer);
-
-				if (imageBuffer != null)
-				{
-					imageBuffer.format = RGBA32;
-				}
-				#end
+			imageBuffer.format = RGBA32;
 		}
+		#end
 
 		if (imageBuffer != null)
 		{
@@ -416,6 +366,64 @@ class NativeWindow
 		}
 
 		return null;
+	}
+
+	public function readPixelsAsync(rect:Rectangle, callback:Image->Void):Void
+	{
+		switch (parent.context.type)
+		{
+			case BGFX:
+				#if (!macro && lime_cffi && lime_bgfx)
+				parent.context.bgfx.requestScreenShot(null, 'lime-read-pixels-${nextReadPixelsID++}', function(screenShot:BGFXScreenShot):Void
+				{
+					function processScreenshot():Image {
+						final format:Null<PixelFormat> = switch (screenShot.format)
+							{
+								case RGBA8: RGBA32;
+								case BGRA8: BGRA32;
+								default: null;
+							}
+
+						if (format == null) return null;
+
+						final width = screenShot.width;
+						final height = screenShot.height;
+						final stride = width * 4;
+						var data:UInt8Array;
+
+						if (screenShot.pitch == stride && !screenShot.yflip)
+						{
+							data = UInt8Array.fromBytes(screenShot.data);
+						}
+						else
+						{
+							data = new UInt8Array(stride * height);
+
+							for (y in 0...height)
+								data.buffer.blit(y * stride, screenShot.data, (screenShot.yflip ? height - 1 - y : y) * screenShot.pitch, stride);
+						}
+
+						var image = new Image(new ImageBuffer(data, width, height, 32, format));
+						if (format != RGBA32) image.format = RGBA32;
+
+						if (rect != null)
+						{
+							var cropped = new Image(null, 0, 0, Std.int(rect.width), Std.int(rect.height));
+							cropped.copyPixels(image, rect, new Vector2());
+							image = cropped;
+						}
+
+						return image;
+					}
+					callback(processScreenshot());
+				});
+				#else
+				callback(null);
+				#end
+
+			default:
+				callback(readPixels(rect));
+		}
 	}
 
 	public function render():Void

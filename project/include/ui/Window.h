@@ -100,7 +100,8 @@ namespace lime
 		SDL_Window *sdlWindow;
 
 	  private:
-		SDL_GLContext context;
+		// Whether the window is drawn through bgfx
+		bool bgfxRenderer;
 		int contextWidth;
 		int contextHeight;
 	};

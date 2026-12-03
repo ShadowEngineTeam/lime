@@ -5,8 +5,6 @@ import haxe.Timer;
 
 import lime._internal.backend.native.NativeCFFI;
 import lime.app.Application;
-import lime.graphics.opengl.GL;
-import lime.graphics.OpenGLRenderContext;
 import lime.graphics.RenderContext;
 import lime.math.Rectangle;
 import lime.media.AudioManager;
@@ -33,11 +31,8 @@ import lime.utils.DroppedFile;
 
 @:access(haxe.Timer)
 @:access(lime._internal.backend.native.NativeCFFI)
-@:access(lime._internal.backend.native.NativeOpenGLRenderContext)
 @:access(lime._internal.backend.native.NativeWindow)
 @:access(lime.app.Application)
-@:access(lime.graphics.opengl.GL)
-@:access(lime.graphics.OpenGLRenderContext)
 @:access(lime.graphics.Renderer)
 @:access(lime.system.Clipboard)
 @:access(lime.system.Sensor)
@@ -86,6 +81,10 @@ class NativeApplication
 
 		#if (!macro && lime_cffi)
 		handle = NativeCFFI.lime_application_create();
+
+		// bgfx reads its shader include from the Haxe resources. The stock ApplicationMain hands
+		// them over as well, but a project that brings its own ApplicationMain template may not.
+		NativeCFFI.lime_haxe_resource_init(haxe.Resource.listNames, haxe.Resource.getBytes);
 		#end
 
 		#if (!macro && lime_cffi && macos)
@@ -148,7 +147,7 @@ class NativeApplication
 		#if lime_cffi
 		var result = NativeCFFI.lime_application_exec(handle);
 
-		#if !ios
+		#if !(ios || emscripten)
 		parent.onExit.dispatch(result);
 		#end
 
@@ -433,19 +432,6 @@ class NativeApplication
 				case RENDER_CONTEXT_LOST:
 					if (window.context != null)
 					{
-						switch (window.context.type)
-						{
-							case OPENGL, OPENGLES:
-								#if (lime_cffi && (lime_opengl || lime_opengles) && !display)
-								var gl = window.context.gl;
-								(gl : NativeOpenGLRenderContext).__contextLost();
-								if (GL.context == gl)
-									GL.context = null;
-								#end
-
-							default:
-						}
-
 						window.context = null;
 						window.onRenderContextLost.dispatch();
 					}

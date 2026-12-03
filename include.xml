@@ -13,8 +13,7 @@
 	<define name="lime-harfbuzz" if="native" />
 	<define name="lime-miniaudio" if="native" />
 	<define name="lime-native" if="native" />
-	<define name="lime-opengl" if="desktop" />
-	<define name="lime-opengles" if="mobile || linux armv7 || linux arm64" />
+	<define name="lime-bgfx" />
 
 	<haxedef name="no-compilation" />
 
@@ -28,6 +27,7 @@
 		<target name="ios" path="tools/platforms/IOSPlatform.hx" />
 		<target name="linux" path="tools/platforms/LinuxPlatform.hx" />
 		<target name="mac" path="tools/platforms/MacPlatform.hx" />
+		<target name="webassembly" path="tools/platforms/WebAssemblyPlatform.hx" />
 		<target name="windows" path="tools/platforms/WindowsPlatform.hx" />
 
 	</section>
@@ -35,9 +35,15 @@
 	<section unless="display">
 
 		<section unless="force-synchronous || force_synchronous">
-			<haxedef name="lime-threads" if="native" />
-			<haxedef name="lime-threads-deque" if="native" />
+			<haxedef name="lime-threads" if="native" unless="emscripten" />
+			<haxedef name="lime-threads-deque" if="native" unless="emscripten" />
+
+			<!-- The web has threads unless it is built without pthreads -->
+			<haxedef name="lime-threads" if="emscripten" unless="HXCPP_NO_WASM_PTHREADS" />
+			<haxedef name="lime-threads-deque" if="emscripten" unless="HXCPP_NO_WASM_PTHREADS" />
 		</section>
+
+		<haxedef name="HXCPP_WASM_PTHREADS" if="emscripten" unless="HXCPP_NO_WASM_PTHREADS" />
 
 		<ndll name="lime" if="native" unless="static_link" />
 
@@ -83,6 +89,7 @@
 			<dependency name="GameController.framework" />
 			<dependency name="MediaPlayer.framework" />
 			<dependency name="Metal.framework" />
+			<dependency name="MetalKit.framework" />
 			<dependency name="OpenGLES.framework" />
 			<dependency name="QuartzCore.framework" />
 			<dependency name="Security.framework" />

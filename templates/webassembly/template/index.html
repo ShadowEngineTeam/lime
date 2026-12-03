@@ -1,0 +1,266 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+
+	<meta charset="utf-8">
+
+	<title>::APP_TITLE::</title>
+
+	<meta id="viewport" name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+	<meta name="mobile-web-app-capable" content="yes">
+
+	::if favicons::::foreach (favicons)::
+	<link rel="::__current__.rel::" type="::__current__.type::" href="::__current__.href::">::end::::end::
+
+	<script>
+		window.addEventListener ("touchmove", function (event) { event.preventDefault (); }, { passive: false });
+	</script>
+
+	<style>
+		html,body { margin: 0; padding: 0; height: 100%; overflow: hidden; background: #000000; }
+		#content { background: #000000; width: 100%; height: 100%; color: #ffffff; font: 20px sans-serif; display: flex; align-items: center; justify-content: center; text-align: center; }
+		#canvas { position: absolute; top: 0; left: 0; outline: none; }
+		#status { position: absolute; z-index: 1; display: flex; flex-direction: column; align-items: center; gap: 14px; }
+		#status[hidden] { display: none; }
+		#statusBar { width: min(320px, 70vw); height: 6px; border-radius: 3px; background: #333333; overflow: hidden; }
+		#statusFill { width: 0; height: 100%; border-radius: 3px; background: #ffffff; }
+		#statusBar.indeterminate #statusFill { width: 35%; animation: statusSlide 1.1s ease-in-out infinite; }
+		@keyframes statusSlide { from { transform: translateX(-100%); } to { transform: translateX(290%); } }
+	</style>
+
+</head>
+<body>
+
+	<div id="content">
+		<div id="status" hidden>
+			<div id="statusLabel"></div>
+			<div id="statusBar"><div id="statusFill"></div></div>
+		</div>
+		<canvas id="canvas" tabindex="-1" oncontextmenu="event.preventDefault ()"></canvas>
+	</div>
+
+	<script type="text/javascript">
+		var Module = {};
+		Module.canvas = document.getElementById ("canvas");
+		Module.setStatus = function (msg) { console.log (msg); };
+
+		var container = document.getElementById ("content");
+		var loadingBox = document.getElementById ("status");
+		var loadingLabel = document.getElementById ("statusLabel");
+		var loadingBar = document.getElementById ("statusBar");
+		var loadingFill = document.getElementById ("statusFill");
+
+		// progress is 0 to 1, or left out for a bar that just keeps moving
+		function setLoading (text, progress)
+		{
+			loadingBox.hidden = !text;
+			loadingLabel.textContent = text || "";
+
+			if (progress == null)
+			{
+				loadingBar.className = "indeterminate";
+				loadingFill.style.width = "";
+			}
+			else
+			{
+				loadingBar.className = "";
+				loadingFill.style.width = Math.min (1, progress) * 100 + "%";
+			}
+		}
+
+		// Downloads the .wasm ourselves so there is something to show while it comes in. A file the browser has cached
+		// finishes before SHOW_AFTER, so the text only appears when there is really something to wait for.
+		var SHOW_AFTER = 250;
+
+		function megabytes (bytes)
+		{
+			return (bytes / 1048576).toFixed (1) + " MB";
+		}
+
+		Module.instantiateWasm = function (imports, onInstance)
+		{
+			var url = "./::APP_FILE::.wasm";
+			var loaded = 0, total = 0, showing = false, finished = false;
+
+			function update ()
+			{
+				if (!showing) return;
+
+				// The full size is left out when it is not known, as with a Content-Encoding, where the length is the
+				// compressed size and the bytes read here are not
+				setLoading ("Downloading WASM... " + megabytes (loaded) + (total > 0 ? " / " + megabytes (total) : ""), total > 0 ? loaded / total : null);
+			}
+
+			var timer = setTimeout (function ()
+			{
+				if (finished) return;
+				showing = true;
+				update ();
+			}, SHOW_AFTER);
+
+			fetch (url).then (function (response)
+			{
+				if (!response.ok) throw new Error ("HTTP " + response.status);
+
+				if (!response.body)
+				{
+					return response.arrayBuffer ().then (function (bytes) { return WebAssembly.instantiate (bytes, imports); });
+				}
+
+				if (!response.headers.get ("Content-Encoding")) total = +response.headers.get ("Content-Length") || 0;
+
+				var reader = response.body.getReader ();
+				var stream = new ReadableStream ({
+					pull: function (controller)
+					{
+						return reader.read ().then (function (result)
+						{
+							if (result.done)
+							{
+								if (showing) setLoading ("Compiling WASM...", null);
+								controller.close ();
+								return;
+							}
+
+							loaded += result.value.length;
+							update ();
+							controller.enqueue (result.value);
+						});
+					},
+					cancel: function (reason) { return reader.cancel (reason); }
+				});
+
+				return WebAssembly.instantiateStreaming (new Response (stream, { headers: { "Content-Type": "application/wasm" } }), imports);
+			}).then (function (result)
+			{
+				finished = true;
+				clearTimeout (timer);
+				setLoading ("");
+				onInstance (result.instance, result.module);
+			}).catch (function (error)
+			{
+				finished = true;
+				clearTimeout (timer);
+				console.error (error);
+				unsupported ("Could not download " + url.substr (2) + " (" + error.message + ").");
+			});
+
+			return {};
+		};
+
+		function unsupported (message)
+		{
+			Module.canvas.remove ();
+			container.textContent = message;
+		}
+
+		// bgfx renders with WebGPU or WebGL 2. The renderer comes from SDL_LIME_BGFX_RENDERER, or from this page:
+		// "?renderer=webgl", or Module.limeRenderer = "webgl" above, a comma separated list is tried in order.
+		// Left out, WebGPU is tried first and WebGL 2 after it.
+		var requested = (new URLSearchParams (window.location.search).get ("renderer") || "").toLowerCase ();
+		if (requested) Module.limeRenderer = requested;
+
+		var names = (Module.limeRenderer || "").split (/[,;\s]+/).filter (function (name) { return name && name !== "auto"; });
+		var wantsWebGPU = names.length === 0 || names.indexOf ("webgpu") !== -1;
+
+		function start ()
+		{
+			var script = document.createElement ("script");
+			script.src = "./::APP_FILE::.js";
+			document.body.appendChild (script);
+		}
+
+		// WebGPU: bgfx takes this device instead of requesting one itself, which would need Asyncify.
+		// Without one, WebGPU does not start and bgfx moves on to the next renderer.
+		function requestAdapter ()
+		{
+			return navigator.gpu.requestAdapter ({ powerPreference: "high-performance" }).then (function (adapter)
+			{
+				return adapter || navigator.gpu.requestAdapter ();
+			}).then (function (adapter)
+			{
+				if (!adapter) throw new Error ("This browser has WebGPU, but no adapter for this device.");
+				return adapter;
+			});
+		}
+
+		// Some browsers refuse features or limits their adapter lists, so less is asked for until a device is made
+		function requestDevice ()
+		{
+			if (!navigator.gpu) return Promise.reject (new Error ("This browser does not support WebGPU."));
+
+			var requests = [
+				function (adapter)
+				{
+					var limits = {};
+					for (var key in adapter.limits)
+					{
+						if (typeof adapter.limits[key] === "number") limits[key] = adapter.limits[key];
+					}
+					return { requiredFeatures: Array.from (adapter.features), requiredLimits: limits };
+				},
+				function (adapter) { return { requiredFeatures: Array.from (adapter.features) }; },
+				function (adapter) { return {}; }
+			];
+
+			function attempt (index, lastError)
+			{
+				if (index >= requests.length) return Promise.reject (lastError);
+
+				return requestAdapter ().then (function (adapter)
+				{
+					return adapter.requestDevice (requests[index] (adapter));
+				}).catch (function (error)
+				{
+					console.warn (error);
+					if (error && /no adapter|does not support/.test (error.message)) throw error;
+					return attempt (index + 1, error);
+				});
+			}
+
+			return attempt (0, null);
+		}
+
+		// Audio mixes on an AudioWorklet, which shares memory with the page, so the page has to be cross-origin isolated.
+		if (!window.isSecureContext)
+		{
+			unsupported ("This page needs to be opened over HTTPS or from localhost.");
+		}
+		else if (!window.crossOriginIsolated)
+		{
+			if (!("serviceWorker" in navigator) || navigator.serviceWorker.controller)
+			{
+				unsupported ("This page could not be cross-origin isolated.");
+			}
+			else
+			{
+				navigator.serviceWorker.addEventListener ("controllerchange", function () { window.location.reload (); });
+				navigator.serviceWorker.register ("./isolation.js").then (function (registration)
+				{
+					if (registration.active) window.location.reload ();
+				}).catch (function (error)
+				{
+					console.error (error);
+					unsupported ("This page could not be cross-origin isolated.");
+				});
+			}
+		}
+		else if (!wantsWebGPU)
+		{
+			start ();
+		}
+		else
+		{
+			requestDevice ().then (function (device)
+			{
+				Module.preinitializedWebGPUDevice = device;
+			}).catch (function (error)
+			{
+				console.warn (error);
+				Module.limeWebGPUError = String ((error && error.message) || error);
+			}).then (start);
+		}
+	</script>
+
+</body>
+</html>

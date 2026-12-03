@@ -25,20 +25,22 @@
 	<set name="LIME_OGG" value="1" />
 	<set name="LIME_OPUS" value="1" />
 	<set name="LIME_MINIAUDIO" value="1" />
-	<set name="LIME_OPENGL" value="1" />
-	<set name="LIME_GLAD" value="1" if="LIME_OPENGL" unless="iphone" />
 	<set name="LIME_PIXMAN" value="1" />
 	<set name="LIME_SDL" value="1" />
 	<set name="LIME_SDL_IMAGE" value="1" if="LIME_SDL" />
 	<set name="LIME_ZLIB" value="1" />
+	<set name="LIME_BGFX" value="1" />
 
 	<set name="OUTPUT_DIR" value="../ndll" unless="OUTPUT_DIR" />
 	<set name="DEBUGEXTRA" value="-debug" if="fulldebug" />
 	<set name="LIBSUFFIX" value="${HX_TARGET_SUFFIX}" if="HX_TARGET_SUFFIX" />
+	<set name="LIBSUFFIX" value="" if="emscripten" unless="LIBSUFFIX" />
 	<set name="LIBSUFFIX" value="${LIBEXTRA}" unless="LIBSUFFIX" />
 	<set name="NATIVE_TOOLKIT_PATH" value="lib" unless="NATIVE_TOOLKIT_PATH" />
 
 	<files id="lime">
+
+		<objprefix value="bgfx_" if="LIME_BGFX" />
 
 		<compilerflag value="-Iinclude" />
 
@@ -48,7 +50,40 @@
 
 		</section>
 
+		<section unless="isMsvc">
+
+			<compilerflag value="-Wno-delete-incomplete" />
+
+		</section>
+
 		<file name="src/ExternalInterface.cpp" />
+
+		<section if="LIME_BGFX">
+
+			<section if="isMsvc">
+
+				<compilerflag value="/Zc:__cplusplus" />
+				<compilerflag value="/Zc:preprocessor" />
+
+			</section>
+
+			<section>
+
+				<compilerflag value="-DBX_CONFIG_DEBUG=1" if="debug" />
+				<compilerflag value="-DBX_CONFIG_DEBUG=0" unless="debug" />
+
+			</section>
+
+			<compilerflag value="-I${NATIVE_TOOLKIT_PATH}/bgfx/include" />
+			<compilerflag value="-I${NATIVE_TOOLKIT_PATH}/bgfx/tools" />
+			<compilerflag value="-I${NATIVE_TOOLKIT_PATH}/bx/include" />
+			<compilerflag value="-I${NATIVE_TOOLKIT_PATH}/bimg/include" />
+			<compilerflag value="-DLIME_BGFX" />
+			<compilerflag value="--use-port=emdawnwebgpu" if="emscripten" />
+
+			<file name="src/bindings/bgfx/BGFXBindings.cpp" cxx_standard="20" />
+
+		</section>
 
 		<section if="LIME_CAIRO">
 
@@ -120,29 +155,10 @@
 
 		</section>
 
-		<section if="LIME_OPENGL">
-
-			<section if="LIME_GLAD">
-
-				<compilerflag value="-I${NATIVE_TOOLKIT_PATH}/glad/include" />
-				<compilerflag value="-DLIME_GLAD" />
-
-			</section>
-
-			<compilerflag value="-DLIME_OPENGL_GL" if="windows || mac || linux" unless="linux HXCPP_ARMV7 || linux HXCPP_ARM64" />
-			<compilerflag value="-DLIME_OPENGL_GLES" if="android || linux HXCPP_ARMV7 || linux HXCPP_ARM64 || iphone" />
-			<compilerflag value="-DLIME_OPENGL" />
-
-			<file name="src/bindings/opengl/OpenGLBindings.cpp" />
-
-		</section>
-
 		<section if="LIME_SDL">
 
 			<compilerflag value="-I${NATIVE_TOOLKIT_PATH}/sdl/include" />
 			<compilerflag value="-DLIME_SDL" />
-			<compilerflag value="-DSDL_USE_BUILTIN_OPENGL_DEFINITIONS" />
-			<compilerflag value="-DGLES_SILENCE_DEPRECATION" if="iphone" />
 
 		</section>
 
@@ -222,6 +238,7 @@
 		<file name="src/utils/ArrayBufferView.cpp" />
 		<file name="src/utils/Bytes.cpp" />
 		<file name="src/utils/File.cpp" />
+		<file name="src/utils/HaxeResource.cpp" />
 
 	</files>
 
@@ -237,10 +254,12 @@
 	<!-- TODO: if https://github.com/HaxeFoundation/hxcpp/issues/930 ever gets resolved, use that instead. -->
 	<setup name="androidNdk" if="android" />
 
+	<include name="lib/bgfx-files.xml" />
+	<include name="lib/bimg-files.xml" />
+	<include name="lib/bx-files.xml" />
 	<include name="lib/cairo-files.xml" />
 	<include name="lib/freetype-files.xml" />
 	<include name="lib/harfbuzz-files.xml" />
-	<include name="lib/glad-files.xml" />
 	<include name="lib/vorbis-files.xml" />
 	<include name="lib/ogg-files.xml" />
 	<include name="lib/opusfile-files.xml" />
@@ -258,6 +277,28 @@
 		<files id="lime" />
 
 		<files id="android-cpufeatures" if="android" />
+
+		<section if="LIME_BGFX">
+
+			<section>
+
+				<files id="native-toolkit-bx" />
+
+			</section>
+
+			<section>
+
+				<files id="native-toolkit-bimg-3rdparty" />
+				<files id="native-toolkit-bimg" />
+
+			</section>
+
+			<files id="native-toolkit-bgfx" />
+			<files id="native-toolkit-bgfx-shaderc" />
+			<files id="native-toolkit-bgfx-3rdparty" />
+			<files id="native-toolkit-bgfx-tint" if="emscripten" />
+
+		</section>
 
 		<files id="native-toolkit-cairo" if="LIME_CAIRO" />
 		<files id="native-toolkit-freetype" if="LIME_FREETYPE" />
@@ -277,7 +318,6 @@
 
 		</section>
 
-		<files id="native-toolkit-glad" if="LIME_GLAD" />
 		<files id="native-toolkit-webm" if="LIME_WEBM" />
 		<files id="native-toolkit-zlib" if="LIME_ZLIB" />
 
@@ -302,6 +342,11 @@
 					<lib name="oleaut32.lib" />
 					<lib name="opengl32.lib" />
 					<lib name="rpcrt4.lib" />
+					<lib name="d3d11.lib" if="LIME_BGFX" />
+					<lib name="d3d12.lib" if="LIME_BGFX" />
+					<lib name="dxgi.lib" if="LIME_BGFX" />
+					<lib name="dxguid.lib" if="LIME_BGFX" />
+					<lib name="psapi.lib" if="LIME_BGFX" />
 					<lib name="setupapi.lib" />
 					<lib name="shell32.lib" />
 					<lib name="user32.lib" />
@@ -347,6 +392,7 @@
 				<lib name="-lpthread" />
 				<lib name="-lrt" />
 				<lib name='-ludev' />
+				<lib name="-latomic" if="HXCPP_M32" />
 
 				<!--<lib name="-lbsd" if="LIME_SDL" />-->
 
@@ -370,11 +416,15 @@
 				<vflag name="-framework" value="Foundation" />
 				<vflag name="-framework" value="GameController" />
 				<vflag name="-framework" value="IOKit" />
+				<vflag name="-framework" value="Metal" />
+				<vflag name="-framework" value="MetalKit" />
 				<vflag name="-framework" value="OpenGL" />
+				<vflag name="-framework" value="QuartzCore" />
 				<vflag name="-framework" value="Security" />
 				<vflag name="-framework" value="SystemConfiguration" />
 				<vflag name="-framework" value="UniformTypeIdentifiers" />
 				<vflag name="-framework" value="UserNotifications" />
+				<vflag name="-framework" value="VideoToolbox" />
 
 			</section>
 

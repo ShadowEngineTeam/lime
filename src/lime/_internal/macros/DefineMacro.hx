@@ -14,24 +14,24 @@ class DefineMacro
 			Compiler.define("native");
 
 			var cffi = !Context.defined("nocffi");
+			var mobile = Context.defined("ios") || Context.defined("android");
+			var web = Context.defined("webassembly") || Context.defined("wasm") || Context.defined("emscripten");
 
-			if (Context.defined("ios") || Context.defined("android"))
+			if (web)
 			{
-				Compiler.define("mobile");
-
-				if (cffi)
-				{
-					Compiler.define("lime-opengles");
-				}
+				Compiler.define("webassembly");
+				Compiler.define("wasm");
+				Compiler.define("emscripten");
+				Compiler.define("web");
 			}
 			else
 			{
-				Compiler.define("desktop");
+				Compiler.define(mobile ? "mobile" : "desktop");
+			}
 
-				if (cffi)
-				{
-					Compiler.define("lime-opengl");
-				}
+			if (cffi && Context.defined("cpp"))
+			{
+				Compiler.define("lime-bgfx");
 			}
 
 			if (cffi)

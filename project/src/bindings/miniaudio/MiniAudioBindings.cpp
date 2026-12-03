@@ -25,6 +25,10 @@
 // sdk < 30 -> opensl, otherwise aaudio
 #define MA_AAUDIO_MIN_ANDROID_SDK_VERSION 30
 #endif
+#ifdef EMSCRIPTEN
+#define MA_ENABLE_AUDIO_WORKLETS
+#include <emscripten/threading.h>
+#endif
 #define MA_IMPLEMENTATION
 #include <miniaudio.h>
 #include <extras/resamplers/bsinc/miniaudio_bsinc.h>
@@ -107,6 +111,27 @@ namespace lime
 		ma_log_job_free(job);
 	}
 
+#ifdef EMSCRIPTEN
+	static void ma_main_thread_job_run_posted(int callback, int data)
+	{
+		((SDL_MainThreadCallback)(intptr_t)callback)((void *)(intptr_t)data);
+	}
+#endif
+
+	// Haxe is only called on the main thread. SDL can't reach it from an audio worklet, so the job is posted from there
+	static bool ma_run_on_main_thread(SDL_MainThreadCallback callback, void *data)
+	{
+#ifdef EMSCRIPTEN
+		if (emscripten_current_thread_is_audio_worklet())
+		{
+			emscripten_audio_worklet_post_function_vii(EMSCRIPTEN_AUDIO_MAIN_THREAD, ma_main_thread_job_run_posted, (int)(intptr_t)callback, (int)(intptr_t)data);
+			return true;
+		}
+#endif
+
+		return SDL_RunOnMainThread(callback, data, false);
+	}
+
 	void lime_ma_log_callback_proc(void *pUserData, ma_uint32 level, const char *pMessage)
 	{
 		ma_gc_root_state *state = (ma_gc_root_state *)pUserData;
@@ -131,7 +156,7 @@ namespace lime
 		job->level = (int)level;
 		job->message = SDL_strdup(pMessage ? pMessage : "");
 
-		if (!SDL_RunOnMainThread(ma_log_job_run, job, false))
+		if (!ma_run_on_main_thread(ma_log_job_run, job))
 		{
 			ma_gc_root_state_release(job->state);
 
@@ -1703,6 +1728,8 @@ namespace lime
 #elif defined(IPHONE) || defined(HX_MACOS)
 				// "sdl3,null" in alconfig (SDL3 uses coreaudio)
 				ma_device_backend_coreaudio,
+#elif defined(EMSCRIPTEN)
+				ma_device_backend_webaudio,
 #elif defined(__linux__)
 				// "pipewire,pulse,alsa,jack,oss"
 				ma_device_backend_pipewire,
@@ -2171,7 +2198,7 @@ namespace lime
 		job->state = data->atEnd;
 		job->pSound = pSound;
 
-		if (!SDL_RunOnMainThread(ma_sound_notifications_on_at_end_job_run, job, false))
+		if (!ma_run_on_main_thread(ma_sound_notifications_on_at_end_job_run, job))
 		{
 			ma_gc_root_state_release(job->state);
 

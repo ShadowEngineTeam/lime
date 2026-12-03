@@ -1,0 +1,1031 @@
+<xml>
+
+	<files id="native-toolkit-bgfx" cxx_standard="20">
+
+		<section>
+
+			<compilerflag value="-I${NATIVE_TOOLKIT_PATH}/bimg/include" />
+
+			<compilerflag value="-I${NATIVE_TOOLKIT_PATH}/bx/include" />
+			<compilerflag value="-I${NATIVE_TOOLKIT_PATH}/bx/include/compat/msvc" if="isMsvc" />
+			<compilerflag value="-I${NATIVE_TOOLKIT_PATH}/bx/include/compat/mingw" if="mingw" />
+			<compilerflag value="-I${NATIVE_TOOLKIT_PATH}/bx/include/compat/osx" if="macos" />
+			<compilerflag value="-I${NATIVE_TOOLKIT_PATH}/bx/include/compat/linux" if="linux" />
+			<compilerflag value="-I${NATIVE_TOOLKIT_PATH}/bx/include/compat/ios" if="iphone" />
+
+			<section>
+
+				<section>
+
+					<compilerflag value="-I${NATIVE_TOOLKIT_PATH}/bgfx/3rdparty" />
+					<compilerflag value="-I${NATIVE_TOOLKIT_PATH}/bgfx/3rdparty/glslang" />
+					<compilerflag value="-I${NATIVE_TOOLKIT_PATH}/bgfx/3rdparty/glslang/glslang/Public" />
+					<compilerflag value="-I${NATIVE_TOOLKIT_PATH}/bgfx/3rdparty/khronos" />
+					<compilerflag value="-I${NATIVE_TOOLKIT_PATH}/bgfx/3rdparty/spirv-cross" />
+					<compilerflag value="-I${NATIVE_TOOLKIT_PATH}/bgfx/3rdparty/spirv-tools" />
+					<compilerflag value="-I${NATIVE_TOOLKIT_PATH}/bgfx/3rdparty/spirv-tools/include" />
+					<compilerflag value="-I${NATIVE_TOOLKIT_PATH}/bgfx/3rdparty/spirv-tools/include/generated" />
+					<compilerflag value="-I${NATIVE_TOOLKIT_PATH}/bgfx/3rdparty/spirv-headers/include" />
+
+				</section>
+
+				<section>
+
+					<compilerflag value="-I${NATIVE_TOOLKIT_PATH}/bgfx/3rdparty/directx-headers/include/directx" if="windows || linux" />
+					<compilerflag value="-I${NATIVE_TOOLKIT_PATH}/bgfx/3rdparty/directx-headers/include/wsl" if="linux" />
+					<compilerflag value="-I${NATIVE_TOOLKIT_PATH}/bgfx/3rdparty/directx-headers/include/wsl/stubs" if="linux" />
+					<compilerflag value="-I${NATIVE_TOOLKIT_PATH}/bgfx/3rdparty/d3d4linux" if="linux" />
+
+				</section>
+
+				<compilerflag value="-I${NATIVE_TOOLKIT_PATH}/bgfx/include" />
+
+			</section>
+
+		</section>
+
+		<section>
+
+			<section if="isMsvc">
+
+				<section>
+
+					<compilerflag value="-D_SCL_SECURE=0" />
+					<compilerflag value="-D_SECURE_SCL=0" />
+					<compilerflag value="-D_SCL_SECURE_NO_WARNINGS" />
+					<compilerflag value="-D_CRT_SECURE_NO_WARNINGS" />
+					<compilerflag value="-D_CRT_SECURE_NO_DEPRECATE" />
+
+				</section>
+
+				<section>
+
+					<compilerflag value="/wd4201" />
+					<compilerflag value="/wd4324" />
+
+				</section>
+
+				<compilerflag value="/Ob2" />
+
+				<section>
+
+					<compilerflag value="/Zc:__cplusplus" />
+					<compilerflag value="/Zc:preprocessor" />
+
+				</section>
+
+			</section>
+
+		<compilerflag value="-msse4.2" if="linux || mac || mingw" unless="rpi || HXCPP_ARM64 || HXCPP_ARMV7" />
+
+			<compilerflag value="-DBX_CONFIG_DEBUG=1" if="debug" />
+			<compilerflag value="-DBX_CONFIG_DEBUG=0" unless="debug" />
+
+			<compilerflag value="-msse4.2" if="iphonesim" unless="HXCPP_ARM64" />
+
+			<!-- disable uneeded asserts -->
+			<compilerflag value="-DBGFX_CONFIG_DEBUG_UNIFORM=0" />
+
+			<compilerflag value="-DSHADERC_CONFIG_HAS_GLSLANG" />
+
+			<compilerflag value="-DBGFX_CONFIG_CACHED_DEVICE_MEMORY_ALLOCATIONS_SIZE=16777216" if="android" />
+			<compilerflag value="-DBGFX_CONFIG_MAX_SCRATCH_STAGING_BUFFER_PER_FRAME_SIZE=8388608" if="android" />
+
+			<compilerflag value="-DBGFX_CONFIG_MAX_VERTEX_LAYOUTS=128" />
+			<compilerflag value="-DBGFX_CONFIG_MAX_INDEX_BUFFERS=8192" />
+			<compilerflag value="-DBGFX_CONFIG_MAX_VERTEX_BUFFERS=8192	" />
+			<compilerflag value="-DBGFX_CONFIG_MAX_DYNAMIC_VERTEX_BUFFERS=8192" />
+			<compilerflag value="-DBGFX_CONFIG_MAX_SHADERS=2048" />
+			<compilerflag value="-DBGFX_CONFIG_MAX_TEXTURES=16384" />
+			<compilerflag value="-DBGFX_CONFIG_MAX_FRAME_BUFFERS=8192" />
+			<compilerflag value="-DBGFX_CONFIG_MAX_UNIFORMS=2048" />
+
+			<compilerflag value="-DBGFX_CONFIG_VIDEO=0" />
+
+			<section if="emscripten">
+
+				<!-- Naming a renderer turns bgfx's per-platform defaults off, so both are named: WebGPU (from the
+				     emdawnwebgpu port) and WebGL 2 (OpenGL ES 3.0). Which one runs is picked at startup, see
+				     SDL_LIME_BGFX_RENDERER -->
+				<compilerflag value="-DBGFX_CONFIG_RENDERER_WEBGPU=1" />
+				<compilerflag value="-DBGFX_CONFIG_RENDERER_OPENGLES=30" />
+				<compilerflag value="--use-port=emdawnwebgpu" />
+
+			</section>
+
+		</section>
+
+		<file name="${NATIVE_TOOLKIT_PATH}/bgfx/src/bgfx.cpp" />
+		<file name="${NATIVE_TOOLKIT_PATH}/bgfx/src/debug_renderdoc.cpp" />
+		<file name="${NATIVE_TOOLKIT_PATH}/bgfx/src/dxgi.cpp" />
+
+		<section>
+
+			<file name="${NATIVE_TOOLKIT_PATH}/bgfx/src/glcontext_egl.cpp" />
+			<file name="${NATIVE_TOOLKIT_PATH}/bgfx/src/glcontext_html5.cpp" />
+			<file name="${NATIVE_TOOLKIT_PATH}/bgfx/src/glcontext_wgl.cpp" />
+			<file name="${NATIVE_TOOLKIT_PATH}/bgfx/src/glcontext_gles.cpp" if="windows || linux">
+				<depend name="${NATIVE_TOOLKIT_PATH}/bgfx/src/renderer_gles.h" />
+				<depend name="${NATIVE_TOOLKIT_PATH}/bgfx/src/glcontext_egl.cpp" />
+				<depend name="${NATIVE_TOOLKIT_PATH}/bgfx/src/glcontext_wgl.cpp" />
+			</file>
+
+		</section>
+
+		<file name="${NATIVE_TOOLKIT_PATH}/bgfx/src/nvapi.cpp" />
+
+		<section>
+
+			<file name="${NATIVE_TOOLKIT_PATH}/bgfx/src/renderer_agc.cpp" />
+			<file name="${NATIVE_TOOLKIT_PATH}/bgfx/src/renderer_d3d11.cpp" />
+			<file name="${NATIVE_TOOLKIT_PATH}/bgfx/src/renderer_d3d12.cpp" />
+			<file name="${NATIVE_TOOLKIT_PATH}/bgfx/src/renderer_gl.cpp" />
+			<file name="${NATIVE_TOOLKIT_PATH}/bgfx/src/renderer_gles.cpp" if="windows || linux">
+				<depend name="${NATIVE_TOOLKIT_PATH}/bgfx/src/renderer_gles.h" />
+				<depend name="${NATIVE_TOOLKIT_PATH}/bgfx/src/renderer_gl.cpp" />
+			</file>
+			<file name="${NATIVE_TOOLKIT_PATH}/bgfx/src/renderer_gnm.cpp" />
+			<file name="${NATIVE_TOOLKIT_PATH}/bgfx/src/renderer_mtl.cpp" />
+			<file name="${NATIVE_TOOLKIT_PATH}/bgfx/src/renderer_noop.cpp" />
+			<file name="${NATIVE_TOOLKIT_PATH}/bgfx/src/renderer_nvn.cpp" />
+			<file name="${NATIVE_TOOLKIT_PATH}/bgfx/src/renderer_vk.cpp" />
+			<file name="${NATIVE_TOOLKIT_PATH}/bgfx/src/renderer_webgpu.cpp" />
+
+			<file name="${NATIVE_TOOLKIT_PATH}/bgfx/src/video_d3d11.cpp" />
+			<file name="${NATIVE_TOOLKIT_PATH}/bgfx/src/video_d3d12.cpp" />
+			<file name="${NATIVE_TOOLKIT_PATH}/bgfx/src/video_vk.cpp" />
+			<file name="${NATIVE_TOOLKIT_PATH}/bgfx/src/video_mtl.cpp" />
+
+		</section>
+
+		<file name="${NATIVE_TOOLKIT_PATH}/bgfx/src/shader.cpp" />
+		<file name="${NATIVE_TOOLKIT_PATH}/bgfx/src/topology.cpp" />
+		<file name="${NATIVE_TOOLKIT_PATH}/bgfx/src/vertexlayout.cpp" />
+
+	</files>
+
+	<files id="native-toolkit-bgfx-shaderc" cxx_standard="20">
+
+		<compilerflag value="-msse4.2" if="linux || mac || mingw" unless="rpi || HXCPP_ARM64 || HXCPP_ARMV7" />
+
+		<section>
+
+			<compilerflag value="-I${NATIVE_TOOLKIT_PATH}/bimg/include" />
+
+			<compilerflag value="-I${NATIVE_TOOLKIT_PATH}/bx/include" />
+			<compilerflag value="-I${NATIVE_TOOLKIT_PATH}/bx/include/compat/msvc" if="isMsvc" />
+			<compilerflag value="-I${NATIVE_TOOLKIT_PATH}/bx/include/compat/mingw" if="mingw" />
+			<compilerflag value="-I${NATIVE_TOOLKIT_PATH}/bx/include/compat/osx" if="macos" />
+			<compilerflag value="-I${NATIVE_TOOLKIT_PATH}/bx/include/compat/linux" if="linux" />
+			<compilerflag value="-I${NATIVE_TOOLKIT_PATH}/bx/include/compat/ios" if="iphone" />
+
+			<section>
+
+				<section>
+
+					<compilerflag value="-I${NATIVE_TOOLKIT_PATH}/bgfx/3rdparty" />
+					<compilerflag value="-I${NATIVE_TOOLKIT_PATH}/bgfx/3rdparty/glslang" />
+					<compilerflag value="-I${NATIVE_TOOLKIT_PATH}/bgfx/3rdparty/glslang/glslang/Public" />
+					<compilerflag value="-I${NATIVE_TOOLKIT_PATH}/bgfx/3rdparty/khronos" />
+					<compilerflag value="-I${NATIVE_TOOLKIT_PATH}/bgfx/3rdparty/spirv-cross" />
+					<compilerflag value="-I${NATIVE_TOOLKIT_PATH}/bgfx/3rdparty/spirv-tools" />
+					<compilerflag value="-I${NATIVE_TOOLKIT_PATH}/bgfx/3rdparty/spirv-tools/include" />
+					<compilerflag value="-I${NATIVE_TOOLKIT_PATH}/bgfx/3rdparty/spirv-tools/include/generated" />
+					<compilerflag value="-I${NATIVE_TOOLKIT_PATH}/bgfx/3rdparty/spirv-headers/include" />
+
+				</section>
+
+				<section>
+
+					<compilerflag value="-I${NATIVE_TOOLKIT_PATH}/bgfx/3rdparty/directx-headers/include/directx" if="windows || linux" />
+					<compilerflag value="-I${NATIVE_TOOLKIT_PATH}/bgfx/3rdparty/directx-headers/include/wsl" if="linux" />
+					<compilerflag value="-I${NATIVE_TOOLKIT_PATH}/bgfx/3rdparty/directx-headers/include/wsl/stubs" if="linux" />
+					<compilerflag value="-I${NATIVE_TOOLKIT_PATH}/bgfx/3rdparty/d3d4linux" if="linux" />
+
+				</section>
+
+				<compilerflag value="-I${NATIVE_TOOLKIT_PATH}/bgfx/include" />
+
+			</section>
+
+		</section>
+
+		<section>
+
+			<section if="isMsvc">
+
+				<section>
+
+					<compilerflag value="-D_SCL_SECURE=0" />
+					<compilerflag value="-D_SECURE_SCL=0" />
+					<compilerflag value="-D_SCL_SECURE_NO_WARNINGS" />
+					<compilerflag value="-D_CRT_SECURE_NO_WARNINGS" />
+					<compilerflag value="-D_CRT_SECURE_NO_DEPRECATE" />
+
+				</section>
+
+				<section>
+
+					<compilerflag value="/wd4201" />
+					<compilerflag value="/wd4324" />
+
+				</section>
+
+				<compilerflag value="/Ob2" />
+
+				<section>
+
+					<compilerflag value="/Zc:__cplusplus" />
+					<compilerflag value="/Zc:preprocessor" />
+
+				</section>
+
+			</section>
+
+			<compilerflag value="-DBX_CONFIG_DEBUG=1" if="debug" />
+			<compilerflag value="-DBX_CONFIG_DEBUG=0" unless="debug" />
+
+			<compilerflag value="-msse4.2" if="iphonesim" unless="HXCPP_ARM64" />
+
+			<!-- disable uneeded asserts -->
+			<compilerflag value="-DBGFX_CONFIG_DEBUG_UNIFORM=0" />
+
+			<compilerflag value="-DSHADERC_CONFIG_HAS_GLSLANG" />
+
+			<section if="emscripten">
+
+				<compilerflag value="-DSHADERC_CONFIG_HAS_TINT=1" />
+				<compilerflag value="-DTINT_BUILD_SPV_READER=1" />
+				<compilerflag value="-DTINT_BUILD_WGSL_WRITER=1" />
+				<compilerflag value="-I${NATIVE_TOOLKIT_PATH}/bgfx/3rdparty/dawn" />
+				<compilerflag value="-I${NATIVE_TOOLKIT_PATH}/bgfx/3rdparty/dawn/src" />
+				<compilerflag value="-I${NATIVE_TOOLKIT_PATH}/bgfx/3rdparty/dawn/include" />
+				<compilerflag value="-I${NATIVE_TOOLKIT_PATH}/bgfx/3rdparty/glslang/glslang/Include" />
+
+			</section>
+
+			<compilerflag value="-DBGFX_CONFIG_MAX_VERTEX_LAYOUTS=128" />
+			<compilerflag value="-DBGFX_CONFIG_MAX_INDEX_BUFFERS=8192" />
+			<compilerflag value="-DBGFX_CONFIG_MAX_VERTEX_BUFFERS=8192	" />
+			<compilerflag value="-DBGFX_CONFIG_MAX_DYNAMIC_VERTEX_BUFFERS=8192" />
+			<compilerflag value="-DBGFX_CONFIG_MAX_SHADERS=2048" />
+			<compilerflag value="-DBGFX_CONFIG_MAX_TEXTURES=16384" />
+			<compilerflag value="-DBGFX_CONFIG_MAX_FRAME_BUFFERS=8192" />
+			<compilerflag value="-DBGFX_CONFIG_MAX_UNIFORMS=2048" />
+
+			<compilerflag value="-DBGFX_CONFIG_VIDEO=0" />
+
+		</section>
+
+		<section>
+
+			<compilerflag value="-DSHADERC_CONFIG_LIBRARY=1" />
+			<compilerflag value="-DSHADERC_CONFIG_HAS_DXC=0" />
+			<compilerflag value="-DSHADERC_CONFIG_HAS_TINT=0" unless="emscripten" />
+
+		</section>
+
+		<file name="${NATIVE_TOOLKIT_PATH}/bgfx/tools/shaderc/shaderc.cpp" />
+		<file name="${NATIVE_TOOLKIT_PATH}/bgfx/tools/shaderc/pp.cpp" />
+		<file name="${NATIVE_TOOLKIT_PATH}/bgfx/tools/shaderc/shaderc_glsl.cpp" />
+		<file name="${NATIVE_TOOLKIT_PATH}/bgfx/tools/shaderc/shaderc_hlsl.cpp" />
+		<file name="${NATIVE_TOOLKIT_PATH}/bgfx/tools/shaderc/shaderc_metal.cpp" />
+		<file name="${NATIVE_TOOLKIT_PATH}/bgfx/tools/shaderc/shaderc_spirv.cpp" />
+		<file name="${NATIVE_TOOLKIT_PATH}/bgfx/tools/shaderc/shaderc_dxil.cpp" />
+		<file name="${NATIVE_TOOLKIT_PATH}/bgfx/tools/shaderc/shaderc_wgsl.cpp" />
+		<file name="${NATIVE_TOOLKIT_PATH}/bgfx/tools/shaderc/shaderc_pssl.cpp" />
+
+	</files>
+
+	<files id="native-toolkit-bgfx-3rdparty" cxx_standard="20">
+
+		<section>
+
+			<compilerflag value="-I${NATIVE_TOOLKIT_PATH}/bgfx/3rdparty" />
+			<compilerflag value="-I${NATIVE_TOOLKIT_PATH}/bgfx/3rdparty/glslang" />
+			<compilerflag value="-I${NATIVE_TOOLKIT_PATH}/bgfx/3rdparty/glslang/glslang/Public" />
+			<compilerflag value="-I${NATIVE_TOOLKIT_PATH}/bgfx/3rdparty/khronos" />
+			<compilerflag value="-I${NATIVE_TOOLKIT_PATH}/bgfx/3rdparty/spirv-cross" />
+			<compilerflag value="-I${NATIVE_TOOLKIT_PATH}/bgfx/3rdparty/spirv-tools" />
+			<compilerflag value="-I${NATIVE_TOOLKIT_PATH}/bgfx/3rdparty/spirv-tools/include" />
+			<compilerflag value="-I${NATIVE_TOOLKIT_PATH}/bgfx/3rdparty/spirv-tools/include/generated" />
+			<compilerflag value="-I${NATIVE_TOOLKIT_PATH}/bgfx/3rdparty/spirv-headers/include" />
+
+		</section>
+
+		<section>
+
+			<compilerflag value="-I${NATIVE_TOOLKIT_PATH}/bgfx/3rdparty/directx-headers/include/directx" if="windows || linux" />
+			<compilerflag value="-I${NATIVE_TOOLKIT_PATH}/bgfx/3rdparty/directx-headers/include/wsl" if="linux" />
+			<compilerflag value="-I${NATIVE_TOOLKIT_PATH}/bgfx/3rdparty/directx-headers/include/wsl/stubs" if="linux" />
+			<compilerflag value="-I${NATIVE_TOOLKIT_PATH}/bgfx/3rdparty/d3d4linux" if="linux" />
+
+		</section>
+
+		<section>
+
+			<section if="isMsvc">
+
+				<compilerflag value="/wd4291" />
+				<compilerflag value="/wd4005" />
+
+				<compilerflag value="/Ob2" />
+
+			</section>
+
+			<section>
+
+				<compilerflag value="-DENABLE_HLSL" />
+				<compilerflag value="-DENABLE_OPT=1" />
+
+			</section>
+
+		</section>
+
+		<section>
+
+			<file name="${NATIVE_TOOLKIT_PATH}/bgfx/3rdparty/glslang/glslang/GenericCodeGen/CodeGen.cpp" />
+			<file name="${NATIVE_TOOLKIT_PATH}/bgfx/3rdparty/glslang/glslang/GenericCodeGen/Link.cpp" />
+			<file name="${NATIVE_TOOLKIT_PATH}/bgfx/3rdparty/glslang/glslang/HLSL/hlslAttributes.cpp" />
+			<file name="${NATIVE_TOOLKIT_PATH}/bgfx/3rdparty/glslang/glslang/HLSL/hlslGrammar.cpp" />
+			<file name="${NATIVE_TOOLKIT_PATH}/bgfx/3rdparty/glslang/glslang/HLSL/hlslOpMap.cpp" />
+			<file name="${NATIVE_TOOLKIT_PATH}/bgfx/3rdparty/glslang/glslang/HLSL/hlslParseables.cpp" />
+			<file name="${NATIVE_TOOLKIT_PATH}/bgfx/3rdparty/glslang/glslang/HLSL/hlslParseHelper.cpp" />
+			<file name="${NATIVE_TOOLKIT_PATH}/bgfx/3rdparty/glslang/glslang/HLSL/hlslScanContext.cpp" />
+			<file name="${NATIVE_TOOLKIT_PATH}/bgfx/3rdparty/glslang/glslang/HLSL/hlslTokenStream.cpp" />
+			<file name="${NATIVE_TOOLKIT_PATH}/bgfx/3rdparty/glslang/glslang/MachineIndependent/attribute.cpp" />
+			<file name="${NATIVE_TOOLKIT_PATH}/bgfx/3rdparty/glslang/glslang/MachineIndependent/Constant.cpp" />
+			<file name="${NATIVE_TOOLKIT_PATH}/bgfx/3rdparty/glslang/glslang/MachineIndependent/glslang_tab.cpp" />
+			<file name="${NATIVE_TOOLKIT_PATH}/bgfx/3rdparty/glslang/glslang/MachineIndependent/InfoSink.cpp" />
+			<file name="${NATIVE_TOOLKIT_PATH}/bgfx/3rdparty/glslang/glslang/MachineIndependent/Initialize.cpp" />
+			<file name="${NATIVE_TOOLKIT_PATH}/bgfx/3rdparty/glslang/glslang/MachineIndependent/Intermediate.cpp" />
+			<file name="${NATIVE_TOOLKIT_PATH}/bgfx/3rdparty/glslang/glslang/MachineIndependent/intermOut.cpp" />
+			<file name="${NATIVE_TOOLKIT_PATH}/bgfx/3rdparty/glslang/glslang/MachineIndependent/IntermTraverse.cpp" />
+			<file name="${NATIVE_TOOLKIT_PATH}/bgfx/3rdparty/glslang/glslang/MachineIndependent/iomapper.cpp" />
+			<file name="${NATIVE_TOOLKIT_PATH}/bgfx/3rdparty/glslang/glslang/MachineIndependent/limits.cpp" />
+			<file name="${NATIVE_TOOLKIT_PATH}/bgfx/3rdparty/glslang/glslang/MachineIndependent/linkValidate.cpp" />
+			<file name="${NATIVE_TOOLKIT_PATH}/bgfx/3rdparty/glslang/glslang/MachineIndependent/parseConst.cpp" />
+			<file name="${NATIVE_TOOLKIT_PATH}/bgfx/3rdparty/glslang/glslang/MachineIndependent/ParseContextBase.cpp" />
+			<file name="${NATIVE_TOOLKIT_PATH}/bgfx/3rdparty/glslang/glslang/MachineIndependent/ParseHelper.cpp" />
+			<file name="${NATIVE_TOOLKIT_PATH}/bgfx/3rdparty/glslang/glslang/MachineIndependent/PoolAlloc.cpp" />
+			<file name="${NATIVE_TOOLKIT_PATH}/bgfx/3rdparty/glslang/glslang/MachineIndependent/preprocessor/Pp.cpp" />
+			<file name="${NATIVE_TOOLKIT_PATH}/bgfx/3rdparty/glslang/glslang/MachineIndependent/preprocessor/PpAtom.cpp" />
+			<file name="${NATIVE_TOOLKIT_PATH}/bgfx/3rdparty/glslang/glslang/MachineIndependent/preprocessor/PpContext.cpp" />
+			<file name="${NATIVE_TOOLKIT_PATH}/bgfx/3rdparty/glslang/glslang/MachineIndependent/preprocessor/PpScanner.cpp" />
+			<file name="${NATIVE_TOOLKIT_PATH}/bgfx/3rdparty/glslang/glslang/MachineIndependent/preprocessor/PpTokens.cpp" />
+			<file name="${NATIVE_TOOLKIT_PATH}/bgfx/3rdparty/glslang/glslang/MachineIndependent/propagateNoContraction.cpp" />
+			<file name="${NATIVE_TOOLKIT_PATH}/bgfx/3rdparty/glslang/glslang/MachineIndependent/reflection.cpp" />
+			<file name="${NATIVE_TOOLKIT_PATH}/bgfx/3rdparty/glslang/glslang/MachineIndependent/RemoveTree.cpp" />
+			<file name="${NATIVE_TOOLKIT_PATH}/bgfx/3rdparty/glslang/glslang/MachineIndependent/Scan.cpp" />
+			<file name="${NATIVE_TOOLKIT_PATH}/bgfx/3rdparty/glslang/glslang/MachineIndependent/ShaderLang.cpp" />
+			<file name="${NATIVE_TOOLKIT_PATH}/bgfx/3rdparty/glslang/glslang/MachineIndependent/SpirvIntrinsics.cpp" />
+			<file name="${NATIVE_TOOLKIT_PATH}/bgfx/3rdparty/glslang/glslang/MachineIndependent/SymbolTable.cpp" />
+			<file name="${NATIVE_TOOLKIT_PATH}/bgfx/3rdparty/glslang/glslang/MachineIndependent/Versions.cpp" />
+			<file name="${NATIVE_TOOLKIT_PATH}/bgfx/3rdparty/glslang/glslang/OSDependent/Unix/ossource.cpp" unless="windows" />
+			<file name="${NATIVE_TOOLKIT_PATH}/bgfx/3rdparty/glslang/glslang/OSDependent/Windows/ossource.cpp" if="windows" />
+			<file name="${NATIVE_TOOLKIT_PATH}/bgfx/3rdparty/glslang/glslang/ResourceLimits/ResourceLimits.cpp" />
+
+			<file name="${NATIVE_TOOLKIT_PATH}/bgfx/3rdparty/glslang/SPIRV/disassemble.cpp" />
+			<file name="${NATIVE_TOOLKIT_PATH}/bgfx/3rdparty/glslang/SPIRV/doc.cpp" />
+			<file name="${NATIVE_TOOLKIT_PATH}/bgfx/3rdparty/glslang/SPIRV/GlslangToSpv.cpp" />
+			<file name="${NATIVE_TOOLKIT_PATH}/bgfx/3rdparty/glslang/SPIRV/InReadableOrder.cpp" />
+			<file name="${NATIVE_TOOLKIT_PATH}/bgfx/3rdparty/glslang/SPIRV/Logger.cpp" />
+			<file name="${NATIVE_TOOLKIT_PATH}/bgfx/3rdparty/glslang/SPIRV/SpvBuilder.cpp" />
+			<file name="${NATIVE_TOOLKIT_PATH}/bgfx/3rdparty/glslang/SPIRV/SpvPostProcess.cpp" />
+			<file name="${NATIVE_TOOLKIT_PATH}/bgfx/3rdparty/glslang/SPIRV/SpvTools.cpp" />
+
+		</section>
+
+		<section>
+
+			<file name="${NATIVE_TOOLKIT_PATH}/bgfx/3rdparty/spirv-cross/spirv_cfg.cpp" />
+			<file name="${NATIVE_TOOLKIT_PATH}/bgfx/3rdparty/spirv-cross/spirv_cross.cpp" />
+			<file name="${NATIVE_TOOLKIT_PATH}/bgfx/3rdparty/spirv-cross/spirv_cross_parsed_ir.cpp" />
+			<file name="${NATIVE_TOOLKIT_PATH}/bgfx/3rdparty/spirv-cross/spirv_cross_util.cpp" />
+			<file name="${NATIVE_TOOLKIT_PATH}/bgfx/3rdparty/spirv-cross/spirv_glsl.cpp" />
+			<file name="${NATIVE_TOOLKIT_PATH}/bgfx/3rdparty/spirv-cross/spirv_hlsl.cpp" />
+			<file name="${NATIVE_TOOLKIT_PATH}/bgfx/3rdparty/spirv-cross/spirv_msl.cpp" />
+			<file name="${NATIVE_TOOLKIT_PATH}/bgfx/3rdparty/spirv-cross/spirv_parser.cpp" />
+			<file name="${NATIVE_TOOLKIT_PATH}/bgfx/3rdparty/spirv-cross/spirv_reflect.cpp" />
+
+		</section>
+
+		<section>
+
+			<file name="${NATIVE_TOOLKIT_PATH}/bgfx/3rdparty/spirv-tools/source/assembly_grammar.cpp" />
+			<file name="${NATIVE_TOOLKIT_PATH}/bgfx/3rdparty/spirv-tools/source/binary.cpp" />
+			<file name="${NATIVE_TOOLKIT_PATH}/bgfx/3rdparty/spirv-tools/source/diagnostic.cpp" />
+			<file name="${NATIVE_TOOLKIT_PATH}/bgfx/3rdparty/spirv-tools/source/disassemble.cpp" />
+			<file name="${NATIVE_TOOLKIT_PATH}/bgfx/3rdparty/spirv-tools/source/ext_inst.cpp" />
+			<file name="${NATIVE_TOOLKIT_PATH}/bgfx/3rdparty/spirv-tools/source/extensions.cpp" />
+			<file name="${NATIVE_TOOLKIT_PATH}/bgfx/3rdparty/spirv-tools/source/libspirv.cpp" />
+			<file name="${NATIVE_TOOLKIT_PATH}/bgfx/3rdparty/spirv-tools/source/name_mapper.cpp" />
+			<file name="${NATIVE_TOOLKIT_PATH}/bgfx/3rdparty/spirv-tools/source/opcode.cpp" />
+			<file name="${NATIVE_TOOLKIT_PATH}/bgfx/3rdparty/spirv-tools/source/operand.cpp" />
+			<file name="${NATIVE_TOOLKIT_PATH}/bgfx/3rdparty/spirv-tools/source/parsed_operand.cpp" />
+			<file name="${NATIVE_TOOLKIT_PATH}/bgfx/3rdparty/spirv-tools/source/print.cpp" />
+			<file name="${NATIVE_TOOLKIT_PATH}/bgfx/3rdparty/spirv-tools/source/software_version.cpp" />
+			<file name="${NATIVE_TOOLKIT_PATH}/bgfx/3rdparty/spirv-tools/source/spirv_endian.cpp" />
+			<file name="${NATIVE_TOOLKIT_PATH}/bgfx/3rdparty/spirv-tools/source/spirv_fuzzer_options.cpp" />
+			<file name="${NATIVE_TOOLKIT_PATH}/bgfx/3rdparty/spirv-tools/source/spirv_optimizer_options.cpp" />
+			<file name="${NATIVE_TOOLKIT_PATH}/bgfx/3rdparty/spirv-tools/source/spirv_reducer_options.cpp" />
+			<file name="${NATIVE_TOOLKIT_PATH}/bgfx/3rdparty/spirv-tools/source/spirv_target_env.cpp" />
+			<file name="${NATIVE_TOOLKIT_PATH}/bgfx/3rdparty/spirv-tools/source/spirv_validator_options.cpp" />
+			<file name="${NATIVE_TOOLKIT_PATH}/bgfx/3rdparty/spirv-tools/source/table.cpp" />
+			<file name="${NATIVE_TOOLKIT_PATH}/bgfx/3rdparty/spirv-tools/source/table2.cpp" />
+			<file name="${NATIVE_TOOLKIT_PATH}/bgfx/3rdparty/spirv-tools/source/text_handler.cpp" />
+			<file name="${NATIVE_TOOLKIT_PATH}/bgfx/3rdparty/spirv-tools/source/text.cpp" />
+			<file name="${NATIVE_TOOLKIT_PATH}/bgfx/3rdparty/spirv-tools/source/to_string.cpp" />
+
+			<file name="${NATIVE_TOOLKIT_PATH}/bgfx/3rdparty/spirv-tools/source/opt/aggressive_dead_code_elim_pass.cpp" />
+			<file name="${NATIVE_TOOLKIT_PATH}/bgfx/3rdparty/spirv-tools/source/opt/amd_ext_to_khr.cpp" />
+			<file name="${NATIVE_TOOLKIT_PATH}/bgfx/3rdparty/spirv-tools/source/opt/analyze_live_input_pass.cpp" />
+			<file name="${NATIVE_TOOLKIT_PATH}/bgfx/3rdparty/spirv-tools/source/opt/basic_block.cpp" />
+			<file name="${NATIVE_TOOLKIT_PATH}/bgfx/3rdparty/spirv-tools/source/opt/block_merge_pass.cpp" />
+			<file name="${NATIVE_TOOLKIT_PATH}/bgfx/3rdparty/spirv-tools/source/opt/block_merge_util.cpp" />
+			<file name="${NATIVE_TOOLKIT_PATH}/bgfx/3rdparty/spirv-tools/source/opt/build_module.cpp" />
+			<file name="${NATIVE_TOOLKIT_PATH}/bgfx/3rdparty/spirv-tools/source/opt/canonicalize_ids_pass.cpp" />
+			<file name="${NATIVE_TOOLKIT_PATH}/bgfx/3rdparty/spirv-tools/source/opt/ccp_pass.cpp" />
+			<file name="${NATIVE_TOOLKIT_PATH}/bgfx/3rdparty/spirv-tools/source/opt/cfg_cleanup_pass.cpp" />
+			<file name="${NATIVE_TOOLKIT_PATH}/bgfx/3rdparty/spirv-tools/source/opt/cfg.cpp" />
+			<file name="${NATIVE_TOOLKIT_PATH}/bgfx/3rdparty/spirv-tools/source/opt/code_sink.cpp" />
+			<file name="${NATIVE_TOOLKIT_PATH}/bgfx/3rdparty/spirv-tools/source/opt/combine_access_chains.cpp" />
+			<file name="${NATIVE_TOOLKIT_PATH}/bgfx/3rdparty/spirv-tools/source/opt/compact_ids_pass.cpp" />
+			<file name="${NATIVE_TOOLKIT_PATH}/bgfx/3rdparty/spirv-tools/source/opt/composite.cpp" />
+			<file name="${NATIVE_TOOLKIT_PATH}/bgfx/3rdparty/spirv-tools/source/opt/const_folding_rules.cpp" />
+			<file name="${NATIVE_TOOLKIT_PATH}/bgfx/3rdparty/spirv-tools/source/opt/constants.cpp" />
+			<file name="${NATIVE_TOOLKIT_PATH}/bgfx/3rdparty/spirv-tools/source/opt/control_dependence.cpp" />
+			<file name="${NATIVE_TOOLKIT_PATH}/bgfx/3rdparty/spirv-tools/source/opt/convert_to_half_pass.cpp" />
+			<file name="${NATIVE_TOOLKIT_PATH}/bgfx/3rdparty/spirv-tools/source/opt/convert_to_sampled_image_pass.cpp" />
+			<file name="${NATIVE_TOOLKIT_PATH}/bgfx/3rdparty/spirv-tools/source/opt/convert_to_untyped.cpp" />
+			<file name="${NATIVE_TOOLKIT_PATH}/bgfx/3rdparty/spirv-tools/source/opt/copy_prop_arrays.cpp" />
+			<file name="${NATIVE_TOOLKIT_PATH}/bgfx/3rdparty/spirv-tools/source/opt/dataflow.cpp" />
+			<file name="${NATIVE_TOOLKIT_PATH}/bgfx/3rdparty/spirv-tools/source/opt/dead_branch_elim_pass.cpp" />
+			<file name="${NATIVE_TOOLKIT_PATH}/bgfx/3rdparty/spirv-tools/source/opt/dead_insert_elim_pass.cpp" />
+			<file name="${NATIVE_TOOLKIT_PATH}/bgfx/3rdparty/spirv-tools/source/opt/dead_variable_elimination.cpp" />
+			<file name="${NATIVE_TOOLKIT_PATH}/bgfx/3rdparty/spirv-tools/source/opt/debug_info_manager.cpp" />
+			<file name="${NATIVE_TOOLKIT_PATH}/bgfx/3rdparty/spirv-tools/source/opt/decoration_manager.cpp" />
+			<file name="${NATIVE_TOOLKIT_PATH}/bgfx/3rdparty/spirv-tools/source/opt/def_use_manager.cpp" />
+			<file name="${NATIVE_TOOLKIT_PATH}/bgfx/3rdparty/spirv-tools/source/opt/desc_sroa_util.cpp" />
+			<file name="${NATIVE_TOOLKIT_PATH}/bgfx/3rdparty/spirv-tools/source/opt/desc_sroa.cpp" />
+			<file name="${NATIVE_TOOLKIT_PATH}/bgfx/3rdparty/spirv-tools/source/opt/dominator_analysis.cpp" />
+			<file name="${NATIVE_TOOLKIT_PATH}/bgfx/3rdparty/spirv-tools/source/opt/dominator_tree.cpp" />
+			<file name="${NATIVE_TOOLKIT_PATH}/bgfx/3rdparty/spirv-tools/source/opt/eliminate_dead_constant_pass.cpp" />
+			<file name="${NATIVE_TOOLKIT_PATH}/bgfx/3rdparty/spirv-tools/source/opt/eliminate_dead_functions_pass.cpp" />
+			<file name="${NATIVE_TOOLKIT_PATH}/bgfx/3rdparty/spirv-tools/source/opt/eliminate_dead_functions_util.cpp" />
+			<file name="${NATIVE_TOOLKIT_PATH}/bgfx/3rdparty/spirv-tools/source/opt/eliminate_dead_io_components_pass.cpp" />
+			<file name="${NATIVE_TOOLKIT_PATH}/bgfx/3rdparty/spirv-tools/source/opt/eliminate_dead_members_pass.cpp" />
+			<file name="${NATIVE_TOOLKIT_PATH}/bgfx/3rdparty/spirv-tools/source/opt/eliminate_dead_output_stores_pass.cpp" />
+			<file name="${NATIVE_TOOLKIT_PATH}/bgfx/3rdparty/spirv-tools/source/opt/feature_manager.cpp" />
+			<file name="${NATIVE_TOOLKIT_PATH}/bgfx/3rdparty/spirv-tools/source/opt/fix_func_call_arguments.cpp" />
+			<file name="${NATIVE_TOOLKIT_PATH}/bgfx/3rdparty/spirv-tools/source/opt/fix_storage_class.cpp" />
+			<file name="${NATIVE_TOOLKIT_PATH}/bgfx/3rdparty/spirv-tools/source/opt/flatten_decoration_pass.cpp" />
+			<file name="${NATIVE_TOOLKIT_PATH}/bgfx/3rdparty/spirv-tools/source/opt/fold_spec_constant_op_and_composite_pass.cpp" />
+			<file name="${NATIVE_TOOLKIT_PATH}/bgfx/3rdparty/spirv-tools/source/opt/fold.cpp" />
+			<file name="${NATIVE_TOOLKIT_PATH}/bgfx/3rdparty/spirv-tools/source/opt/folding_rules.cpp" />
+			<file name="${NATIVE_TOOLKIT_PATH}/bgfx/3rdparty/spirv-tools/source/opt/freeze_spec_constant_value_pass.cpp" />
+			<file name="${NATIVE_TOOLKIT_PATH}/bgfx/3rdparty/spirv-tools/source/opt/function.cpp" />
+			<file name="${NATIVE_TOOLKIT_PATH}/bgfx/3rdparty/spirv-tools/source/opt/graph.cpp" />
+			<file name="${NATIVE_TOOLKIT_PATH}/bgfx/3rdparty/spirv-tools/source/opt/graphics_robust_access_pass.cpp" />
+			<file name="${NATIVE_TOOLKIT_PATH}/bgfx/3rdparty/spirv-tools/source/opt/if_conversion.cpp" />
+			<file name="${NATIVE_TOOLKIT_PATH}/bgfx/3rdparty/spirv-tools/source/opt/inline_exhaustive_pass.cpp" />
+			<file name="${NATIVE_TOOLKIT_PATH}/bgfx/3rdparty/spirv-tools/source/opt/inline_opaque_pass.cpp" />
+			<file name="${NATIVE_TOOLKIT_PATH}/bgfx/3rdparty/spirv-tools/source/opt/inline_pass.cpp" />
+			<file name="${NATIVE_TOOLKIT_PATH}/bgfx/3rdparty/spirv-tools/source/opt/instruction_list.cpp" />
+			<file name="${NATIVE_TOOLKIT_PATH}/bgfx/3rdparty/spirv-tools/source/opt/instruction.cpp" />
+			<file name="${NATIVE_TOOLKIT_PATH}/bgfx/3rdparty/spirv-tools/source/opt/interface_var_sroa.cpp" />
+			<file name="${NATIVE_TOOLKIT_PATH}/bgfx/3rdparty/spirv-tools/source/opt/interp_fixup_pass.cpp" />
+			<file name="${NATIVE_TOOLKIT_PATH}/bgfx/3rdparty/spirv-tools/source/opt/invocation_interlock_placement_pass.cpp" />
+			<file name="${NATIVE_TOOLKIT_PATH}/bgfx/3rdparty/spirv-tools/source/opt/ir_context.cpp" />
+			<file name="${NATIVE_TOOLKIT_PATH}/bgfx/3rdparty/spirv-tools/source/opt/ir_loader.cpp" />
+			<file name="${NATIVE_TOOLKIT_PATH}/bgfx/3rdparty/spirv-tools/source/opt/legalize_multidim_array_pass.cpp" />
+			<file name="${NATIVE_TOOLKIT_PATH}/bgfx/3rdparty/spirv-tools/source/opt/licm_pass.cpp" />
+			<file name="${NATIVE_TOOLKIT_PATH}/bgfx/3rdparty/spirv-tools/source/opt/liveness.cpp" />
+			<file name="${NATIVE_TOOLKIT_PATH}/bgfx/3rdparty/spirv-tools/source/opt/local_access_chain_convert_pass.cpp" />
+			<file name="${NATIVE_TOOLKIT_PATH}/bgfx/3rdparty/spirv-tools/source/opt/local_redundancy_elimination.cpp" />
+			<file name="${NATIVE_TOOLKIT_PATH}/bgfx/3rdparty/spirv-tools/source/opt/local_single_block_elim_pass.cpp" />
+			<file name="${NATIVE_TOOLKIT_PATH}/bgfx/3rdparty/spirv-tools/source/opt/local_single_store_elim_pass.cpp" />
+			<file name="${NATIVE_TOOLKIT_PATH}/bgfx/3rdparty/spirv-tools/source/opt/loop_dependence_helpers.cpp" />
+			<file name="${NATIVE_TOOLKIT_PATH}/bgfx/3rdparty/spirv-tools/source/opt/loop_dependence.cpp" />
+			<file name="${NATIVE_TOOLKIT_PATH}/bgfx/3rdparty/spirv-tools/source/opt/loop_descriptor.cpp" />
+			<file name="${NATIVE_TOOLKIT_PATH}/bgfx/3rdparty/spirv-tools/source/opt/loop_fission.cpp" />
+			<file name="${NATIVE_TOOLKIT_PATH}/bgfx/3rdparty/spirv-tools/source/opt/loop_fusion_pass.cpp" />
+			<file name="${NATIVE_TOOLKIT_PATH}/bgfx/3rdparty/spirv-tools/source/opt/loop_fusion.cpp" />
+			<file name="${NATIVE_TOOLKIT_PATH}/bgfx/3rdparty/spirv-tools/source/opt/loop_peeling.cpp" />
+			<file name="${NATIVE_TOOLKIT_PATH}/bgfx/3rdparty/spirv-tools/source/opt/loop_unroller.cpp" />
+			<file name="${NATIVE_TOOLKIT_PATH}/bgfx/3rdparty/spirv-tools/source/opt/loop_unswitch_pass.cpp" />
+			<file name="${NATIVE_TOOLKIT_PATH}/bgfx/3rdparty/spirv-tools/source/opt/loop_utils.cpp" />
+			<file name="${NATIVE_TOOLKIT_PATH}/bgfx/3rdparty/spirv-tools/source/opt/mem_pass.cpp" />
+			<file name="${NATIVE_TOOLKIT_PATH}/bgfx/3rdparty/spirv-tools/source/opt/merge_return_pass.cpp" />
+			<file name="${NATIVE_TOOLKIT_PATH}/bgfx/3rdparty/spirv-tools/source/opt/modify_maximal_reconvergence.cpp" />
+			<file name="${NATIVE_TOOLKIT_PATH}/bgfx/3rdparty/spirv-tools/source/opt/module.cpp" />
+			<file name="${NATIVE_TOOLKIT_PATH}/bgfx/3rdparty/spirv-tools/source/opt/opextinst_forward_ref_fixup_pass.cpp" />
+			<file name="${NATIVE_TOOLKIT_PATH}/bgfx/3rdparty/spirv-tools/source/opt/optimizer.cpp" />
+			<file name="${NATIVE_TOOLKIT_PATH}/bgfx/3rdparty/spirv-tools/source/opt/pass_manager.cpp" />
+			<file name="${NATIVE_TOOLKIT_PATH}/bgfx/3rdparty/spirv-tools/source/opt/pass.cpp" />
+			<file name="${NATIVE_TOOLKIT_PATH}/bgfx/3rdparty/spirv-tools/source/opt/pch_source_opt.cpp" />
+			<file name="${NATIVE_TOOLKIT_PATH}/bgfx/3rdparty/spirv-tools/source/opt/private_to_local_pass.cpp" />
+			<file name="${NATIVE_TOOLKIT_PATH}/bgfx/3rdparty/spirv-tools/source/opt/propagator.cpp" />
+			<file name="${NATIVE_TOOLKIT_PATH}/bgfx/3rdparty/spirv-tools/source/opt/reduce_load_size.cpp" />
+			<file name="${NATIVE_TOOLKIT_PATH}/bgfx/3rdparty/spirv-tools/source/opt/redundancy_elimination.cpp" />
+			<file name="${NATIVE_TOOLKIT_PATH}/bgfx/3rdparty/spirv-tools/source/opt/register_pressure.cpp" />
+			<file name="${NATIVE_TOOLKIT_PATH}/bgfx/3rdparty/spirv-tools/source/opt/relax_float_ops_pass.cpp" />
+			<file name="${NATIVE_TOOLKIT_PATH}/bgfx/3rdparty/spirv-tools/source/opt/remove_dontinline_pass.cpp" />
+			<file name="${NATIVE_TOOLKIT_PATH}/bgfx/3rdparty/spirv-tools/source/opt/remove_duplicates_pass.cpp" />
+			<file name="${NATIVE_TOOLKIT_PATH}/bgfx/3rdparty/spirv-tools/source/opt/remove_unused_interface_variables_pass.cpp" />
+			<file name="${NATIVE_TOOLKIT_PATH}/bgfx/3rdparty/spirv-tools/source/opt/replace_desc_array_access_using_var_index.cpp" />
+			<file name="${NATIVE_TOOLKIT_PATH}/bgfx/3rdparty/spirv-tools/source/opt/replace_invalid_opc.cpp" />
+			<file name="${NATIVE_TOOLKIT_PATH}/bgfx/3rdparty/spirv-tools/source/opt/resolve_binding_conflicts_pass.cpp" />
+			<file name="${NATIVE_TOOLKIT_PATH}/bgfx/3rdparty/spirv-tools/source/opt/scalar_analysis_simplification.cpp" />
+			<file name="${NATIVE_TOOLKIT_PATH}/bgfx/3rdparty/spirv-tools/source/opt/scalar_analysis.cpp" />
+			<file name="${NATIVE_TOOLKIT_PATH}/bgfx/3rdparty/spirv-tools/source/opt/scalar_replacement_pass.cpp" />
+			<file name="${NATIVE_TOOLKIT_PATH}/bgfx/3rdparty/spirv-tools/source/opt/set_spec_constant_default_value_pass.cpp" />
+			<file name="${NATIVE_TOOLKIT_PATH}/bgfx/3rdparty/spirv-tools/source/opt/simplification_pass.cpp" />
+			<file name="${NATIVE_TOOLKIT_PATH}/bgfx/3rdparty/spirv-tools/source/opt/split_combined_image_sampler_pass.cpp" />
+			<file name="${NATIVE_TOOLKIT_PATH}/bgfx/3rdparty/spirv-tools/source/opt/spread_volatile_semantics.cpp" />
+			<file name="${NATIVE_TOOLKIT_PATH}/bgfx/3rdparty/spirv-tools/source/opt/ssa_rewrite_pass.cpp" />
+			<file name="${NATIVE_TOOLKIT_PATH}/bgfx/3rdparty/spirv-tools/source/opt/strength_reduction_pass.cpp" />
+			<file name="${NATIVE_TOOLKIT_PATH}/bgfx/3rdparty/spirv-tools/source/opt/strip_debug_info_pass.cpp" />
+			<file name="${NATIVE_TOOLKIT_PATH}/bgfx/3rdparty/spirv-tools/source/opt/strip_nonsemantic_info_pass.cpp" />
+			<file name="${NATIVE_TOOLKIT_PATH}/bgfx/3rdparty/spirv-tools/source/opt/struct_cfg_analysis.cpp" />
+			<file name="${NATIVE_TOOLKIT_PATH}/bgfx/3rdparty/spirv-tools/source/opt/struct_packing_pass.cpp" />
+			<file name="${NATIVE_TOOLKIT_PATH}/bgfx/3rdparty/spirv-tools/source/opt/switch_descriptorset_pass.cpp" />
+			<file name="${NATIVE_TOOLKIT_PATH}/bgfx/3rdparty/spirv-tools/source/opt/trim_capabilities_pass.cpp" />
+			<file name="${NATIVE_TOOLKIT_PATH}/bgfx/3rdparty/spirv-tools/source/opt/type_manager.cpp" />
+			<file name="${NATIVE_TOOLKIT_PATH}/bgfx/3rdparty/spirv-tools/source/opt/types.cpp" />
+			<file name="${NATIVE_TOOLKIT_PATH}/bgfx/3rdparty/spirv-tools/source/opt/unify_const_pass.cpp" />
+			<file name="${NATIVE_TOOLKIT_PATH}/bgfx/3rdparty/spirv-tools/source/opt/upgrade_memory_model.cpp" />
+			<file name="${NATIVE_TOOLKIT_PATH}/bgfx/3rdparty/spirv-tools/source/opt/value_number_table.cpp" />
+			<file name="${NATIVE_TOOLKIT_PATH}/bgfx/3rdparty/spirv-tools/source/opt/vector_dce.cpp" />
+			<file name="${NATIVE_TOOLKIT_PATH}/bgfx/3rdparty/spirv-tools/source/opt/workaround1209.cpp" />
+			<file name="${NATIVE_TOOLKIT_PATH}/bgfx/3rdparty/spirv-tools/source/opt/wrap_opkill.cpp" />
+
+			<file name="${NATIVE_TOOLKIT_PATH}/bgfx/3rdparty/spirv-tools/source/util/bit_vector.cpp" />
+			<file name="${NATIVE_TOOLKIT_PATH}/bgfx/3rdparty/spirv-tools/source/util/parse_number.cpp" />
+			<file name="${NATIVE_TOOLKIT_PATH}/bgfx/3rdparty/spirv-tools/source/util/string_utils.cpp" />
+			<file name="${NATIVE_TOOLKIT_PATH}/bgfx/3rdparty/spirv-tools/source/util/timer.cpp" />
+
+			<file name="${NATIVE_TOOLKIT_PATH}/bgfx/3rdparty/spirv-tools/source/val/basic_block.cpp" />
+			<file name="${NATIVE_TOOLKIT_PATH}/bgfx/3rdparty/spirv-tools/source/val/construct.cpp" />
+			<file name="${NATIVE_TOOLKIT_PATH}/bgfx/3rdparty/spirv-tools/source/val/function.cpp" />
+			<file name="${NATIVE_TOOLKIT_PATH}/bgfx/3rdparty/spirv-tools/source/val/instruction.cpp" />
+			<file name="${NATIVE_TOOLKIT_PATH}/bgfx/3rdparty/spirv-tools/source/val/validate_adjacency.cpp" />
+			<file name="${NATIVE_TOOLKIT_PATH}/bgfx/3rdparty/spirv-tools/source/val/validate_annotation.cpp" />
+			<file name="${NATIVE_TOOLKIT_PATH}/bgfx/3rdparty/spirv-tools/source/val/validate_arithmetics.cpp" />
+			<file name="${NATIVE_TOOLKIT_PATH}/bgfx/3rdparty/spirv-tools/source/val/validate_atomics.cpp" />
+			<file name="${NATIVE_TOOLKIT_PATH}/bgfx/3rdparty/spirv-tools/source/val/validate_barriers.cpp" />
+			<file name="${NATIVE_TOOLKIT_PATH}/bgfx/3rdparty/spirv-tools/source/val/validate_bitwise.cpp" />
+			<file name="${NATIVE_TOOLKIT_PATH}/bgfx/3rdparty/spirv-tools/source/val/validate_builtins.cpp" />
+			<file name="${NATIVE_TOOLKIT_PATH}/bgfx/3rdparty/spirv-tools/source/val/validate_capability.cpp" />
+			<file name="${NATIVE_TOOLKIT_PATH}/bgfx/3rdparty/spirv-tools/source/val/validate_cfg.cpp" />
+			<file name="${NATIVE_TOOLKIT_PATH}/bgfx/3rdparty/spirv-tools/source/val/validate_composites.cpp" />
+			<file name="${NATIVE_TOOLKIT_PATH}/bgfx/3rdparty/spirv-tools/source/val/validate_constants.cpp" />
+			<file name="${NATIVE_TOOLKIT_PATH}/bgfx/3rdparty/spirv-tools/source/val/validate_conversion.cpp" />
+			<file name="${NATIVE_TOOLKIT_PATH}/bgfx/3rdparty/spirv-tools/source/val/validate_debug.cpp" />
+			<file name="${NATIVE_TOOLKIT_PATH}/bgfx/3rdparty/spirv-tools/source/val/validate_decorations.cpp" />
+			<file name="${NATIVE_TOOLKIT_PATH}/bgfx/3rdparty/spirv-tools/source/val/validate_derivatives.cpp" />
+			<file name="${NATIVE_TOOLKIT_PATH}/bgfx/3rdparty/spirv-tools/source/val/validate_dot_product.cpp" />
+			<file name="${NATIVE_TOOLKIT_PATH}/bgfx/3rdparty/spirv-tools/source/val/validate_execution_limitations.cpp" />
+			<file name="${NATIVE_TOOLKIT_PATH}/bgfx/3rdparty/spirv-tools/source/val/validate_explicit_layout.cpp" />
+			<file name="${NATIVE_TOOLKIT_PATH}/bgfx/3rdparty/spirv-tools/source/val/validate_extensions.cpp" />
+			<file name="${NATIVE_TOOLKIT_PATH}/bgfx/3rdparty/spirv-tools/source/val/validate_function.cpp" />
+			<file name="${NATIVE_TOOLKIT_PATH}/bgfx/3rdparty/spirv-tools/source/val/validate_graph.cpp" />
+			<file name="${NATIVE_TOOLKIT_PATH}/bgfx/3rdparty/spirv-tools/source/val/validate_group.cpp" />
+			<file name="${NATIVE_TOOLKIT_PATH}/bgfx/3rdparty/spirv-tools/source/val/validate_id.cpp" />
+			<file name="${NATIVE_TOOLKIT_PATH}/bgfx/3rdparty/spirv-tools/source/val/validate_image.cpp" />
+			<file name="${NATIVE_TOOLKIT_PATH}/bgfx/3rdparty/spirv-tools/source/val/validate_instruction.cpp" />
+			<file name="${NATIVE_TOOLKIT_PATH}/bgfx/3rdparty/spirv-tools/source/val/validate_interfaces.cpp" />
+			<file name="${NATIVE_TOOLKIT_PATH}/bgfx/3rdparty/spirv-tools/source/val/validate_invalid_type.cpp" />
+			<file name="${NATIVE_TOOLKIT_PATH}/bgfx/3rdparty/spirv-tools/source/val/validate_layout.cpp" />
+			<file name="${NATIVE_TOOLKIT_PATH}/bgfx/3rdparty/spirv-tools/source/val/validate_literals.cpp" />
+			<file name="${NATIVE_TOOLKIT_PATH}/bgfx/3rdparty/spirv-tools/source/val/validate_logical_pointers.cpp" />
+			<file name="${NATIVE_TOOLKIT_PATH}/bgfx/3rdparty/spirv-tools/source/val/validate_logicals.cpp" />
+			<file name="${NATIVE_TOOLKIT_PATH}/bgfx/3rdparty/spirv-tools/source/val/validate_memory_semantics.cpp" />
+			<file name="${NATIVE_TOOLKIT_PATH}/bgfx/3rdparty/spirv-tools/source/val/validate_memory.cpp" />
+			<file name="${NATIVE_TOOLKIT_PATH}/bgfx/3rdparty/spirv-tools/source/val/validate_mesh_shading.cpp" />
+			<file name="${NATIVE_TOOLKIT_PATH}/bgfx/3rdparty/spirv-tools/source/val/validate_misc.cpp" />
+			<file name="${NATIVE_TOOLKIT_PATH}/bgfx/3rdparty/spirv-tools/source/val/validate_mode_setting.cpp" />
+			<file name="${NATIVE_TOOLKIT_PATH}/bgfx/3rdparty/spirv-tools/source/val/validate_non_uniform.cpp" />
+			<file name="${NATIVE_TOOLKIT_PATH}/bgfx/3rdparty/spirv-tools/source/val/validate_pipe.cpp" />
+			<file name="${NATIVE_TOOLKIT_PATH}/bgfx/3rdparty/spirv-tools/source/val/validate_primitives.cpp" />
+			<file name="${NATIVE_TOOLKIT_PATH}/bgfx/3rdparty/spirv-tools/source/val/validate_ray_query.cpp" />
+			<file name="${NATIVE_TOOLKIT_PATH}/bgfx/3rdparty/spirv-tools/source/val/validate_ray_tracing_reorder.cpp" />
+			<file name="${NATIVE_TOOLKIT_PATH}/bgfx/3rdparty/spirv-tools/source/val/validate_ray_tracing.cpp" />
+			<file name="${NATIVE_TOOLKIT_PATH}/bgfx/3rdparty/spirv-tools/source/val/validate_scopes.cpp" />
+			<file name="${NATIVE_TOOLKIT_PATH}/bgfx/3rdparty/spirv-tools/source/val/validate_small_type_uses.cpp" />
+			<file name="${NATIVE_TOOLKIT_PATH}/bgfx/3rdparty/spirv-tools/source/val/validate_tensor_layout.cpp" />
+			<file name="${NATIVE_TOOLKIT_PATH}/bgfx/3rdparty/spirv-tools/source/val/validate_tensor.cpp" />
+			<file name="${NATIVE_TOOLKIT_PATH}/bgfx/3rdparty/spirv-tools/source/val/validate_type.cpp" />
+			<file name="${NATIVE_TOOLKIT_PATH}/bgfx/3rdparty/spirv-tools/source/val/validate.cpp" />
+			<file name="${NATIVE_TOOLKIT_PATH}/bgfx/3rdparty/spirv-tools/source/val/validation_state.cpp" />
+
+		</section>
+
+	</files>
+
+	<!-- Tint, for shaderc's WGSL output: SPIR-V in, WGSL out -->
+	<files id="native-toolkit-bgfx-tint" cxx_standard="20">
+
+		<compilerflag value="-I${NATIVE_TOOLKIT_PATH}/bgfx/3rdparty/dawn" />
+		<compilerflag value="-I${NATIVE_TOOLKIT_PATH}/bgfx/3rdparty/dawn/include" />
+		<compilerflag value="-I${NATIVE_TOOLKIT_PATH}/bgfx/3rdparty/spirv-tools" />
+		<compilerflag value="-I${NATIVE_TOOLKIT_PATH}/bgfx/3rdparty/spirv-tools/include" />
+		<compilerflag value="-I${NATIVE_TOOLKIT_PATH}/bgfx/3rdparty/spirv-tools/include/generated" />
+		<compilerflag value="-I${NATIVE_TOOLKIT_PATH}/bgfx/3rdparty/spirv-headers/include" />
+
+		<compilerflag value="-DTINT_BUILD_SPV_READER=1" />
+		<compilerflag value="-DTINT_BUILD_WGSL_WRITER=1" />
+		<compilerflag value="-DTINT_BUILD_WGSL_READER=0" />
+		<compilerflag value="-DTINT_BUILD_SPV_WRITER=0" />
+		<compilerflag value="-DTINT_BUILD_NULL_WRITER=0" />
+		<compilerflag value="-DTINT_BUILD_MSL_WRITER=0" />
+		<compilerflag value="-DTINT_BUILD_HLSL_WRITER=0" />
+		<compilerflag value="-DTINT_BUILD_GLSL_WRITER=0" />
+
+		<file name="${NATIVE_TOOLKIT_PATH}/bgfx/3rdparty/dawn/src/tint/api/common/vertex_pulling_config.cc" />
+		<file name="${NATIVE_TOOLKIT_PATH}/bgfx/3rdparty/dawn/src/tint/api/helpers/generate_bindings.cc" />
+		<file name="${NATIVE_TOOLKIT_PATH}/bgfx/3rdparty/dawn/src/tint/api/tint.cc" />
+		<file name="${NATIVE_TOOLKIT_PATH}/bgfx/3rdparty/dawn/src/tint/lang/core/binary_op.cc" />
+		<file name="${NATIVE_TOOLKIT_PATH}/bgfx/3rdparty/dawn/src/tint/lang/core/constant/composite.cc" />
+		<file name="${NATIVE_TOOLKIT_PATH}/bgfx/3rdparty/dawn/src/tint/lang/core/constant/eval.cc" />
+		<file name="${NATIVE_TOOLKIT_PATH}/bgfx/3rdparty/dawn/src/tint/lang/core/constant/invalid.cc" />
+		<file name="${NATIVE_TOOLKIT_PATH}/bgfx/3rdparty/dawn/src/tint/lang/core/constant/manager.cc" />
+		<file name="${NATIVE_TOOLKIT_PATH}/bgfx/3rdparty/dawn/src/tint/lang/core/constant/node.cc" />
+		<file name="${NATIVE_TOOLKIT_PATH}/bgfx/3rdparty/dawn/src/tint/lang/core/constant/scalar.cc" />
+		<file name="${NATIVE_TOOLKIT_PATH}/bgfx/3rdparty/dawn/src/tint/lang/core/constant/splat.cc" />
+		<file name="${NATIVE_TOOLKIT_PATH}/bgfx/3rdparty/dawn/src/tint/lang/core/constant/string.cc" />
+		<file name="${NATIVE_TOOLKIT_PATH}/bgfx/3rdparty/dawn/src/tint/lang/core/constant/value.cc" />
+		<file name="${NATIVE_TOOLKIT_PATH}/bgfx/3rdparty/dawn/src/tint/lang/core/enums.cc" />
+		<file name="${NATIVE_TOOLKIT_PATH}/bgfx/3rdparty/dawn/src/tint/lang/core/intrinsic/ctor_conv.cc" />
+		<file name="${NATIVE_TOOLKIT_PATH}/bgfx/3rdparty/dawn/src/tint/lang/core/intrinsic/data.cc" />
+		<file name="${NATIVE_TOOLKIT_PATH}/bgfx/3rdparty/dawn/src/tint/lang/core/intrinsic/table.cc" />
+		<file name="${NATIVE_TOOLKIT_PATH}/bgfx/3rdparty/dawn/src/tint/lang/core/ir/access.cc" />
+		<file name="${NATIVE_TOOLKIT_PATH}/bgfx/3rdparty/dawn/src/tint/lang/core/ir/analysis/for_loop_analysis.cc" />
+		<file name="${NATIVE_TOOLKIT_PATH}/bgfx/3rdparty/dawn/src/tint/lang/core/ir/analysis/integer_range_analysis.cc" />
+		<file name="${NATIVE_TOOLKIT_PATH}/bgfx/3rdparty/dawn/src/tint/lang/core/ir/analysis/loop_analysis.cc" />
+		<file name="${NATIVE_TOOLKIT_PATH}/bgfx/3rdparty/dawn/src/tint/lang/core/ir/analysis/subgroup_matrix.cc" />
+		<file name="${NATIVE_TOOLKIT_PATH}/bgfx/3rdparty/dawn/src/tint/lang/core/ir/binary.cc" />
+		<file name="${NATIVE_TOOLKIT_PATH}/bgfx/3rdparty/dawn/src/tint/lang/core/ir/block.cc" />
+		<file name="${NATIVE_TOOLKIT_PATH}/bgfx/3rdparty/dawn/src/tint/lang/core/ir/block_param.cc" />
+		<file name="${NATIVE_TOOLKIT_PATH}/bgfx/3rdparty/dawn/src/tint/lang/core/ir/break_if.cc" />
+		<file name="${NATIVE_TOOLKIT_PATH}/bgfx/3rdparty/dawn/src/tint/lang/core/ir/builder.cc" />
+		<file name="${NATIVE_TOOLKIT_PATH}/bgfx/3rdparty/dawn/src/tint/lang/core/ir/builtin_call.cc" />
+		<file name="${NATIVE_TOOLKIT_PATH}/bgfx/3rdparty/dawn/src/tint/lang/core/ir/call.cc" />
+		<file name="${NATIVE_TOOLKIT_PATH}/bgfx/3rdparty/dawn/src/tint/lang/core/ir/clone_context.cc" />
+		<file name="${NATIVE_TOOLKIT_PATH}/bgfx/3rdparty/dawn/src/tint/lang/core/ir/const_param_validator.cc" />
+		<file name="${NATIVE_TOOLKIT_PATH}/bgfx/3rdparty/dawn/src/tint/lang/core/ir/constant.cc" />
+		<file name="${NATIVE_TOOLKIT_PATH}/bgfx/3rdparty/dawn/src/tint/lang/core/ir/constexpr_if.cc" />
+		<file name="${NATIVE_TOOLKIT_PATH}/bgfx/3rdparty/dawn/src/tint/lang/core/ir/construct.cc" />
+		<file name="${NATIVE_TOOLKIT_PATH}/bgfx/3rdparty/dawn/src/tint/lang/core/ir/continue.cc" />
+		<file name="${NATIVE_TOOLKIT_PATH}/bgfx/3rdparty/dawn/src/tint/lang/core/ir/control_instruction.cc" />
+		<file name="${NATIVE_TOOLKIT_PATH}/bgfx/3rdparty/dawn/src/tint/lang/core/ir/convert.cc" />
+		<file name="${NATIVE_TOOLKIT_PATH}/bgfx/3rdparty/dawn/src/tint/lang/core/ir/core_binary.cc" />
+		<file name="${NATIVE_TOOLKIT_PATH}/bgfx/3rdparty/dawn/src/tint/lang/core/ir/core_builtin_call.cc" />
+		<file name="${NATIVE_TOOLKIT_PATH}/bgfx/3rdparty/dawn/src/tint/lang/core/ir/core_unary.cc" />
+		<file name="${NATIVE_TOOLKIT_PATH}/bgfx/3rdparty/dawn/src/tint/lang/core/ir/disassembler.cc" />
+		<file name="${NATIVE_TOOLKIT_PATH}/bgfx/3rdparty/dawn/src/tint/lang/core/ir/discard.cc" />
+		<file name="${NATIVE_TOOLKIT_PATH}/bgfx/3rdparty/dawn/src/tint/lang/core/ir/evaluator.cc" />
+		<file name="${NATIVE_TOOLKIT_PATH}/bgfx/3rdparty/dawn/src/tint/lang/core/ir/exit.cc" />
+		<file name="${NATIVE_TOOLKIT_PATH}/bgfx/3rdparty/dawn/src/tint/lang/core/ir/exit_if.cc" />
+		<file name="${NATIVE_TOOLKIT_PATH}/bgfx/3rdparty/dawn/src/tint/lang/core/ir/exit_loop.cc" />
+		<file name="${NATIVE_TOOLKIT_PATH}/bgfx/3rdparty/dawn/src/tint/lang/core/ir/exit_switch.cc" />
+		<file name="${NATIVE_TOOLKIT_PATH}/bgfx/3rdparty/dawn/src/tint/lang/core/ir/function.cc" />
+		<file name="${NATIVE_TOOLKIT_PATH}/bgfx/3rdparty/dawn/src/tint/lang/core/ir/function_param.cc" />
+		<file name="${NATIVE_TOOLKIT_PATH}/bgfx/3rdparty/dawn/src/tint/lang/core/ir/functional_validator.cc" />
+		<file name="${NATIVE_TOOLKIT_PATH}/bgfx/3rdparty/dawn/src/tint/lang/core/ir/if.cc" />
+		<file name="${NATIVE_TOOLKIT_PATH}/bgfx/3rdparty/dawn/src/tint/lang/core/ir/instruction.cc" />
+		<file name="${NATIVE_TOOLKIT_PATH}/bgfx/3rdparty/dawn/src/tint/lang/core/ir/instruction_result.cc" />
+		<file name="${NATIVE_TOOLKIT_PATH}/bgfx/3rdparty/dawn/src/tint/lang/core/ir/io_attribute_validator.cc" />
+		<file name="${NATIVE_TOOLKIT_PATH}/bgfx/3rdparty/dawn/src/tint/lang/core/ir/let.cc" />
+		<file name="${NATIVE_TOOLKIT_PATH}/bgfx/3rdparty/dawn/src/tint/lang/core/ir/load.cc" />
+		<file name="${NATIVE_TOOLKIT_PATH}/bgfx/3rdparty/dawn/src/tint/lang/core/ir/load_vector_element.cc" />
+		<file name="${NATIVE_TOOLKIT_PATH}/bgfx/3rdparty/dawn/src/tint/lang/core/ir/loop.cc" />
+		<file name="${NATIVE_TOOLKIT_PATH}/bgfx/3rdparty/dawn/src/tint/lang/core/ir/member_builtin_call.cc" />
+		<file name="${NATIVE_TOOLKIT_PATH}/bgfx/3rdparty/dawn/src/tint/lang/core/ir/module.cc" />
+		<file name="${NATIVE_TOOLKIT_PATH}/bgfx/3rdparty/dawn/src/tint/lang/core/ir/multi_in_block.cc" />
+		<file name="${NATIVE_TOOLKIT_PATH}/bgfx/3rdparty/dawn/src/tint/lang/core/ir/next_iteration.cc" />
+		<file name="${NATIVE_TOOLKIT_PATH}/bgfx/3rdparty/dawn/src/tint/lang/core/ir/operand_instruction.cc" />
+		<file name="${NATIVE_TOOLKIT_PATH}/bgfx/3rdparty/dawn/src/tint/lang/core/ir/override.cc" />
+		<file name="${NATIVE_TOOLKIT_PATH}/bgfx/3rdparty/dawn/src/tint/lang/core/ir/phony.cc" />
+		<file name="${NATIVE_TOOLKIT_PATH}/bgfx/3rdparty/dawn/src/tint/lang/core/ir/reflection.cc" />
+		<file name="${NATIVE_TOOLKIT_PATH}/bgfx/3rdparty/dawn/src/tint/lang/core/ir/return.cc" />
+		<file name="${NATIVE_TOOLKIT_PATH}/bgfx/3rdparty/dawn/src/tint/lang/core/ir/store.cc" />
+		<file name="${NATIVE_TOOLKIT_PATH}/bgfx/3rdparty/dawn/src/tint/lang/core/ir/store_vector_element.cc" />
+		<file name="${NATIVE_TOOLKIT_PATH}/bgfx/3rdparty/dawn/src/tint/lang/core/ir/structural_validator.cc" />
+		<file name="${NATIVE_TOOLKIT_PATH}/bgfx/3rdparty/dawn/src/tint/lang/core/ir/switch.cc" />
+		<file name="${NATIVE_TOOLKIT_PATH}/bgfx/3rdparty/dawn/src/tint/lang/core/ir/swizzle.cc" />
+		<file name="${NATIVE_TOOLKIT_PATH}/bgfx/3rdparty/dawn/src/tint/lang/core/ir/terminate_invocation.cc" />
+		<file name="${NATIVE_TOOLKIT_PATH}/bgfx/3rdparty/dawn/src/tint/lang/core/ir/terminator.cc" />
+		<file name="${NATIVE_TOOLKIT_PATH}/bgfx/3rdparty/dawn/src/tint/lang/core/ir/transform/array_length_from.cc" />
+		<file name="${NATIVE_TOOLKIT_PATH}/bgfx/3rdparty/dawn/src/tint/lang/core/ir/transform/bgra8unorm_polyfill.cc" />
+		<file name="${NATIVE_TOOLKIT_PATH}/bgfx/3rdparty/dawn/src/tint/lang/core/ir/transform/binary_polyfill.cc" />
+		<file name="${NATIVE_TOOLKIT_PATH}/bgfx/3rdparty/dawn/src/tint/lang/core/ir/transform/binding_remapper.cc" />
+		<file name="${NATIVE_TOOLKIT_PATH}/bgfx/3rdparty/dawn/src/tint/lang/core/ir/transform/block_decorated_structs.cc" />
+		<file name="${NATIVE_TOOLKIT_PATH}/bgfx/3rdparty/dawn/src/tint/lang/core/ir/transform/builtin_polyfill.cc" />
+		<file name="${NATIVE_TOOLKIT_PATH}/bgfx/3rdparty/dawn/src/tint/lang/core/ir/transform/builtin_scalarize.cc" />
+		<file name="${NATIVE_TOOLKIT_PATH}/bgfx/3rdparty/dawn/src/tint/lang/core/ir/transform/change_immediate_to_uniform.cc" />
+		<file name="${NATIVE_TOOLKIT_PATH}/bgfx/3rdparty/dawn/src/tint/lang/core/ir/transform/collapse_subgroup_min_max.cc" />
+		<file name="${NATIVE_TOOLKIT_PATH}/bgfx/3rdparty/dawn/src/tint/lang/core/ir/transform/combine_access_instructions.cc" />
+		<file name="${NATIVE_TOOLKIT_PATH}/bgfx/3rdparty/dawn/src/tint/lang/core/ir/transform/conversion_polyfill.cc" />
+		<file name="${NATIVE_TOOLKIT_PATH}/bgfx/3rdparty/dawn/src/tint/lang/core/ir/transform/dead_code_elimination.cc" />
+		<file name="${NATIVE_TOOLKIT_PATH}/bgfx/3rdparty/dawn/src/tint/lang/core/ir/transform/decompose_access.cc" />
+		<file name="${NATIVE_TOOLKIT_PATH}/bgfx/3rdparty/dawn/src/tint/lang/core/ir/transform/demote_to_helper.cc" />
+		<file name="${NATIVE_TOOLKIT_PATH}/bgfx/3rdparty/dawn/src/tint/lang/core/ir/transform/direct_variable_access.cc" />
+		<file name="${NATIVE_TOOLKIT_PATH}/bgfx/3rdparty/dawn/src/tint/lang/core/ir/transform/multiplanar_external_texture.cc" />
+		<file name="${NATIVE_TOOLKIT_PATH}/bgfx/3rdparty/dawn/src/tint/lang/core/ir/transform/prepare_immediate_data.cc" />
+		<file name="${NATIVE_TOOLKIT_PATH}/bgfx/3rdparty/dawn/src/tint/lang/core/ir/transform/preserve_padding.cc" />
+		<file name="${NATIVE_TOOLKIT_PATH}/bgfx/3rdparty/dawn/src/tint/lang/core/ir/transform/prevent_infinite_loops.cc" />
+		<file name="${NATIVE_TOOLKIT_PATH}/bgfx/3rdparty/dawn/src/tint/lang/core/ir/transform/propagate_buffer_sizes.cc" />
+		<file name="${NATIVE_TOOLKIT_PATH}/bgfx/3rdparty/dawn/src/tint/lang/core/ir/transform/remove_continue_in_switch.cc" />
+		<file name="${NATIVE_TOOLKIT_PATH}/bgfx/3rdparty/dawn/src/tint/lang/core/ir/transform/remove_terminator_args.cc" />
+		<file name="${NATIVE_TOOLKIT_PATH}/bgfx/3rdparty/dawn/src/tint/lang/core/ir/transform/remove_uniform_vector_component_loads.cc" />
+		<file name="${NATIVE_TOOLKIT_PATH}/bgfx/3rdparty/dawn/src/tint/lang/core/ir/transform/rename_conflicts.cc" />
+		<file name="${NATIVE_TOOLKIT_PATH}/bgfx/3rdparty/dawn/src/tint/lang/core/ir/transform/resource_table.cc" />
+		<file name="${NATIVE_TOOLKIT_PATH}/bgfx/3rdparty/dawn/src/tint/lang/core/ir/transform/resource_table_helper.cc" />
+		<file name="${NATIVE_TOOLKIT_PATH}/bgfx/3rdparty/dawn/src/tint/lang/core/ir/transform/robustness.cc" />
+		<file name="${NATIVE_TOOLKIT_PATH}/bgfx/3rdparty/dawn/src/tint/lang/core/ir/transform/shader_io.cc" />
+		<file name="${NATIVE_TOOLKIT_PATH}/bgfx/3rdparty/dawn/src/tint/lang/core/ir/transform/signed_integer_polyfill.cc" />
+		<file name="${NATIVE_TOOLKIT_PATH}/bgfx/3rdparty/dawn/src/tint/lang/core/ir/transform/single_entry_point.cc" />
+		<file name="${NATIVE_TOOLKIT_PATH}/bgfx/3rdparty/dawn/src/tint/lang/core/ir/transform/std140.cc" />
+		<file name="${NATIVE_TOOLKIT_PATH}/bgfx/3rdparty/dawn/src/tint/lang/core/ir/transform/substitute_overrides.cc" />
+		<file name="${NATIVE_TOOLKIT_PATH}/bgfx/3rdparty/dawn/src/tint/lang/core/ir/transform/value_to_let.cc" />
+		<file name="${NATIVE_TOOLKIT_PATH}/bgfx/3rdparty/dawn/src/tint/lang/core/ir/transform/vectorize_scalar_matrix_constructors.cc" />
+		<file name="${NATIVE_TOOLKIT_PATH}/bgfx/3rdparty/dawn/src/tint/lang/core/ir/transform/vertex_pulling.cc" />
+		<file name="${NATIVE_TOOLKIT_PATH}/bgfx/3rdparty/dawn/src/tint/lang/core/ir/transform/zero_init_workgroup_memory.cc" />
+		<file name="${NATIVE_TOOLKIT_PATH}/bgfx/3rdparty/dawn/src/tint/lang/core/ir/type/array_count.cc" />
+		<file name="${NATIVE_TOOLKIT_PATH}/bgfx/3rdparty/dawn/src/tint/lang/core/ir/unary.cc" />
+		<file name="${NATIVE_TOOLKIT_PATH}/bgfx/3rdparty/dawn/src/tint/lang/core/ir/unreachable.cc" />
+		<file name="${NATIVE_TOOLKIT_PATH}/bgfx/3rdparty/dawn/src/tint/lang/core/ir/unused.cc" />
+		<file name="${NATIVE_TOOLKIT_PATH}/bgfx/3rdparty/dawn/src/tint/lang/core/ir/user_call.cc" />
+		<file name="${NATIVE_TOOLKIT_PATH}/bgfx/3rdparty/dawn/src/tint/lang/core/ir/validator.cc" />
+		<file name="${NATIVE_TOOLKIT_PATH}/bgfx/3rdparty/dawn/src/tint/lang/core/ir/value.cc" />
+		<file name="${NATIVE_TOOLKIT_PATH}/bgfx/3rdparty/dawn/src/tint/lang/core/ir/var.cc" />
+		<file name="${NATIVE_TOOLKIT_PATH}/bgfx/3rdparty/dawn/src/tint/lang/core/number.cc" />
+		<file name="${NATIVE_TOOLKIT_PATH}/bgfx/3rdparty/dawn/src/tint/lang/core/type/abstract_float.cc" />
+		<file name="${NATIVE_TOOLKIT_PATH}/bgfx/3rdparty/dawn/src/tint/lang/core/type/abstract_int.cc" />
+		<file name="${NATIVE_TOOLKIT_PATH}/bgfx/3rdparty/dawn/src/tint/lang/core/type/abstract_numeric.cc" />
+		<file name="${NATIVE_TOOLKIT_PATH}/bgfx/3rdparty/dawn/src/tint/lang/core/type/array.cc" />
+		<file name="${NATIVE_TOOLKIT_PATH}/bgfx/3rdparty/dawn/src/tint/lang/core/type/array_count.cc" />
+		<file name="${NATIVE_TOOLKIT_PATH}/bgfx/3rdparty/dawn/src/tint/lang/core/type/atomic.cc" />
+		<file name="${NATIVE_TOOLKIT_PATH}/bgfx/3rdparty/dawn/src/tint/lang/core/type/binding_array.cc" />
+		<file name="${NATIVE_TOOLKIT_PATH}/bgfx/3rdparty/dawn/src/tint/lang/core/type/bool.cc" />
+		<file name="${NATIVE_TOOLKIT_PATH}/bgfx/3rdparty/dawn/src/tint/lang/core/type/buffer.cc" />
+		<file name="${NATIVE_TOOLKIT_PATH}/bgfx/3rdparty/dawn/src/tint/lang/core/type/builtin_structs.cc" />
+		<file name="${NATIVE_TOOLKIT_PATH}/bgfx/3rdparty/dawn/src/tint/lang/core/type/depth_multisampled_texture.cc" />
+		<file name="${NATIVE_TOOLKIT_PATH}/bgfx/3rdparty/dawn/src/tint/lang/core/type/depth_texture.cc" />
+		<file name="${NATIVE_TOOLKIT_PATH}/bgfx/3rdparty/dawn/src/tint/lang/core/type/external_texture.cc" />
+		<file name="${NATIVE_TOOLKIT_PATH}/bgfx/3rdparty/dawn/src/tint/lang/core/type/f16.cc" />
+		<file name="${NATIVE_TOOLKIT_PATH}/bgfx/3rdparty/dawn/src/tint/lang/core/type/f32.cc" />
+		<file name="${NATIVE_TOOLKIT_PATH}/bgfx/3rdparty/dawn/src/tint/lang/core/type/function.cc" />
+		<file name="${NATIVE_TOOLKIT_PATH}/bgfx/3rdparty/dawn/src/tint/lang/core/type/i32.cc" />
+		<file name="${NATIVE_TOOLKIT_PATH}/bgfx/3rdparty/dawn/src/tint/lang/core/type/i8.cc" />
+		<file name="${NATIVE_TOOLKIT_PATH}/bgfx/3rdparty/dawn/src/tint/lang/core/type/input_attachment.cc" />
+		<file name="${NATIVE_TOOLKIT_PATH}/bgfx/3rdparty/dawn/src/tint/lang/core/type/invalid.cc" />
+		<file name="${NATIVE_TOOLKIT_PATH}/bgfx/3rdparty/dawn/src/tint/lang/core/type/manager.cc" />
+		<file name="${NATIVE_TOOLKIT_PATH}/bgfx/3rdparty/dawn/src/tint/lang/core/type/matrix.cc" />
+		<file name="${NATIVE_TOOLKIT_PATH}/bgfx/3rdparty/dawn/src/tint/lang/core/type/memory_view.cc" />
+		<file name="${NATIVE_TOOLKIT_PATH}/bgfx/3rdparty/dawn/src/tint/lang/core/type/multisampled_texture.cc" />
+		<file name="${NATIVE_TOOLKIT_PATH}/bgfx/3rdparty/dawn/src/tint/lang/core/type/node.cc" />
+		<file name="${NATIVE_TOOLKIT_PATH}/bgfx/3rdparty/dawn/src/tint/lang/core/type/numeric_scalar.cc" />
+		<file name="${NATIVE_TOOLKIT_PATH}/bgfx/3rdparty/dawn/src/tint/lang/core/type/pointer.cc" />
+		<file name="${NATIVE_TOOLKIT_PATH}/bgfx/3rdparty/dawn/src/tint/lang/core/type/reference.cc" />
+		<file name="${NATIVE_TOOLKIT_PATH}/bgfx/3rdparty/dawn/src/tint/lang/core/type/resource_table.cc" />
+		<file name="${NATIVE_TOOLKIT_PATH}/bgfx/3rdparty/dawn/src/tint/lang/core/type/resource_type.cc" />
+		<file name="${NATIVE_TOOLKIT_PATH}/bgfx/3rdparty/dawn/src/tint/lang/core/type/sampled_texture.cc" />
+		<file name="${NATIVE_TOOLKIT_PATH}/bgfx/3rdparty/dawn/src/tint/lang/core/type/sampler.cc" />
+		<file name="${NATIVE_TOOLKIT_PATH}/bgfx/3rdparty/dawn/src/tint/lang/core/type/sampler_kind.cc" />
+		<file name="${NATIVE_TOOLKIT_PATH}/bgfx/3rdparty/dawn/src/tint/lang/core/type/scalar.cc" />
+		<file name="${NATIVE_TOOLKIT_PATH}/bgfx/3rdparty/dawn/src/tint/lang/core/type/storage_texture.cc" />
+		<file name="${NATIVE_TOOLKIT_PATH}/bgfx/3rdparty/dawn/src/tint/lang/core/type/string.cc" />
+		<file name="${NATIVE_TOOLKIT_PATH}/bgfx/3rdparty/dawn/src/tint/lang/core/type/struct.cc" />
+		<file name="${NATIVE_TOOLKIT_PATH}/bgfx/3rdparty/dawn/src/tint/lang/core/type/subgroup_matrix.cc" />
+		<file name="${NATIVE_TOOLKIT_PATH}/bgfx/3rdparty/dawn/src/tint/lang/core/type/swizzle_view.cc" />
+		<file name="${NATIVE_TOOLKIT_PATH}/bgfx/3rdparty/dawn/src/tint/lang/core/type/texel_buffer.cc" />
+		<file name="${NATIVE_TOOLKIT_PATH}/bgfx/3rdparty/dawn/src/tint/lang/core/type/texture.cc" />
+		<file name="${NATIVE_TOOLKIT_PATH}/bgfx/3rdparty/dawn/src/tint/lang/core/type/texture_dimension.cc" />
+		<file name="${NATIVE_TOOLKIT_PATH}/bgfx/3rdparty/dawn/src/tint/lang/core/type/type.cc" />
+		<file name="${NATIVE_TOOLKIT_PATH}/bgfx/3rdparty/dawn/src/tint/lang/core/type/u16.cc" />
+		<file name="${NATIVE_TOOLKIT_PATH}/bgfx/3rdparty/dawn/src/tint/lang/core/type/u32.cc" />
+		<file name="${NATIVE_TOOLKIT_PATH}/bgfx/3rdparty/dawn/src/tint/lang/core/type/u64.cc" />
+		<file name="${NATIVE_TOOLKIT_PATH}/bgfx/3rdparty/dawn/src/tint/lang/core/type/u8.cc" />
+		<file name="${NATIVE_TOOLKIT_PATH}/bgfx/3rdparty/dawn/src/tint/lang/core/type/unique_node.cc" />
+		<file name="${NATIVE_TOOLKIT_PATH}/bgfx/3rdparty/dawn/src/tint/lang/core/type/vector.cc" />
+		<file name="${NATIVE_TOOLKIT_PATH}/bgfx/3rdparty/dawn/src/tint/lang/core/type/void.cc" />
+		<file name="${NATIVE_TOOLKIT_PATH}/bgfx/3rdparty/dawn/src/tint/lang/core/unary_op.cc" />
+		<file name="${NATIVE_TOOLKIT_PATH}/bgfx/3rdparty/dawn/src/tint/lang/spirv/builtin_fn.cc" />
+		<file name="${NATIVE_TOOLKIT_PATH}/bgfx/3rdparty/dawn/src/tint/lang/spirv/intrinsic/data.cc" />
+		<file name="${NATIVE_TOOLKIT_PATH}/bgfx/3rdparty/dawn/src/tint/lang/spirv/ir/binary.cc" />
+		<file name="${NATIVE_TOOLKIT_PATH}/bgfx/3rdparty/dawn/src/tint/lang/spirv/ir/builtin_call.cc" />
+		<file name="${NATIVE_TOOLKIT_PATH}/bgfx/3rdparty/dawn/src/tint/lang/spirv/ir/copy_logical.cc" />
+		<file name="${NATIVE_TOOLKIT_PATH}/bgfx/3rdparty/dawn/src/tint/lang/spirv/reader/common/common.cc" />
+		<file name="${NATIVE_TOOLKIT_PATH}/bgfx/3rdparty/dawn/src/tint/lang/spirv/reader/lower/atomics.cc" />
+		<file name="${NATIVE_TOOLKIT_PATH}/bgfx/3rdparty/dawn/src/tint/lang/spirv/reader/lower/builtins.cc" />
+		<file name="${NATIVE_TOOLKIT_PATH}/bgfx/3rdparty/dawn/src/tint/lang/spirv/reader/lower/decompose_strided_array.cc" />
+		<file name="${NATIVE_TOOLKIT_PATH}/bgfx/3rdparty/dawn/src/tint/lang/spirv/reader/lower/decompose_strided_matrix.cc" />
+		<file name="${NATIVE_TOOLKIT_PATH}/bgfx/3rdparty/dawn/src/tint/lang/spirv/reader/lower/lower.cc" />
+		<file name="${NATIVE_TOOLKIT_PATH}/bgfx/3rdparty/dawn/src/tint/lang/spirv/reader/lower/shader_io.cc" />
+		<file name="${NATIVE_TOOLKIT_PATH}/bgfx/3rdparty/dawn/src/tint/lang/spirv/reader/lower/texture.cc" />
+		<file name="${NATIVE_TOOLKIT_PATH}/bgfx/3rdparty/dawn/src/tint/lang/spirv/reader/lower/transpose_row_major.cc" />
+		<file name="${NATIVE_TOOLKIT_PATH}/bgfx/3rdparty/dawn/src/tint/lang/spirv/reader/lower/vector_element_pointer.cc" />
+		<file name="${NATIVE_TOOLKIT_PATH}/bgfx/3rdparty/dawn/src/tint/lang/spirv/reader/parser/parser.cc" />
+		<file name="${NATIVE_TOOLKIT_PATH}/bgfx/3rdparty/dawn/src/tint/lang/spirv/reader/reader.cc" />
+		<file name="${NATIVE_TOOLKIT_PATH}/bgfx/3rdparty/dawn/src/tint/lang/spirv/type/explicit_layout_array.cc" />
+		<file name="${NATIVE_TOOLKIT_PATH}/bgfx/3rdparty/dawn/src/tint/lang/spirv/type/image.cc" />
+		<file name="${NATIVE_TOOLKIT_PATH}/bgfx/3rdparty/dawn/src/tint/lang/spirv/type/literal.cc" />
+		<file name="${NATIVE_TOOLKIT_PATH}/bgfx/3rdparty/dawn/src/tint/lang/spirv/type/sampled_image.cc" />
+		<file name="${NATIVE_TOOLKIT_PATH}/bgfx/3rdparty/dawn/src/tint/lang/spirv/validate/validate.cc" />
+		<file name="${NATIVE_TOOLKIT_PATH}/bgfx/3rdparty/dawn/src/tint/lang/spirv/writer/analysis/relaxed_precision_decorations.cc" />
+		<file name="${NATIVE_TOOLKIT_PATH}/bgfx/3rdparty/dawn/src/tint/lang/spirv/writer/common/binary_writer.cc" />
+		<file name="${NATIVE_TOOLKIT_PATH}/bgfx/3rdparty/dawn/src/tint/lang/spirv/writer/common/function.cc" />
+		<file name="${NATIVE_TOOLKIT_PATH}/bgfx/3rdparty/dawn/src/tint/lang/spirv/writer/common/instruction.cc" />
+		<file name="${NATIVE_TOOLKIT_PATH}/bgfx/3rdparty/dawn/src/tint/lang/spirv/writer/common/module.cc" />
+		<file name="${NATIVE_TOOLKIT_PATH}/bgfx/3rdparty/dawn/src/tint/lang/spirv/writer/common/operand.cc" />
+		<file name="${NATIVE_TOOLKIT_PATH}/bgfx/3rdparty/dawn/src/tint/lang/spirv/writer/common/option_helper.cc" />
+		<file name="${NATIVE_TOOLKIT_PATH}/bgfx/3rdparty/dawn/src/tint/lang/spirv/writer/common/output.cc" />
+		<file name="${NATIVE_TOOLKIT_PATH}/bgfx/3rdparty/dawn/src/tint/lang/spirv/writer/printer/printer.cc" />
+		<file name="${NATIVE_TOOLKIT_PATH}/bgfx/3rdparty/dawn/src/tint/lang/spirv/writer/raise/builtin_polyfill.cc" />
+		<file name="${NATIVE_TOOLKIT_PATH}/bgfx/3rdparty/dawn/src/tint/lang/spirv/writer/raise/case_switch_to_if_else.cc" />
+		<file name="${NATIVE_TOOLKIT_PATH}/bgfx/3rdparty/dawn/src/tint/lang/spirv/writer/raise/expand_implicit_splats.cc" />
+		<file name="${NATIVE_TOOLKIT_PATH}/bgfx/3rdparty/dawn/src/tint/lang/spirv/writer/raise/fork_explicit_layout_types.cc" />
+		<file name="${NATIVE_TOOLKIT_PATH}/bgfx/3rdparty/dawn/src/tint/lang/spirv/writer/raise/handle_matrix_arithmetic.cc" />
+		<file name="${NATIVE_TOOLKIT_PATH}/bgfx/3rdparty/dawn/src/tint/lang/spirv/writer/raise/keep_binding_array_as_pointer.cc" />
+		<file name="${NATIVE_TOOLKIT_PATH}/bgfx/3rdparty/dawn/src/tint/lang/spirv/writer/raise/merge_return.cc" />
+		<file name="${NATIVE_TOOLKIT_PATH}/bgfx/3rdparty/dawn/src/tint/lang/spirv/writer/raise/pass_matrix_by_pointer.cc" />
+		<file name="${NATIVE_TOOLKIT_PATH}/bgfx/3rdparty/dawn/src/tint/lang/spirv/writer/raise/raise.cc" />
+		<file name="${NATIVE_TOOLKIT_PATH}/bgfx/3rdparty/dawn/src/tint/lang/spirv/writer/raise/remove_unreachable_in_loop_continuing.cc" />
+		<file name="${NATIVE_TOOLKIT_PATH}/bgfx/3rdparty/dawn/src/tint/lang/spirv/writer/raise/resource_table_helper.cc" />
+		<file name="${NATIVE_TOOLKIT_PATH}/bgfx/3rdparty/dawn/src/tint/lang/spirv/writer/raise/shader_io.cc" />
+		<file name="${NATIVE_TOOLKIT_PATH}/bgfx/3rdparty/dawn/src/tint/lang/spirv/writer/raise/unary_polyfill.cc" />
+		<file name="${NATIVE_TOOLKIT_PATH}/bgfx/3rdparty/dawn/src/tint/lang/spirv/writer/raise/var_for_dynamic_index.cc" />
+		<file name="${NATIVE_TOOLKIT_PATH}/bgfx/3rdparty/dawn/src/tint/lang/spirv/writer/writer.cc" />
+		<file name="${NATIVE_TOOLKIT_PATH}/bgfx/3rdparty/dawn/src/tint/lang/wgsl/ast/accessor_expression.cc" />
+		<file name="${NATIVE_TOOLKIT_PATH}/bgfx/3rdparty/dawn/src/tint/lang/wgsl/ast/alias.cc" />
+		<file name="${NATIVE_TOOLKIT_PATH}/bgfx/3rdparty/dawn/src/tint/lang/wgsl/ast/assignment_statement.cc" />
+		<file name="${NATIVE_TOOLKIT_PATH}/bgfx/3rdparty/dawn/src/tint/lang/wgsl/ast/attribute.cc" />
+		<file name="${NATIVE_TOOLKIT_PATH}/bgfx/3rdparty/dawn/src/tint/lang/wgsl/ast/binary_expression.cc" />
+		<file name="${NATIVE_TOOLKIT_PATH}/bgfx/3rdparty/dawn/src/tint/lang/wgsl/ast/binding_attribute.cc" />
+		<file name="${NATIVE_TOOLKIT_PATH}/bgfx/3rdparty/dawn/src/tint/lang/wgsl/ast/blend_src_attribute.cc" />
+		<file name="${NATIVE_TOOLKIT_PATH}/bgfx/3rdparty/dawn/src/tint/lang/wgsl/ast/block_statement.cc" />
+		<file name="${NATIVE_TOOLKIT_PATH}/bgfx/3rdparty/dawn/src/tint/lang/wgsl/ast/bool_literal_expression.cc" />
+		<file name="${NATIVE_TOOLKIT_PATH}/bgfx/3rdparty/dawn/src/tint/lang/wgsl/ast/break_if_statement.cc" />
+		<file name="${NATIVE_TOOLKIT_PATH}/bgfx/3rdparty/dawn/src/tint/lang/wgsl/ast/break_statement.cc" />
+		<file name="${NATIVE_TOOLKIT_PATH}/bgfx/3rdparty/dawn/src/tint/lang/wgsl/ast/builder.cc" />
+		<file name="${NATIVE_TOOLKIT_PATH}/bgfx/3rdparty/dawn/src/tint/lang/wgsl/ast/builtin_attribute.cc" />
+		<file name="${NATIVE_TOOLKIT_PATH}/bgfx/3rdparty/dawn/src/tint/lang/wgsl/ast/call_expression.cc" />
+		<file name="${NATIVE_TOOLKIT_PATH}/bgfx/3rdparty/dawn/src/tint/lang/wgsl/ast/call_statement.cc" />
+		<file name="${NATIVE_TOOLKIT_PATH}/bgfx/3rdparty/dawn/src/tint/lang/wgsl/ast/case_selector.cc" />
+		<file name="${NATIVE_TOOLKIT_PATH}/bgfx/3rdparty/dawn/src/tint/lang/wgsl/ast/case_statement.cc" />
+		<file name="${NATIVE_TOOLKIT_PATH}/bgfx/3rdparty/dawn/src/tint/lang/wgsl/ast/color_attribute.cc" />
+		<file name="${NATIVE_TOOLKIT_PATH}/bgfx/3rdparty/dawn/src/tint/lang/wgsl/ast/compound_assignment_statement.cc" />
+		<file name="${NATIVE_TOOLKIT_PATH}/bgfx/3rdparty/dawn/src/tint/lang/wgsl/ast/const.cc" />
+		<file name="${NATIVE_TOOLKIT_PATH}/bgfx/3rdparty/dawn/src/tint/lang/wgsl/ast/const_assert.cc" />
+		<file name="${NATIVE_TOOLKIT_PATH}/bgfx/3rdparty/dawn/src/tint/lang/wgsl/ast/continue_statement.cc" />
+		<file name="${NATIVE_TOOLKIT_PATH}/bgfx/3rdparty/dawn/src/tint/lang/wgsl/ast/diagnostic_attribute.cc" />
+		<file name="${NATIVE_TOOLKIT_PATH}/bgfx/3rdparty/dawn/src/tint/lang/wgsl/ast/diagnostic_control.cc" />
+		<file name="${NATIVE_TOOLKIT_PATH}/bgfx/3rdparty/dawn/src/tint/lang/wgsl/ast/diagnostic_directive.cc" />
+		<file name="${NATIVE_TOOLKIT_PATH}/bgfx/3rdparty/dawn/src/tint/lang/wgsl/ast/diagnostic_rule_name.cc" />
+		<file name="${NATIVE_TOOLKIT_PATH}/bgfx/3rdparty/dawn/src/tint/lang/wgsl/ast/discard_statement.cc" />
+		<file name="${NATIVE_TOOLKIT_PATH}/bgfx/3rdparty/dawn/src/tint/lang/wgsl/ast/enable.cc" />
+		<file name="${NATIVE_TOOLKIT_PATH}/bgfx/3rdparty/dawn/src/tint/lang/wgsl/ast/expression.cc" />
+		<file name="${NATIVE_TOOLKIT_PATH}/bgfx/3rdparty/dawn/src/tint/lang/wgsl/ast/extension.cc" />
+		<file name="${NATIVE_TOOLKIT_PATH}/bgfx/3rdparty/dawn/src/tint/lang/wgsl/ast/float_literal_expression.cc" />
+		<file name="${NATIVE_TOOLKIT_PATH}/bgfx/3rdparty/dawn/src/tint/lang/wgsl/ast/for_loop_statement.cc" />
+		<file name="${NATIVE_TOOLKIT_PATH}/bgfx/3rdparty/dawn/src/tint/lang/wgsl/ast/function.cc" />
+		<file name="${NATIVE_TOOLKIT_PATH}/bgfx/3rdparty/dawn/src/tint/lang/wgsl/ast/group_attribute.cc" />
+		<file name="${NATIVE_TOOLKIT_PATH}/bgfx/3rdparty/dawn/src/tint/lang/wgsl/ast/id_attribute.cc" />
+		<file name="${NATIVE_TOOLKIT_PATH}/bgfx/3rdparty/dawn/src/tint/lang/wgsl/ast/identifier.cc" />
+		<file name="${NATIVE_TOOLKIT_PATH}/bgfx/3rdparty/dawn/src/tint/lang/wgsl/ast/identifier_expression.cc" />
+		<file name="${NATIVE_TOOLKIT_PATH}/bgfx/3rdparty/dawn/src/tint/lang/wgsl/ast/if_statement.cc" />
+		<file name="${NATIVE_TOOLKIT_PATH}/bgfx/3rdparty/dawn/src/tint/lang/wgsl/ast/increment_decrement_statement.cc" />
+		<file name="${NATIVE_TOOLKIT_PATH}/bgfx/3rdparty/dawn/src/tint/lang/wgsl/ast/index_accessor_expression.cc" />
+		<file name="${NATIVE_TOOLKIT_PATH}/bgfx/3rdparty/dawn/src/tint/lang/wgsl/ast/input_attachment_index_attribute.cc" />
+		<file name="${NATIVE_TOOLKIT_PATH}/bgfx/3rdparty/dawn/src/tint/lang/wgsl/ast/int_literal_expression.cc" />
+		<file name="${NATIVE_TOOLKIT_PATH}/bgfx/3rdparty/dawn/src/tint/lang/wgsl/ast/interpolate_attribute.cc" />
+		<file name="${NATIVE_TOOLKIT_PATH}/bgfx/3rdparty/dawn/src/tint/lang/wgsl/ast/invariant_attribute.cc" />
+		<file name="${NATIVE_TOOLKIT_PATH}/bgfx/3rdparty/dawn/src/tint/lang/wgsl/ast/let.cc" />
+		<file name="${NATIVE_TOOLKIT_PATH}/bgfx/3rdparty/dawn/src/tint/lang/wgsl/ast/literal_expression.cc" />
+		<file name="${NATIVE_TOOLKIT_PATH}/bgfx/3rdparty/dawn/src/tint/lang/wgsl/ast/location_attribute.cc" />
+		<file name="${NATIVE_TOOLKIT_PATH}/bgfx/3rdparty/dawn/src/tint/lang/wgsl/ast/loop_statement.cc" />
+		<file name="${NATIVE_TOOLKIT_PATH}/bgfx/3rdparty/dawn/src/tint/lang/wgsl/ast/member_accessor_expression.cc" />
+		<file name="${NATIVE_TOOLKIT_PATH}/bgfx/3rdparty/dawn/src/tint/lang/wgsl/ast/module.cc" />
+		<file name="${NATIVE_TOOLKIT_PATH}/bgfx/3rdparty/dawn/src/tint/lang/wgsl/ast/must_use_attribute.cc" />
+		<file name="${NATIVE_TOOLKIT_PATH}/bgfx/3rdparty/dawn/src/tint/lang/wgsl/ast/node.cc" />
+		<file name="${NATIVE_TOOLKIT_PATH}/bgfx/3rdparty/dawn/src/tint/lang/wgsl/ast/override.cc" />
+		<file name="${NATIVE_TOOLKIT_PATH}/bgfx/3rdparty/dawn/src/tint/lang/wgsl/ast/parameter.cc" />
+		<file name="${NATIVE_TOOLKIT_PATH}/bgfx/3rdparty/dawn/src/tint/lang/wgsl/ast/phony_expression.cc" />
+		<file name="${NATIVE_TOOLKIT_PATH}/bgfx/3rdparty/dawn/src/tint/lang/wgsl/ast/pipeline_stage.cc" />
+		<file name="${NATIVE_TOOLKIT_PATH}/bgfx/3rdparty/dawn/src/tint/lang/wgsl/ast/requires.cc" />
+		<file name="${NATIVE_TOOLKIT_PATH}/bgfx/3rdparty/dawn/src/tint/lang/wgsl/ast/return_statement.cc" />
+		<file name="${NATIVE_TOOLKIT_PATH}/bgfx/3rdparty/dawn/src/tint/lang/wgsl/ast/stage_attribute.cc" />
+		<file name="${NATIVE_TOOLKIT_PATH}/bgfx/3rdparty/dawn/src/tint/lang/wgsl/ast/statement.cc" />
+		<file name="${NATIVE_TOOLKIT_PATH}/bgfx/3rdparty/dawn/src/tint/lang/wgsl/ast/struct.cc" />
+		<file name="${NATIVE_TOOLKIT_PATH}/bgfx/3rdparty/dawn/src/tint/lang/wgsl/ast/struct_member.cc" />
+		<file name="${NATIVE_TOOLKIT_PATH}/bgfx/3rdparty/dawn/src/tint/lang/wgsl/ast/struct_member_align_attribute.cc" />
+		<file name="${NATIVE_TOOLKIT_PATH}/bgfx/3rdparty/dawn/src/tint/lang/wgsl/ast/struct_member_size_attribute.cc" />
+		<file name="${NATIVE_TOOLKIT_PATH}/bgfx/3rdparty/dawn/src/tint/lang/wgsl/ast/subgroup_size_attribute.cc" />
+		<file name="${NATIVE_TOOLKIT_PATH}/bgfx/3rdparty/dawn/src/tint/lang/wgsl/ast/switch_statement.cc" />
+		<file name="${NATIVE_TOOLKIT_PATH}/bgfx/3rdparty/dawn/src/tint/lang/wgsl/ast/templated_identifier.cc" />
+		<file name="${NATIVE_TOOLKIT_PATH}/bgfx/3rdparty/dawn/src/tint/lang/wgsl/ast/type_decl.cc" />
+		<file name="${NATIVE_TOOLKIT_PATH}/bgfx/3rdparty/dawn/src/tint/lang/wgsl/ast/unary_op_expression.cc" />
+		<file name="${NATIVE_TOOLKIT_PATH}/bgfx/3rdparty/dawn/src/tint/lang/wgsl/ast/var.cc" />
+		<file name="${NATIVE_TOOLKIT_PATH}/bgfx/3rdparty/dawn/src/tint/lang/wgsl/ast/variable.cc" />
+		<file name="${NATIVE_TOOLKIT_PATH}/bgfx/3rdparty/dawn/src/tint/lang/wgsl/ast/variable_decl_statement.cc" />
+		<file name="${NATIVE_TOOLKIT_PATH}/bgfx/3rdparty/dawn/src/tint/lang/wgsl/ast/while_statement.cc" />
+		<file name="${NATIVE_TOOLKIT_PATH}/bgfx/3rdparty/dawn/src/tint/lang/wgsl/ast/workgroup_attribute.cc" />
+		<file name="${NATIVE_TOOLKIT_PATH}/bgfx/3rdparty/dawn/src/tint/lang/wgsl/enums.cc" />
+		<file name="${NATIVE_TOOLKIT_PATH}/bgfx/3rdparty/dawn/src/tint/lang/wgsl/feature_status.cc" />
+		<file name="${NATIVE_TOOLKIT_PATH}/bgfx/3rdparty/dawn/src/tint/lang/wgsl/inspector/entry_point.cc" />
+		<file name="${NATIVE_TOOLKIT_PATH}/bgfx/3rdparty/dawn/src/tint/lang/wgsl/inspector/inspector.cc" />
+		<file name="${NATIVE_TOOLKIT_PATH}/bgfx/3rdparty/dawn/src/tint/lang/wgsl/inspector/resource_binding.cc" />
+		<file name="${NATIVE_TOOLKIT_PATH}/bgfx/3rdparty/dawn/src/tint/lang/wgsl/inspector/scalar.cc" />
+		<file name="${NATIVE_TOOLKIT_PATH}/bgfx/3rdparty/dawn/src/tint/lang/wgsl/intrinsic/ctor_conv.cc" />
+		<file name="${NATIVE_TOOLKIT_PATH}/bgfx/3rdparty/dawn/src/tint/lang/wgsl/intrinsic/data.cc" />
+		<file name="${NATIVE_TOOLKIT_PATH}/bgfx/3rdparty/dawn/src/tint/lang/wgsl/ir/atomic_vec2u_to_from_u64.cc" />
+		<file name="${NATIVE_TOOLKIT_PATH}/bgfx/3rdparty/dawn/src/tint/lang/wgsl/ir/builtin_call.cc" />
+		<file name="${NATIVE_TOOLKIT_PATH}/bgfx/3rdparty/dawn/src/tint/lang/wgsl/ir/unary.cc" />
+		<file name="${NATIVE_TOOLKIT_PATH}/bgfx/3rdparty/dawn/src/tint/lang/wgsl/program/program.cc" />
+		<file name="${NATIVE_TOOLKIT_PATH}/bgfx/3rdparty/dawn/src/tint/lang/wgsl/program/program_builder.cc" />
+		<file name="${NATIVE_TOOLKIT_PATH}/bgfx/3rdparty/dawn/src/tint/lang/wgsl/reserved_words.cc" />
+		<file name="${NATIVE_TOOLKIT_PATH}/bgfx/3rdparty/dawn/src/tint/lang/wgsl/resolver/dependency_graph.cc" />
+		<file name="${NATIVE_TOOLKIT_PATH}/bgfx/3rdparty/dawn/src/tint/lang/wgsl/resolver/incomplete_type.cc" />
+		<file name="${NATIVE_TOOLKIT_PATH}/bgfx/3rdparty/dawn/src/tint/lang/wgsl/resolver/resolve.cc" />
+		<file name="${NATIVE_TOOLKIT_PATH}/bgfx/3rdparty/dawn/src/tint/lang/wgsl/resolver/resolver.cc" />
+		<file name="${NATIVE_TOOLKIT_PATH}/bgfx/3rdparty/dawn/src/tint/lang/wgsl/resolver/sem_helper.cc" />
+		<file name="${NATIVE_TOOLKIT_PATH}/bgfx/3rdparty/dawn/src/tint/lang/wgsl/resolver/uniformity.cc" />
+		<file name="${NATIVE_TOOLKIT_PATH}/bgfx/3rdparty/dawn/src/tint/lang/wgsl/resolver/unresolved_identifier.cc" />
+		<file name="${NATIVE_TOOLKIT_PATH}/bgfx/3rdparty/dawn/src/tint/lang/wgsl/resolver/validator.cc" />
+		<file name="${NATIVE_TOOLKIT_PATH}/bgfx/3rdparty/dawn/src/tint/lang/wgsl/sem/accessor_expression.cc" />
+		<file name="${NATIVE_TOOLKIT_PATH}/bgfx/3rdparty/dawn/src/tint/lang/wgsl/sem/array.cc" />
+		<file name="${NATIVE_TOOLKIT_PATH}/bgfx/3rdparty/dawn/src/tint/lang/wgsl/sem/array_count.cc" />
+		<file name="${NATIVE_TOOLKIT_PATH}/bgfx/3rdparty/dawn/src/tint/lang/wgsl/sem/behavior.cc" />
+		<file name="${NATIVE_TOOLKIT_PATH}/bgfx/3rdparty/dawn/src/tint/lang/wgsl/sem/block_statement.cc" />
+		<file name="${NATIVE_TOOLKIT_PATH}/bgfx/3rdparty/dawn/src/tint/lang/wgsl/sem/break_if_statement.cc" />
+		<file name="${NATIVE_TOOLKIT_PATH}/bgfx/3rdparty/dawn/src/tint/lang/wgsl/sem/builtin_enum_expression.cc" />
+		<file name="${NATIVE_TOOLKIT_PATH}/bgfx/3rdparty/dawn/src/tint/lang/wgsl/sem/builtin_fn.cc" />
+		<file name="${NATIVE_TOOLKIT_PATH}/bgfx/3rdparty/dawn/src/tint/lang/wgsl/sem/call.cc" />
+		<file name="${NATIVE_TOOLKIT_PATH}/bgfx/3rdparty/dawn/src/tint/lang/wgsl/sem/call_target.cc" />
+		<file name="${NATIVE_TOOLKIT_PATH}/bgfx/3rdparty/dawn/src/tint/lang/wgsl/sem/expression.cc" />
+		<file name="${NATIVE_TOOLKIT_PATH}/bgfx/3rdparty/dawn/src/tint/lang/wgsl/sem/for_loop_statement.cc" />
+		<file name="${NATIVE_TOOLKIT_PATH}/bgfx/3rdparty/dawn/src/tint/lang/wgsl/sem/function.cc" />
+		<file name="${NATIVE_TOOLKIT_PATH}/bgfx/3rdparty/dawn/src/tint/lang/wgsl/sem/function_expression.cc" />
+		<file name="${NATIVE_TOOLKIT_PATH}/bgfx/3rdparty/dawn/src/tint/lang/wgsl/sem/if_statement.cc" />
+		<file name="${NATIVE_TOOLKIT_PATH}/bgfx/3rdparty/dawn/src/tint/lang/wgsl/sem/index_accessor_expression.cc" />
+		<file name="${NATIVE_TOOLKIT_PATH}/bgfx/3rdparty/dawn/src/tint/lang/wgsl/sem/info.cc" />
+		<file name="${NATIVE_TOOLKIT_PATH}/bgfx/3rdparty/dawn/src/tint/lang/wgsl/sem/load.cc" />
+		<file name="${NATIVE_TOOLKIT_PATH}/bgfx/3rdparty/dawn/src/tint/lang/wgsl/sem/loop_statement.cc" />
+		<file name="${NATIVE_TOOLKIT_PATH}/bgfx/3rdparty/dawn/src/tint/lang/wgsl/sem/materialize.cc" />
+		<file name="${NATIVE_TOOLKIT_PATH}/bgfx/3rdparty/dawn/src/tint/lang/wgsl/sem/member_accessor_expression.cc" />
+		<file name="${NATIVE_TOOLKIT_PATH}/bgfx/3rdparty/dawn/src/tint/lang/wgsl/sem/module.cc" />
+		<file name="${NATIVE_TOOLKIT_PATH}/bgfx/3rdparty/dawn/src/tint/lang/wgsl/sem/node.cc" />
+		<file name="${NATIVE_TOOLKIT_PATH}/bgfx/3rdparty/dawn/src/tint/lang/wgsl/sem/statement.cc" />
+		<file name="${NATIVE_TOOLKIT_PATH}/bgfx/3rdparty/dawn/src/tint/lang/wgsl/sem/struct.cc" />
+		<file name="${NATIVE_TOOLKIT_PATH}/bgfx/3rdparty/dawn/src/tint/lang/wgsl/sem/switch_statement.cc" />
+		<file name="${NATIVE_TOOLKIT_PATH}/bgfx/3rdparty/dawn/src/tint/lang/wgsl/sem/type_expression.cc" />
+		<file name="${NATIVE_TOOLKIT_PATH}/bgfx/3rdparty/dawn/src/tint/lang/wgsl/sem/value_constructor.cc" />
+		<file name="${NATIVE_TOOLKIT_PATH}/bgfx/3rdparty/dawn/src/tint/lang/wgsl/sem/value_conversion.cc" />
+		<file name="${NATIVE_TOOLKIT_PATH}/bgfx/3rdparty/dawn/src/tint/lang/wgsl/sem/value_expression.cc" />
+		<file name="${NATIVE_TOOLKIT_PATH}/bgfx/3rdparty/dawn/src/tint/lang/wgsl/sem/variable.cc" />
+		<file name="${NATIVE_TOOLKIT_PATH}/bgfx/3rdparty/dawn/src/tint/lang/wgsl/sem/while_statement.cc" />
+		<file name="${NATIVE_TOOLKIT_PATH}/bgfx/3rdparty/dawn/src/tint/lang/wgsl/writer/ast_printer/ast_printer.cc" />
+		<file name="${NATIVE_TOOLKIT_PATH}/bgfx/3rdparty/dawn/src/tint/lang/wgsl/writer/common/common.cc" />
+		<file name="${NATIVE_TOOLKIT_PATH}/bgfx/3rdparty/dawn/src/tint/lang/wgsl/writer/ir_to_program/ir_to_program.cc" />
+		<file name="${NATIVE_TOOLKIT_PATH}/bgfx/3rdparty/dawn/src/tint/lang/wgsl/writer/output.cc" />
+		<file name="${NATIVE_TOOLKIT_PATH}/bgfx/3rdparty/dawn/src/tint/lang/wgsl/writer/raise/ptr_to_ref.cc" />
+		<file name="${NATIVE_TOOLKIT_PATH}/bgfx/3rdparty/dawn/src/tint/lang/wgsl/writer/raise/raise.cc" />
+		<file name="${NATIVE_TOOLKIT_PATH}/bgfx/3rdparty/dawn/src/tint/lang/wgsl/writer/raise/value_to_let.cc" />
+		<file name="${NATIVE_TOOLKIT_PATH}/bgfx/3rdparty/dawn/src/tint/lang/wgsl/writer/writer.cc" />
+		<file name="${NATIVE_TOOLKIT_PATH}/bgfx/3rdparty/dawn/src/tint/utils/bytes/buffer_reader.cc" />
+		<file name="${NATIVE_TOOLKIT_PATH}/bgfx/3rdparty/dawn/src/tint/utils/bytes/reader.cc" />
+		<file name="${NATIVE_TOOLKIT_PATH}/bgfx/3rdparty/dawn/src/tint/utils/containers/containers.cc" />
+		<file name="${NATIVE_TOOLKIT_PATH}/bgfx/3rdparty/dawn/src/tint/utils/diagnostic/diagnostic.cc" />
+		<file name="${NATIVE_TOOLKIT_PATH}/bgfx/3rdparty/dawn/src/tint/utils/diagnostic/formatter.cc" />
+		<file name="${NATIVE_TOOLKIT_PATH}/bgfx/3rdparty/dawn/src/tint/utils/diagnostic/source.cc" />
+		<file name="${NATIVE_TOOLKIT_PATH}/bgfx/3rdparty/dawn/src/tint/utils/ice/debugger.cc" />
+		<file name="${NATIVE_TOOLKIT_PATH}/bgfx/3rdparty/dawn/src/tint/utils/ice/ice.cc" />
+		<file name="${NATIVE_TOOLKIT_PATH}/bgfx/3rdparty/dawn/src/tint/utils/macros/macros.cc" />
+		<file name="${NATIVE_TOOLKIT_PATH}/bgfx/3rdparty/dawn/src/tint/utils/math/math.cc" />
+		<file name="${NATIVE_TOOLKIT_PATH}/bgfx/3rdparty/dawn/src/tint/utils/memory/memory.cc" />
+		<file name="${NATIVE_TOOLKIT_PATH}/bgfx/3rdparty/dawn/src/tint/utils/reflection/reflection.cc" />
+		<file name="${NATIVE_TOOLKIT_PATH}/bgfx/3rdparty/dawn/src/tint/utils/result.cc" />
+		<file name="${NATIVE_TOOLKIT_PATH}/bgfx/3rdparty/dawn/src/tint/utils/rtti/castable.cc" />
+		<file name="${NATIVE_TOOLKIT_PATH}/bgfx/3rdparty/dawn/src/tint/utils/rtti/switch.cc" />
+		<file name="${NATIVE_TOOLKIT_PATH}/bgfx/3rdparty/dawn/src/tint/utils/strconv/float_to_string.cc" />
+		<file name="${NATIVE_TOOLKIT_PATH}/bgfx/3rdparty/dawn/src/tint/utils/symbol/generation_id.cc" />
+		<file name="${NATIVE_TOOLKIT_PATH}/bgfx/3rdparty/dawn/src/tint/utils/symbol/symbol.cc" />
+		<file name="${NATIVE_TOOLKIT_PATH}/bgfx/3rdparty/dawn/src/tint/utils/symbol/symbol_table.cc" />
+		<file name="${NATIVE_TOOLKIT_PATH}/bgfx/3rdparty/dawn/src/tint/utils/text/base64.cc" />
+		<file name="${NATIVE_TOOLKIT_PATH}/bgfx/3rdparty/dawn/src/tint/utils/text/color_mode.cc" />
+		<file name="${NATIVE_TOOLKIT_PATH}/bgfx/3rdparty/dawn/src/tint/utils/text/string.cc" />
+		<file name="${NATIVE_TOOLKIT_PATH}/bgfx/3rdparty/dawn/src/tint/utils/text/string_stream.cc" />
+		<file name="${NATIVE_TOOLKIT_PATH}/bgfx/3rdparty/dawn/src/tint/utils/text/styled_text.cc" />
+		<file name="${NATIVE_TOOLKIT_PATH}/bgfx/3rdparty/dawn/src/tint/utils/text/styled_text_printer.cc" />
+		<file name="${NATIVE_TOOLKIT_PATH}/bgfx/3rdparty/dawn/src/tint/utils/text/styled_text_printer_ansi.cc" />
+		<file name="${NATIVE_TOOLKIT_PATH}/bgfx/3rdparty/dawn/src/tint/utils/text/styled_text_theme.cc" />
+		<file name="${NATIVE_TOOLKIT_PATH}/bgfx/3rdparty/dawn/src/tint/utils/text/unicode.cc" />
+		<file name="${NATIVE_TOOLKIT_PATH}/bgfx/3rdparty/dawn/src/tint/utils/text_generator/text_generator.cc" />
+		<file name="${NATIVE_TOOLKIT_PATH}/bgfx/3rdparty/dawn/src/utils/assert.cc" />
+		<file name="${NATIVE_TOOLKIT_PATH}/bgfx/3rdparty/dawn/src/utils/log.cc" />
+
+	</files>
+
+</xml>
