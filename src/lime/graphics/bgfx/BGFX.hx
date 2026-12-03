@@ -850,6 +850,15 @@ class BGFX
 		return context.getSupportedRenderers();
 	}
 
+	/**
+		Sets the NVIDIA Reflex low latency mode (0 off, 1 on, 2 boost), kept with the
+		other reset flags lime manages such as vsync. Check `CAPS_LOW_LATENCY` first.
+	**/
+	public static inline function setLowLatency(mode:Int):Bool
+	{
+		return context.setLowLatency(mode);
+	}
+
 	public static inline function reset(flags:Int = 0, ?swapChain:BGFXSwapChain):Void
 	{
 		context.reset(flags, swapChain);

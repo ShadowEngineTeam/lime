@@ -27,6 +27,8 @@ namespace lime
 
 		static bool SetVSync(bool vsync);
 
+		static bool SetLowLatency(int mode);
+
 		static void Shutdown();
 	};
 

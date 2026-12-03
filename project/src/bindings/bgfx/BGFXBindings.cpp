@@ -1982,6 +1982,11 @@ namespace lime
 		return (double)bgfx::getInternalTexture(*(bgfx::TextureHandle *)val_data(handle));
 	}
 
+	bool lime_bgfx_set_low_latency(int mode)
+	{
+		return BGFXBindings::SetLowLatency(mode);
+	}
+
 	value lime_bgfx_get_supported_renderers()
 	{
 		bgfx::RendererType::Enum types[bgfx::RendererType::Count];
@@ -2211,6 +2216,7 @@ namespace lime
 	DEFINE_PRIME0(lime_bgfx_get_device_name);
 	DEFINE_PRIME1(lime_bgfx_get_internal_texture);
 	DEFINE_PRIME0(lime_bgfx_get_supported_renderers);
+	DEFINE_PRIME1(lime_bgfx_set_low_latency);
 	DEFINE_PRIME1(lime_bgfx_alloc);
 	DEFINE_PRIME2(lime_bgfx_copy);
 	DEFINE_PRIME6v(lime_bgfx_vertex_pack);
@@ -2672,6 +2678,17 @@ namespace lime
 		configureMetalLayer(vsync);
 #endif
 
+		return true;
+	}
+
+	bool BGFXBindings::SetLowLatency(int mode)
+	{
+		__resetFlags = (__resetFlags & ~BGFX_RESET_LOW_LATENCY_MASK) | (((uint32_t)mode << BGFX_RESET_LOW_LATENCY_SHIFT) & BGFX_RESET_LOW_LATENCY_MASK);
+
+		if (!__initialized) return false;
+
+		bgfx::SwapChain swapChain = getSwapChain();
+		bgfx::reset(__resetFlags, &swapChain);
 		return true;
 	}
 
