@@ -44,6 +44,29 @@
 		Module.canvas = document.getElementById ("canvas");
 		Module.setStatus = function (msg) { console.log (msg); };
 
+		// SDL's save folder and the folders in -D lime-web-persist (comma separated) are kept in IndexedDB between visits.
+		// They are read back before main runs, and every change is written back on its own.
+		Module.preRun = [function ()
+		{
+			var FS = Module.FS, IDBFS = Module.IDBFS;
+			var paths = ["/libsdl"].concat ("::if SET_LIME_WEB_PERSIST::::SET_LIME_WEB_PERSIST::::end::".split (/[,;]/).map (function (path) { return path.trim (); }).filter (Boolean));
+
+			paths.forEach (function (path)
+			{
+				FS.mkdirTree (path);
+				FS.mount (IDBFS, { autoPersist: true }, path);
+			});
+
+			Module.addRunDependency ("lime-persist");
+			FS.syncfs (true, function (error)
+			{
+				if (error) console.warn ("Could not read saved files", error);
+				Module.removeRunDependency ("lime-persist");
+			});
+
+			if (navigator.storage && navigator.storage.persist) navigator.storage.persist ();
+		}];
+
 		var container = document.getElementById ("content");
 		var loadingBox = document.getElementById ("status");
 		var loadingLabel = document.getElementById ("statusLabel");
