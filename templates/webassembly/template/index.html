@@ -277,6 +277,24 @@
 			requestDevice ().then (function (device)
 			{
 				Module.preinitializedWebGPUDevice = device;
+
+				// A lost device does not come back, so the page starts again with WebGL 2 where it may use it
+				device.lost.then (function (info)
+				{
+					if (info.reason === "destroyed") return;
+					console.error ("WebGPU device lost: " + info.message);
+
+					if (names.length === 0 || names.indexOf ("webgl") !== -1)
+					{
+						var url = new URL (window.location.href);
+						url.searchParams.set ("renderer", "webgl");
+						window.location.replace (url.href);
+					}
+					else
+					{
+						unsupported ("The WebGPU device was lost: " + info.message);
+					}
+				});
 			}).catch (function (error)
 			{
 				console.warn (error);
