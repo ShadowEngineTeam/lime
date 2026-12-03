@@ -912,6 +912,13 @@ namespace lime
 
 	bool Application::Update()
 	{
+#if defined(IPHONE) || defined(APPLETV)
+		// UIKit runs the main function inside its launch callback, deeper on the stack than the display link
+		// calls this from later, so the GC has to scan up to here or it misses the Haxe frames above that
+		int top = 0;
+		gc_set_top_of_stack(&top, false);
+#endif
+
 		SDL_Event event;
 
 		while (SDL_PollEvent(&event))
@@ -934,6 +941,14 @@ namespace lime
 
 	bool Application::HandleAppLifecycleEvent(void *userdata, SDL_Event *event)
 	{
+#if defined(IPHONE) || defined(APPLETV)
+		// UIKit calls this from its own callbacks, see Update. Only on the main thread, as this would
+		// attach any other thread to the GC for good
+		int top = 0;
+		if (SDL_IsMainThread())
+			gc_set_top_of_stack(&top, false);
+#endif
+
 		switch (event->type)
 		{
 			case SDL_EVENT_TERMINATING:
