@@ -2,8 +2,8 @@ f4ad441df83cf567da4c9f4c94763c1e9df0b169 (FunkinCrew/SDL, the commit FunkinCrew/
 
 Left out: the HLSL sources in src/render/gpu/shaders (the compiled headers are kept), the CMake
 package files under Xcode/SDL/pkg-support and build-scripts/pkg-support, and what lime does not
-build that came after 5979028: the misc/04-dialog example (examples/ and VisualC/examples/),
-src/dialog/emscripten and test/android/SDL_static_versyms.sym. src/video/qnx/SDL_qnx.h
+build that came after 5979028: the misc/04-dialog example (examples/ and VisualC/examples/)
+and test/android/SDL_static_versyms.sym. src/video/qnx/SDL_qnx.h
 is named sdl_qnx.h here. Some files have CRLF line endings here.
 
 Local changes on top of that commit (keep them when re-vendoring):
@@ -38,5 +38,9 @@ Local changes on top of that commit (keep them when re-vendoring):
   started with fork and exec. The posix_spawn path also frees process->internal when it fails.
 - src/video/SDL_video.c: Wayland comes before X11 in the video driver list (the
   Wayland_preferred_bootstrap entry is gone), and SDL_ShowMessageBox logs the title and message on iOS.
+- src/video/SDL_video.c: SDL_ShowMessageBox uses the browser's confirm() for two buttons and alert() otherwise
+  on Emscripten, which has no message box of its own.
+- src/dialog/emscripten/SDL_emscriptendialog.c includes SDL_internal.h before ../SDL_dialog.h, which
+  needs SDL's types.
 - src/video/uikit/SDL_uikitmessagebox.m: below iOS 26, where the blocking message box freezes,
   the message box is shown without blocking and SDL_ShowMessageBox returns the default button.

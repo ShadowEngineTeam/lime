@@ -17,7 +17,22 @@
 #include <ui/Gamepad.h>
 #include <ui/Gesture.h>
 #include <ui/Joystick.h>
+
+#ifdef LIME_BGFX
+#include <bindings/bgfx/BGFXBindings.h>
+#endif
+
+#ifdef HX_MACOS
+#include <unistd.h>
+#endif
+
+#ifdef EMSCRIPTEN
+#include <emscripten.h>
+#include <hx/CFFI.h>
+#endif
+
 #include <atomic>
+#include <cmath>
 #include <vector>
 
 namespace lime
@@ -67,6 +82,8 @@ namespace lime
 		SDL_SetHint(SDL_HINT_MAC_SCROLL_MOMENTUM, "1");
 
 		SDL_SetHint(SDL_HINT_VIDEO_MAC_FULLSCREEN_MENU_VISIBILITY, "1");
+
+		SDL_SetHint(SDL_HINT_VIDEO_METAL_AUTO_RESIZE_DRAWABLE, "0");
 #endif
 
 		Uint32 initFlags = SDL_INIT_VIDEO | SDL_INIT_GAMEPAD | SDL_INIT_JOYSTICK | SDL_INIT_SENSOR;
@@ -188,7 +205,14 @@ namespace lime
 	{
 		Init();
 
-#ifndef IPHONE
+#if defined(EMSCRIPTEN)
+
+		// The browser owns the loop, so update on every animation frame and return
+		emscripten_set_main_loop(HandleMainLoop, 0, false);
+
+		return 0;
+
+#elif !defined(IPHONE)
 
 		while (active)
 		{
@@ -327,6 +351,18 @@ namespace lime
 
 				ProcessWindowEvent(event);
 				break;
+
+#if defined(LIME_BGFX) && defined(HX_MACOS)
+			case SDL_EVENT_WINDOW_ENTER_FULLSCREEN:
+			case SDL_EVENT_WINDOW_LEAVE_FULLSCREEN:
+
+				if (BGFXBindings::defaultWindow && event->window.windowID == SDL_GetWindowID(BGFXBindings::defaultWindow))
+				{
+					BGFXBindings::SetMetalLayerComposited(event->type == SDL_EVENT_WINDOW_LEAVE_FULLSCREEN);
+				}
+
+				break;
+#endif
 
 			case SDL_EVENT_WINDOW_CLOSE_REQUESTED:
 
@@ -778,6 +814,9 @@ namespace lime
 				case SDL_EVENT_WINDOW_DISPLAY_SCALE_CHANGED:
 				case SDL_EVENT_WINDOW_RESIZED:
 					windowEvent.type = (event->type == SDL_EVENT_WINDOW_DISPLAY_SCALE_CHANGED) ? WINDOW_SCALE_CHANGED : WINDOW_RESIZE;
+#ifdef LIME_BGFX
+					BGFXBindings::ResetWindow(0, 0);
+#endif
 #ifndef IPHONE
 					SDL_GetWindowSize(SDL_GetWindowFromID(event->window.windowID), &windowEvent.width, &windowEvent.height);
 #else
@@ -819,6 +858,10 @@ namespace lime
 
 		currentWindow = window;
 #endif
+
+#ifdef LIME_BGFX
+		BGFXBindings::defaultWindow = window->sdlWindow;
+#endif
 	}
 
 	void Application::SetFrameRate(double frameRate)
@@ -852,7 +895,7 @@ namespace lime
 		frameTime.frame = frameTime.current - frameTime.previous;
 		frameTime.previous = frameTime.current;
 
-#ifndef IPHONE
+#if !defined(IPHONE) && !defined(EMSCRIPTEN)
 		// If the frame was faster than the target frame time, delay to cap FPS
 		if (frameTime.frame < frameTime.target)
 		{
@@ -921,6 +964,9 @@ namespace lime
 
 			case SDL_EVENT_DID_ENTER_FOREGROUND:
 			{
+#ifdef LIME_BGFX
+				BGFXBindings::ResetWindow(0, 0);
+#endif
 				WindowEvent windowEvent;
 				windowEvent.type = WINDOW_ACTIVATE;
 				WindowEvent::Dispatch(&windowEvent);
@@ -956,6 +1002,10 @@ namespace lime
 			{
 				WindowEvent windowResizeEvent;
 				windowResizeEvent.type = WINDOW_RESIZE;
+#ifdef LIME_BGFX
+				BGFXBindings::ResetWindow(0, 0);
+#endif
+
 #ifndef IPHONE
 				SDL_GetWindowSize(SDL_GetWindowFromID(event->window.windowID), &windowResizeEvent.width, &windowResizeEvent.height);
 #else
@@ -985,6 +1035,38 @@ namespace lime
 	void Application::HandleAppAnimationCallback(void *userdata)
 	{
 		currentApplication->Update();
+	}
+#endif
+
+#ifdef EMSCRIPTEN
+	void Application::HandleMainLoop()
+	{
+		// Animation frames start from a new stack, so the GC has to scan up to here
+		int top = 0;
+		gc_set_top_of_stack(&top, false);
+
+		// Animation frames come at the display rate. Run on the one closest to each target frame time, keeping
+		// a running deadline so displays faster than the target still average out to it.
+		static Uint64 lastCallback = 0;
+		static Uint64 nextFrame = 0;
+
+		Uint64 now = SDL_GetTicksNS();
+		Uint64 interval = lastCallback > 0 ? now - lastCallback : 0;
+		lastCallback = now;
+
+		if (frameTime.target > 0)
+		{
+			if (now + interval / 2 < nextFrame)
+				return;
+
+			nextFrame = now > nextFrame + frameTime.target ? now + frameTime.target : nextFrame + frameTime.target;
+		}
+
+		if (!currentApplication->Update())
+		{
+			emscripten_cancel_main_loop();
+			currentApplication->Quit();
+		}
 	}
 #endif
 

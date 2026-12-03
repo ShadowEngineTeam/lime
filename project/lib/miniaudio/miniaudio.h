@@ -51670,6 +51670,15 @@ static ma_result ma_device_init__webaudio(ma_device* pDevice, const void* pDevic
                         return;
                     }
 
+                    /* Callbacks the browser could not run while the page was busy come late and back to back. Their buffers have already played, so skip them rather than fast-forward the audio. */
+                    if (deviceType == window.miniaudio.device_type.playback && e.playbackTime + bufferSize / device.webaudio.sampleRate < device.webaudio.currentTime) {
+                        for (var iChannel = 0; iChannel < e.outputBuffer.numberOfChannels; iChannel += 1) {
+                            e.outputBuffer.getChannelData(iChannel).fill(0.0);
+                        }
+
+                        return;
+                    }
+
                     if (device.intermediaryBufferView == null || device.intermediaryBufferView.length == 0 || device.intermediaryBufferView.buffer !== HEAPF32.buffer) {
                         device.intermediaryBufferView = new Float32Array(HEAPF32.buffer, Number(pIntermediaryBuffer), bufferSize * channels);
                     }

@@ -144,6 +144,9 @@ class HXProject extends Script
 			case WINDOWS, MAC, LINUX:
 				PlatformType.DESKTOP;
 
+			case WEB_ASSEMBLY:
+				PlatformType.WEB;
+
 			default:
 				// TODO: Better handling of platform type for pluggable targets
 				PlatformType.CONSOLE;
@@ -725,6 +728,15 @@ class HXProject extends Script
 				defines.set("mingw", "1");
 			}
 		}
+		else if (target == Platform.WEB_ASSEMBLY)
+		{
+			defines.set("webassembly", "1");
+			defines.set("wasm", "1");
+			defines.set("emscripten", "1");
+			defines.set("targetType", "cpp");
+			defines.set("native", "1");
+			defines.set("cpp", "1");
+		}
 		else if (targetFlags.exists("cpp") || (platformType != PlatformType.WEB))
 		{
 			defines.set("targetType", "cpp");
@@ -841,6 +853,39 @@ class HXProject extends Script
 			}
 
 			initialized = true;
+		}
+	}
+
+	public function resolveRenderer():Void
+	{
+		var found = false;
+
+		for (key in ["lime-bgfx", "lime_bgfx"])
+		{
+			if (haxedefs.exists(key) || defines.exists(key))
+			{
+				found = true;
+			}
+
+			// Unlike Haxe, a project file tells "lime-bgfx" from "lime_bgfx": keep one spelling
+			haxedefs.remove(key);
+			defines.remove(key);
+
+			if (environment != null)
+			{
+				environment.remove(key);
+			}
+		}
+
+		if (found)
+		{
+			haxedefs.set("lime-bgfx", "");
+			defines.set("lime-bgfx", "");
+
+			if (environment != null)
+			{
+				environment.set("lime-bgfx", "");
+			}
 		}
 	}
 
@@ -1138,7 +1183,7 @@ class HXProject extends Script
 
 				if (asset.embed == null)
 				{
-					embeddedAsset.embed = platformType == PlatformType.WEB;
+					embeddedAsset.embed = platformType == PlatformType.WEB && (target != Platform.WEB_ASSEMBLY || asset.type == AssetType.FONT);
 				}
 
 				embeddedAsset.type = Std.string(asset.type).toLowerCase();

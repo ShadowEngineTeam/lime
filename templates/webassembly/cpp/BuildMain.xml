@@ -1,0 +1,40 @@
+<xml>
+
+	<include name="${HXCPP}/build-tool/BuildCommon.xml" />
+
+	<files id="main">
+
+		<file name="Main.cpp" />
+
+	</files>
+
+	<target id="main" output="::APP_FILE::${DBG}" tool="linker" toolid="exe">
+
+		<files id="main" />
+		::foreach ndlls::
+		<lib name="::path::" />::end::
+		<lib name="libApplicationMain${DBG}${LIBEXT}" />
+
+		<flag value="-sFETCH=1" />
+		<flag value="-sFORCE_FILESYSTEM=1" />
+		<flag value="-sINITIAL_MEMORY=64MB" />
+		<flag value="-sMAXIMUM_MEMORY=4GB" />
+		<flag value="-sEXIT_RUNTIME=0" />
+		<flag value="-sEXPORTED_RUNTIME_METHODS=['FS']" />
+		<flag value="-lidbfs.js" />
+		<flag value="--use-port=emdawnwebgpu" />
+		<flag value="-sMIN_WEBGL_VERSION=2" />
+		<flag value="-sMAX_WEBGL_VERSION=2" />
+		<flag value="-sGL_ENABLE_GET_PROC_ADDRESS=1" />
+		<flag value="-sDEFAULT_TO_CXX=1" />
+		<flag value="-sAUDIO_WORKLET=1" />
+
+	</target>
+
+	<target id="default">
+
+		<target id="main" />
+
+	</target>
+
+</xml>

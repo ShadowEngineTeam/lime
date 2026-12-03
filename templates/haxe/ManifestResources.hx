@@ -57,7 +57,7 @@ import sys.FileSystem;
 
 			#if ios
 			rootPath = "assets/";
-			#elseif android
+			#elseif (android || emscripten)
 			rootPath = "";
 			#else
 			rootPath = lime.system.System.applicationDirectory;

@@ -9,6 +9,18 @@
 		<compilerflag value="-DWITH_GZFILEOP" />
 		<compilerflag value="-DWITH_OPTIM" />
 
+		<!-- hxcpp links its own zlib-ng into the same binary -->
+		<section if="emscripten">
+
+			<compilerflag value="-Dalloc_deflate=lime_alloc_deflate" />
+			<compilerflag value="-Dalloc_inflate=lime_alloc_inflate" />
+			<compilerflag value="-Dfree_inflate=lime_free_inflate" />
+			<compilerflag value="-Dcrc32_small=lime_crc32_small" />
+			<compilerflag value="-Dzng_alloc_aligned=lime_zng_alloc_aligned" />
+			<compilerflag value="-Dzng_free_aligned=lime_zng_free_aligned" />
+
+		</section>
+
 		<section unless="isMsvc">
 
 			<compilerflag value="-DHAVE_UNISTD_H" />
@@ -34,7 +46,7 @@
 
 		</section>
 
-		<section unless="HXCPP_ARM64 || HXCPP_ARMV7">
+		<section unless="HXCPP_ARM64 || HXCPP_ARMV7 || emscripten">
 
 			<compilerflag value="-DX86_FEATURES" />
 			<compilerflag value="-DX86_HAVE_XSAVE_INTRIN" unless="isMsvc" />
@@ -101,7 +113,7 @@
 
 		</section>
 
-		<section unless="HXCPP_ARM64 || HXCPP_ARMV7">
+		<section unless="HXCPP_ARM64 || HXCPP_ARMV7 || emscripten">
 
 			<section unless="isMsvc">
 
