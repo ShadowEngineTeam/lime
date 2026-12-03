@@ -2260,6 +2260,8 @@ namespace lime
 			{"metal", bgfx::RendererType::Metal},
 			{"d3d11", bgfx::RendererType::Direct3D11},
 			{"d3d12", bgfx::RendererType::Direct3D12},
+			{"direct3d11", bgfx::RendererType::Direct3D11},
+			{"direct3d12", bgfx::RendererType::Direct3D12},
 			{"opengl", bgfx::RendererType::OpenGL},
 			{"opengles", bgfx::RendererType::OpenGLES},
 			{"webgpu", bgfx::RendererType::WebGPU},
