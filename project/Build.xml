@@ -25,13 +25,11 @@
 	<set name="LIME_OGG" value="1" />
 	<set name="LIME_OPUS" value="1" />
 	<set name="LIME_MINIAUDIO" value="1" />
-	<!-- <set name="LIME_OPENGL" value="1" /> -->
-	<set name="LIME_GLAD" value="1" if="LIME_OPENGL" unless="iphone" />
 	<set name="LIME_PIXMAN" value="1" />
 	<set name="LIME_SDL" value="1" />
 	<set name="LIME_SDL_IMAGE" value="1" if="LIME_SDL" />
 	<set name="LIME_ZLIB" value="1" />
-	<set name="LIME_BGFX" value="1" unless="LIME_OPENGL" />
+	<set name="LIME_BGFX" value="1" />
 
 	<set name="OUTPUT_DIR" value="../ndll" unless="OUTPUT_DIR" />
 	<set name="DEBUGEXTRA" value="-debug" if="fulldebug" />
@@ -42,7 +40,6 @@
 
 	<files id="lime">
 
-		<objprefix value="opengl_" if="LIME_OPENGL" />
 		<objprefix value="bgfx_" if="LIME_BGFX" />
 
 		<compilerflag value="-Iinclude" />
@@ -158,29 +155,10 @@
 
 		</section>
 
-		<section if="LIME_OPENGL">
-
-			<section if="LIME_GLAD">
-
-				<compilerflag value="-I${NATIVE_TOOLKIT_PATH}/glad/include" />
-				<compilerflag value="-DLIME_GLAD" />
-
-			</section>
-
-			<compilerflag value="-DLIME_OPENGL_GL" if="windows || mac || linux" unless="linux HXCPP_ARMV7 || linux HXCPP_ARM64" />
-			<compilerflag value="-DLIME_OPENGL_GLES" if="android || linux HXCPP_ARMV7 || linux HXCPP_ARM64 || iphone" />
-			<compilerflag value="-DLIME_OPENGL" />
-
-			<file name="src/bindings/opengl/OpenGLBindings.cpp" />
-
-		</section>
-
 		<section if="LIME_SDL">
 
 			<compilerflag value="-I${NATIVE_TOOLKIT_PATH}/sdl/include" />
 			<compilerflag value="-DLIME_SDL" />
-			<compilerflag value="-DSDL_USE_BUILTIN_OPENGL_DEFINITIONS" />
-			<compilerflag value="-DGLES_SILENCE_DEPRECATION" if="iphone" />
 
 		</section>
 
@@ -282,7 +260,6 @@
 	<include name="lib/cairo-files.xml" />
 	<include name="lib/freetype-files.xml" />
 	<include name="lib/harfbuzz-files.xml" />
-	<include name="lib/glad-files.xml" />
 	<include name="lib/vorbis-files.xml" />
 	<include name="lib/ogg-files.xml" />
 	<include name="lib/opusfile-files.xml" />
@@ -341,7 +318,6 @@
 
 		</section>
 
-		<files id="native-toolkit-glad" if="LIME_GLAD" />
 		<files id="native-toolkit-webm" if="LIME_WEBM" />
 		<files id="native-toolkit-zlib" if="LIME_ZLIB" />
 

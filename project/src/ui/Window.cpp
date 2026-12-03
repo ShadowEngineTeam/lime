@@ -1,10 +1,5 @@
 #include <app/Application.h>
-#ifdef LIME_OPENGL
-#include <bindings/opengl/OpenGLBindings.h>
-#endif
-#ifdef LIME_BGFX
 #include <bindings/bgfx/BGFXBindings.h>
-#endif
 #ifdef ANDROID
 #include <android/native_window.h>
 #endif
@@ -87,7 +82,6 @@ namespace lime
 
 	Window::Window(Application *application, int width, int height, int flags, const char *title)
 	{
-		context = 0;
 		bgfxRenderer = false;
 		sdlWindow = 0;
 
@@ -158,7 +152,6 @@ namespace lime
 			return window;
 		};
 
-#ifdef LIME_BGFX
 		struct RendererChoice
 		{
 			int rendererType;
@@ -266,263 +259,22 @@ namespace lime
 		SDL_SetError("%s", failures.c_str());
 
 		showRendererError(NULL, fromTable ? "None of the renderers in SDL_LIME_BGFX_RENDERER could start" : "Could not start a renderer");
-#else
-		std::vector<std::string> entries = rendererTable();
-		bool softwareLast = false;
-
-		for (size_t i = 0; i < entries.size();)
-		{
-			if (entries[i] == "software")
-			{
-				softwareLast = true;
-				entries.erase(entries.begin() + i);
-			}
-			else
-			{
-				++i;
-			}
-		}
-
-		if (!entries.empty())
-		{
-			SDL_Log("SDL_LIME_BGFX_RENDERER: this build renders with OpenGL, not bgfx. The renderers it names only switch the software fallback off, unless \"software\" is one of them\n");
-		}
-
-		auto startOpenGL = [&]() -> bool
-		{
-#ifdef LIME_OPENGL
-
-			const int samples = (flags & WINDOW_FLAG_ANTIALIASING_8X) ? 8 : (flags & WINDOW_FLAG_ANTIALIASING_4X) ? 4 : (flags & WINDOW_FLAG_ANTIALIASING_2X) ? 2 : 0;
-
-#if defined(LIME_OPENGL_GLES)
-			SDL_GL_SetAttribute(SDL_GL_CONTEXT_PROFILE_MASK, SDL_GL_CONTEXT_PROFILE_ES);
-			SDL_GL_SetAttribute(SDL_GL_CONTEXT_MAJOR_VERSION, 3);
-			SDL_GL_SetAttribute(SDL_GL_CONTEXT_MINOR_VERSION, 0);
-#elif defined(__APPLE__)
-			SDL_GL_SetAttribute(SDL_GL_CONTEXT_PROFILE_MASK, SDL_GL_CONTEXT_PROFILE_CORE);
-			SDL_GL_SetAttribute(SDL_GL_CONTEXT_MAJOR_VERSION, 3);
-			SDL_GL_SetAttribute(SDL_GL_CONTEXT_MINOR_VERSION, 2);
-			SDL_GL_SetAttribute(SDL_GL_CONTEXT_FLAGS, SDL_GL_CONTEXT_FORWARD_COMPATIBLE_FLAG);
-#endif
-
-			if (flags & WINDOW_FLAG_DEPTH_BUFFER)
-			{
-				SDL_GL_SetAttribute(SDL_GL_DEPTH_SIZE, 32 - ((flags & WINDOW_FLAG_STENCIL_BUFFER) ? 8 : 0));
-			}
-
-			if (flags & WINDOW_FLAG_STENCIL_BUFFER)
-			{
-				SDL_GL_SetAttribute(SDL_GL_STENCIL_SIZE, 8);
-			}
-
-			SDL_GL_SetAttribute(SDL_GL_MULTISAMPLEBUFFERS, samples > 0 ? 1 : 0);
-			SDL_GL_SetAttribute(SDL_GL_MULTISAMPLESAMPLES, samples);
-
-			const bool color32 = (flags & WINDOW_FLAG_COLOR_DEPTH_32_BIT) != 0;
-
-			SDL_GL_SetAttribute(SDL_GL_RED_SIZE, color32 ? 8 : 5);
-			SDL_GL_SetAttribute(SDL_GL_GREEN_SIZE, color32 ? 8 : 6);
-			SDL_GL_SetAttribute(SDL_GL_BLUE_SIZE, color32 ? 8 : 5);
-			SDL_GL_SetAttribute(SDL_GL_ALPHA_SIZE, color32 ? 8 : 0);
-
-			sdlWindow = createWindow(sdlWindowFlags | SDL_WINDOW_OPENGL, false);
-
-			// Retry without MSAA
-			if (!sdlWindow && samples > 0)
-			{
-				SDL_GL_SetAttribute(SDL_GL_MULTISAMPLEBUFFERS, 0);
-				SDL_GL_SetAttribute(SDL_GL_MULTISAMPLESAMPLES, 0);
-
-				sdlWindow = createWindow(sdlWindowFlags | SDL_WINDOW_OPENGL, false);
-			}
-
-#if defined(LIME_OPENGL_GLES)
-			// Retry with ES 2
-			if (!sdlWindow)
-			{
-				SDL_Log("Could not create SDL Window with OpenGL ES 3: %s\nTrying OpenGL ES 2...", SDL_GetError());
-
-				SDL_GL_SetAttribute(SDL_GL_CONTEXT_PROFILE_MASK, SDL_GL_CONTEXT_PROFILE_ES);
-				SDL_GL_SetAttribute(SDL_GL_CONTEXT_MAJOR_VERSION, 2);
-				SDL_GL_SetAttribute(SDL_GL_CONTEXT_MINOR_VERSION, 0);
-
-				sdlWindow = createWindow(sdlWindowFlags | SDL_WINDOW_OPENGL, false);
-			}
-#endif
-
-			if (!sdlWindow)
-				return false;
-
-			if (CreateRenderer())
-				return true;
-
-			// Keep the reason: destroying the context and the window may set an error of its own
-			const std::string reason = SDL_GetError();
-
-			if (context)
-			{
-				SDL_GL_DestroyContext(context);
-				context = 0;
-			}
-
-			SDL_DestroyWindow(sdlWindow);
-			sdlWindow = 0;
-
-			SDL_SetError("%s", reason.c_str());
-
-			return false;
-#else
-			SDL_SetError("this build has no OpenGL renderer");
-			return false;
-#endif
-		};
-
-		softwareAllowed = false;
-
-		if (!startOpenGL())
-		{
-			softwareLast = softwareLast || entries.empty();
-			softwareAllowed = softwareLast;
-
-			if (softwareLast)
-				SDL_Log("OpenGL did not start on real hardware, falling back to software rendering\n");
-
-			if (!softwareLast || !startOpenGL())
-			{
-				showRendererError(NULL, "Could not start a renderer");
-			}
-		}
-#endif
 	}
 
 	Window::~Window()
 	{
-#ifdef LIME_BGFX
 		// Before the window goes: bgfx still presents to it
 		if (bgfxRenderer)
 		{
 			BGFXBindings::Shutdown();
 			bgfxRenderer = false;
 		}
-#endif
 
 		if (sdlWindow)
 		{
 			SDL_DestroyWindow(sdlWindow);
 			sdlWindow = 0;
 		}
-
-		if (context)
-		{
-			SDL_GL_DestroyContext(context);
-			context = 0;
-		}
-	}
-
-	// Creates the OpenGL context of a window made for one. bgfx is started by the constructor.
-	bool Window::CreateRenderer()
-	{
-#ifdef LIME_OPENGL
-#if defined(LIME_OPENGL_GL) && !defined(__APPLE__)
-		{
-			struct GLContextRequest
-			{
-				SDL_GLProfile profile;
-				int major;
-				int minor;
-				SDL_GLContextFlag flags;
-			};
-
-			static const GLContextRequest contextRequests[] = {
-				{SDL_GL_CONTEXT_PROFILE_CORE, 4, 1, SDL_GL_CONTEXT_FORWARD_COMPATIBLE_FLAG},
-				{SDL_GL_CONTEXT_PROFILE_CORE, 3, 3, SDL_GL_CONTEXT_FORWARD_COMPATIBLE_FLAG},
-				{SDL_GL_CONTEXT_PROFILE_COMPATIBILITY, 4, 0, (SDL_GLContextFlag)0},
-				{SDL_GL_CONTEXT_PROFILE_COMPATIBILITY, 2, 1, (SDL_GLContextFlag)0},
-			};
-
-			const bool compatOnly = SDL_GetHintBoolean("SDL_LIME_GL_COMPAT", false);
-
-			for (size_t i = compatOnly ? 2 : 0; i < SDL_arraysize(contextRequests); ++i)
-			{
-				const GLContextRequest &request = contextRequests[i];
-
-				SDL_GL_SetAttribute(SDL_GL_CONTEXT_PROFILE_MASK, request.profile);
-				SDL_GL_SetAttribute(SDL_GL_CONTEXT_MAJOR_VERSION, request.major);
-				SDL_GL_SetAttribute(SDL_GL_CONTEXT_MINOR_VERSION, request.minor);
-				SDL_GL_SetAttribute(SDL_GL_CONTEXT_FLAGS, request.flags);
-
-				context = SDL_GL_CreateContext(sdlWindow);
-
-				if (context)
-					break;
-			}
-		}
-#elif defined(LIME_OPENGL_GLES)
-		context = SDL_GL_CreateContext(sdlWindow);
-
-		// The window can exist while the driver has no OpenGL ES 3 context for it
-		if (!context)
-		{
-			SDL_GL_SetAttribute(SDL_GL_CONTEXT_PROFILE_MASK, SDL_GL_CONTEXT_PROFILE_ES);
-			SDL_GL_SetAttribute(SDL_GL_CONTEXT_MAJOR_VERSION, 2);
-			SDL_GL_SetAttribute(SDL_GL_CONTEXT_MINOR_VERSION, 0);
-
-			context = SDL_GL_CreateContext(sdlWindow);
-		}
-#else
-		context = SDL_GL_CreateContext(sdlWindow);
-#endif
-
-		if (context && SDL_GL_MakeCurrent(sdlWindow, context))
-		{
-			OpenGLBindings::Init();
-
-			if (!softwareAllowed)
-			{
-				// The names the software OpenGL implementations go by
-				static const char *softwareRenderers[] = {"llvmpipe", "softpipe", "swrast", "SwiftShader", "GDI Generic", "Software Rasterizer", "Software Renderer"};
-
-				const char *renderer = (const char *)glGetString(GL_RENDERER);
-
-				for (size_t i = 0; renderer && i < SDL_arraysize(softwareRenderers); ++i)
-				{
-					if (SDL_strcasestr(renderer, softwareRenderers[i]))
-					{
-						SDL_SetError("the only OpenGL device is a software one (%s)", renderer);
-						return false;
-					}
-				}
-			}
-
-			SetVSyncMode((flags & WINDOW_FLAG_VSYNC) ? WINDOW_VSYNC_ON : WINDOW_VSYNC_OFF);
-
-#if defined(LIME_OPENGL_GL)
-#if defined(LIME_GLAD)
-			if (glGenVertexArrays != NULL && glBindVertexArray != NULL)
-#endif
-			{
-				GLuint defaultVAO = 0;
-				glGenVertexArrays(1, &defaultVAO);
-				glBindVertexArray(defaultVAO);
-			}
-#endif
-
-#if defined(IPHONE)
-			SDL_PropertiesID props = SDL_GetWindowProperties(sdlWindow);
-			OpenGLBindings::defaultFramebuffer = (int)SDL_GetNumberProperty(props, SDL_PROP_WINDOW_UIKIT_OPENGL_FRAMEBUFFER_NUMBER, 0);
-			OpenGLBindings::defaultRenderbuffer = (int)SDL_GetNumberProperty(props, SDL_PROP_WINDOW_UIKIT_OPENGL_RENDERBUFFER_NUMBER, 0);
-#endif
-
-			currentApplication->RegisterWindow(this);
-
-			return true;
-		}
-
-		return false;
-#else
-		SDL_SetError("this build has no OpenGL renderer");
-		return false;
-#endif
 	}
 
 	int Window::Alert(int type, const char *message, const char *title, const char **buttons, int count)
@@ -590,24 +342,20 @@ namespace lime
 
 	bool Window::SetVSyncMode(int mode)
 	{
-#ifdef LIME_BGFX
 		// bgfx has no adaptive vsync
 		if (bgfxRenderer)
 			return BGFXBindings::SetVSync(mode != WINDOW_VSYNC_OFF);
-#endif
 
-		return SDL_GL_SetSwapInterval(mode);
+		return false;
 	}
 
 	void Window::Close()
 	{
-#ifdef LIME_BGFX
 		if (bgfxRenderer)
 		{
 			BGFXBindings::Shutdown();
 			bgfxRenderer = false;
 		}
-#endif
 
 		if (sdlWindow)
 		{
@@ -630,41 +378,10 @@ namespace lime
 		return !(SDL_GetWindowFlags(sdlWindow) & SDL_WINDOW_HIDDEN);
 	}
 
-	void Window::ContextFlip()
-	{
-		if (context)
-		{
-#if defined(LIME_OPENGL_GLES)
-#if defined(LIME_GLAD)
-			const bool canInvalidate = glInvalidateFramebuffer != NULL;
-#else
-			const bool canInvalidate = true;
-#endif
+	// bgfx presents and owns its context
+	void Window::ContextFlip() {}
 
-			if (canInvalidate)
-			{
-				GLint boundFramebuffer = 0;
-				glGetIntegerv(GL_FRAMEBUFFER_BINDING, &boundFramebuffer);
-
-				if (boundFramebuffer == OpenGLBindings::defaultFramebuffer)
-				{
-					const GLenum attachments[] = {GL_DEPTH, GL_STENCIL};
-					glInvalidateFramebuffer(GL_FRAMEBUFFER, 2, attachments);
-				}
-			}
-#endif
-
-			SDL_GL_SwapWindow(sdlWindow);
-		}
-	}
-
-	void Window::ContextMakeCurrent()
-	{
-		if (sdlWindow && context)
-		{
-			SDL_GL_MakeCurrent(sdlWindow, context);
-		}
-	}
+	void Window::ContextMakeCurrent() {}
 
 	void Window::Focus()
 	{
@@ -702,22 +419,12 @@ namespace lime
 
 	void *Window::GetContext()
 	{
-		return context;
+		return nullptr;
 	}
 
 	const char *Window::GetContextType()
 	{
-		if (bgfxRenderer)
-		{
-			return "bgfx";
-		}
-
-		if (context)
-		{
-			return "opengl";
-		}
-
-		return "none";
+		return bgfxRenderer ? "bgfx" : "none";
 	}
 
 	int Window::GetDisplay()
@@ -840,13 +547,7 @@ namespace lime
 		SDL_SetWindowPosition(sdlWindow, x, y);
 	}
 
-	void Window::ReadPixels(ImageBuffer *buffer, Rectangle *rect)
-	{
-		if (context)
-		{
-			// TODO
-		}
-	}
+	void Window::ReadPixels(ImageBuffer *buffer, Rectangle *rect) {}
 
 	void Window::Resize(int width, int height)
 	{

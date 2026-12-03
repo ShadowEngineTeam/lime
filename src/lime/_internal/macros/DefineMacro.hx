@@ -31,26 +31,7 @@ class DefineMacro
 
 			if (cffi && Context.defined("cpp"))
 			{
-				var opengl = Context.defined("lime_opengl") || Context.defined("lime_opengles");
-
-				if (opengl && Context.defined("lime_bgfx"))
-				{
-					Context.fatalError("lime-bgfx is defined together with lime-opengl or lime-opengles, but a Lime build has one renderer. Define only one of them.",
-						(macro null).pos);
-				}
-
-				if (!opengl)
-				{
-					Compiler.define("lime-bgfx");
-				}
-				else if (mobile)
-				{
-					Compiler.define("lime-opengles");
-				}
-				else
-				{
-					Compiler.define("lime-opengl");
-				}
+				Compiler.define("lime-bgfx");
 			}
 
 			if (cffi)
