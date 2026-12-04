@@ -1110,9 +1110,8 @@ namespace lime
 	{
 		if (pageHidden)
 		{
-			// Runs at the target frame rate, or 30 frames per second without one
-			int interval = frameTime.target > 0 ? (int)std::llround((double)frameTime.target / 1e6) : 33;
-			emscripten_set_main_loop_timing(EM_TIMING_SETTIMEOUT, interval > 0 ? interval : 1);
+			// Runs at the target frame rate, or as often as the browser's timers allow without one
+			emscripten_set_main_loop_timing(EM_TIMING_SETTIMEOUT, (int)std::llround((double)frameTime.target / 1e6));
 		}
 		else
 		{
