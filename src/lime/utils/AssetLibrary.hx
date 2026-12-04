@@ -33,6 +33,7 @@ class AssetLibrary
 	@:noCompletion private var paths = new Map<String, String>();
 	@:noCompletion private var preload = new Map<String, Bool>();
 	@:noCompletion private var promise:Promise<AssetLibrary>;
+	@:noCompletion private var loadAttempt:Int = 0;
 	@:noCompletion private var sizes = new Map<String, Int>();
 	@:noCompletion private var types = new Map<String, AssetType>();
 
@@ -348,6 +349,10 @@ class AssetLibrary
 			promise = new Promise<AssetLibrary>();
 			bytesLoadedCache = new Map();
 
+			// Callbacks from an earlier attempt that failed are ignored, but what they downloaded is kept
+			var attempt = ++loadAttempt;
+			inline function current():Bool return attempt == loadAttempt;
+
 			assetsLoaded = 0;
 			assetsTotal = 1;
 
@@ -372,41 +377,41 @@ class AssetLibrary
 						assetsTotal++;
 
 						var future = loadBytes(id);
-						future.onProgress(load_onProgress.bind(id));
-						future.onError(load_onError.bind(id));
-						future.onComplete(loadBytes_onComplete.bind(id));
+						future.onProgress(function(loaded, total) if (current()) load_onProgress(id, loaded, total));
+						future.onError(function(message) if (current()) load_onError(id, message));
+						future.onComplete(function(value) if (current()) loadBytes_onComplete(id, value));
 
 					case FONT:
 						assetsTotal++;
 
 						var future = loadFont(id);
-						future.onProgress(load_onProgress.bind(id));
-						future.onError(load_onError.bind(id));
-						future.onComplete(loadFont_onComplete.bind(id));
+						future.onProgress(function(loaded, total) if (current()) load_onProgress(id, loaded, total));
+						future.onError(function(message) if (current()) load_onError(id, message));
+						future.onComplete(function(value) if (current()) loadFont_onComplete(id, value));
 
 					case IMAGE:
 						assetsTotal++;
 
 						var future = loadImage(id);
-						future.onProgress(load_onProgress.bind(id));
-						future.onError(load_onError.bind(id));
-						future.onComplete(loadImage_onComplete.bind(id));
+						future.onProgress(function(loaded, total) if (current()) load_onProgress(id, loaded, total));
+						future.onError(function(message) if (current()) load_onError(id, message));
+						future.onComplete(function(value) if (current()) loadImage_onComplete(id, value));
 
 					case MUSIC, SOUND:
 						assetsTotal++;
 
 						var future = loadAudioBuffer(id);
-						future.onProgress(load_onProgress.bind(id));
-						future.onError(loadAudioBuffer_onError.bind(id));
-						future.onComplete(loadAudioBuffer_onComplete.bind(id));
+						future.onProgress(function(loaded, total) if (current()) load_onProgress(id, loaded, total));
+						future.onError(function(message) if (current()) loadAudioBuffer_onError(id, message));
+						future.onComplete(function(buffer) if (current()) loadAudioBuffer_onComplete(id, buffer));
 
 					case TEXT:
 						assetsTotal++;
 
 						var future = loadText(id);
-						future.onProgress(load_onProgress.bind(id));
-						future.onError(load_onError.bind(id));
-						future.onComplete(loadText_onComplete.bind(id));
+						future.onProgress(function(loaded, total) if (current()) load_onProgress(id, loaded, total));
+						future.onError(function(message) if (current()) load_onError(id, message));
+						future.onComplete(function(text) if (current()) loadText_onComplete(id, text));
 
 					default:
 				}
@@ -455,9 +460,50 @@ class AssetLibrary
 		}
 		else
 		{
+			#if emscripten
+			return __download(getPath(id));
+			#else
 			return Bytes.loadFromFile(getPath(id));
+			#end
 		}
 	}
+
+	#if emscripten
+	/**
+		Downloads a file, trying again when the connection drops, as it does when the network changes, or the server fails.
+		There is no time limit, which would fail a large file on a slow connection however well it was going.
+	**/
+	@:noCompletion private static function __download(path:String):Future<Bytes>
+	{
+		var promise = new Promise<Bytes>();
+		var attempt = 0;
+
+		function start():Void
+		{
+			var request = new HTTPRequest<Bytes>();
+			request.timeout = 0;
+
+			request.load(path).onProgress(promise.progress).onComplete(promise.complete).onError(function(error:Dynamic)
+			{
+				var status = request.responseStatus;
+
+				if ((status == 0 || status >= 500) && ++attempt < DOWNLOAD_ATTEMPTS)
+				{
+					haxe.Timer.delay(start, Std.int(Math.min(1000 * Math.pow(2, attempt - 1), 15000)));
+				}
+				else
+				{
+					promise.error(error);
+				}
+			});
+		}
+
+		start();
+		return promise.future;
+	}
+
+	@:noCompletion private static inline var DOWNLOAD_ATTEMPTS:Int = 8;
+	#end
 
 	public function loadFont(id:String):Future<Font>
 	{
@@ -919,13 +965,18 @@ class AssetLibrary
 
 	@:noCompletion private function load_onError(id:String, message:Dynamic):Void
 	{
+		// The next load() tries again, rather than handing back this error, and the rest of this attempt is ignored
+		var failed = promise;
+		promise = null;
+		loadAttempt++;
+
 		if (message != null && message != "")
 		{
-			promise.error("Error loading asset \"" + id + "\": " + Std.string(message));
+			failed.error("Error loading asset \"" + id + "\": " + Std.string(message));
 		}
 		else
 		{
-			promise.error("Error loading asset \"" + id + "\"");
+			failed.error("Error loading asset \"" + id + "\"");
 		}
 	}
 
