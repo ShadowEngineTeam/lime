@@ -44,6 +44,32 @@
 		Module.canvas = document.getElementById ("canvas");
 		Module.setStatus = function (msg) { console.log (msg); };
 
+		// Crashes the game cannot report itself, like a WebAssembly trap or an abort on one of its threads, are shown
+		// in an alert. They are held back a moment, so the errors of a page that is about to reload are not shown.
+		var crashed = false, reloading = false;
+
+		function crash (message)
+		{
+			if (crashed) return;
+			crashed = true;
+
+			setTimeout (function ()
+			{
+				if (!reloading) alert (document.title + " crashed:\n\n" + message);
+			}, 100);
+		}
+
+		function describe (error)
+		{
+			if (error && error.stack) return String (error.stack);
+			if (error && error.message) return String (error.message);
+			return String (error);
+		}
+
+		Module.onAbort = function (what) { crash (describe (what)); };
+		window.addEventListener ("error", function (event) { crash (event.error ? describe (event.error) : event.message); });
+		window.addEventListener ("unhandledrejection", function (event) { crash (describe (event.reason)); });
+
 		// SDL's save folder and the folders in -D lime-web-persist (comma separated) are kept in IndexedDB between visits.
 		// They are read back before main runs, and every change is written back on its own.
 		Module.preRun = [function ()
@@ -257,10 +283,10 @@
 			}
 			else
 			{
-				navigator.serviceWorker.addEventListener ("controllerchange", function () { window.location.reload (); });
+				navigator.serviceWorker.addEventListener ("controllerchange", function () { reloading = true; window.location.reload (); });
 				navigator.serviceWorker.register ("./isolation.js").then (function (registration)
 				{
-					if (registration.active) window.location.reload ();
+					if (registration.active) { reloading = true; window.location.reload (); }
 				}).catch (function (error)
 				{
 					console.error (error);
@@ -288,6 +314,7 @@
 					{
 						var url = new URL (window.location.href);
 						url.searchParams.set ("renderer", "webgl");
+						reloading = true;
 						window.location.replace (url.href);
 					}
 					else
