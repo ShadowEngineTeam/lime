@@ -70,7 +70,7 @@ class FileDialog
 		{
 			if (callback != null)
 			{
-				callback(filelist, filters != null ? filters[filterIndex] : null);
+				callback(filelist, filters != null && filterIndex >= 0 ? filters[filterIndex] : null);
 			}
 		}
 
