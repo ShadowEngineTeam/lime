@@ -55,11 +55,6 @@ void SDL_SYS_ShowFileDialogWithProperties(SDL_FileDialogType type, SDL_DialogFil
                             filter += ", ";
                         }
                         filter += "." + extensions[j];
-                        // Android's picker matches on MIME types and greys out files it cannot map from the extension
-                        var mime = { zip: "application/zip, application/x-zip-compressed" }[extensions[j].toLowerCase()];
-                        if (mime) {
-                            filter += ", " + mime;
-                        }
                     }
                 }
             }
