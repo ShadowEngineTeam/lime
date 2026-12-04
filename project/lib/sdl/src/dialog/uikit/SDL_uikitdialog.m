@@ -27,19 +27,66 @@
 #import <UIKit/UIKit.h>
 #import <UniformTypeIdentifiers/UniformTypeIdentifiers.h>
 
-// Opens files and folders with the system document picker. Files are copied into the app's
-// temporary folder, folders are opened in place and stay accessible while the app runs.
-// Saving has no picker of its own on iOS, so it is not supported.
+/* Files and folders are opened in place, without copying them, and saving exports an empty file to where the user
+   picks. The returned paths lie outside the app's sandbox and stay accessible while the app runs. Files in iCloud
+   are downloaded before the callback runs. The document picker has no title or button labels to set. */
+
+static NSMutableSet *activeDialogs;
+static NSMutableArray<NSURL *> *accessedURLs;
+
 @interface SDL_UIKitDialog : NSObject <UIDocumentPickerDelegate>
 @property(nonatomic) SDL_DialogFileCallback callback;
 @property(nonatomic) void *userdata;
-@property(nonatomic) int filter;
-@property(nonatomic) BOOL folder;
+@property(nonatomic) SDL_FileDialogType type;
+@property(nonatomic) const SDL_DialogFileFilter *filters;
+@property(nonatomic) int nfilters;
+@property(nonatomic, strong) NSURL *exportFolder;
 @end
 
-static NSMutableSet *activeDialogs;
+static bool PatternMatches(const char *pattern, NSString *extension)
+{
+    char *copy = SDL_strdup(pattern);
+    char *state = NULL;
+    bool matches = false;
+
+    if (!copy) {
+        return false;
+    }
+
+    for (char *part = SDL_strtok_r(copy, ";", &state); part && !matches; part = SDL_strtok_r(NULL, ";", &state)) {
+        matches = SDL_strcmp(part, "*") == 0 || [extension caseInsensitiveCompare:[NSString stringWithUTF8String:part]] == NSOrderedSame;
+    }
+
+    SDL_free(copy);
+    return matches;
+}
+
+static void KeepAccess(NSURL *url)
+{
+    if ([url startAccessingSecurityScopedResource]) {
+        if (!accessedURLs) {
+            accessedURLs = [NSMutableArray array];
+        }
+        [accessedURLs addObject:url];
+    }
+}
 
 @implementation SDL_UIKitDialog
+
+- (int)filterForURL:(NSURL *)url
+{
+    if (!self.filters || self.nfilters <= 0) {
+        return -1;
+    }
+
+    for (int i = 0; i < self.nfilters; i++) {
+        if (PatternMatches(self.filters[i].pattern, url.pathExtension)) {
+            return i;
+        }
+    }
+
+    return -1;
+}
 
 - (void)finish:(NSArray<NSURL *> *)urls
 {
@@ -51,18 +98,29 @@ static NSMutableSet *activeDialogs;
         int count = 0;
 
         for (NSURL *url in urls) {
-            if (self.folder) {
-                [url startAccessingSecurityScopedResource];
-            }
-
             const char *path = url.fileSystemRepresentation;
             if (path) {
                 list[count++] = path;
             }
         }
 
-        self.callback(self.userdata, list, count > 0 ? self.filter : -1);
+        self.callback(self.userdata, list, count > 0 ? [self filterForURL:urls.firstObject] : -1);
         SDL_free(list);
+    }
+
+    if (self.exportFolder) {
+        [NSFileManager.defaultManager removeItemAtURL:self.exportFolder error:nil];
+    }
+
+    [activeDialogs removeObject:self];
+}
+
+- (void)fail
+{
+    self.callback(self.userdata, NULL, -1);
+
+    if (self.exportFolder) {
+        [NSFileManager.defaultManager removeItemAtURL:self.exportFolder error:nil];
     }
 
     [activeDialogs removeObject:self];
@@ -70,7 +128,28 @@ static NSMutableSet *activeDialogs;
 
 - (void)documentPicker:(UIDocumentPickerViewController *)controller didPickDocumentsAtURLs:(NSArray<NSURL *> *)urls
 {
-    [self finish:urls];
+    for (NSURL *url in urls) {
+        KeepAccess(url);
+    }
+
+    if (self.type != SDL_FILEDIALOG_OPENFILE) {
+        [self finish:urls];
+        return;
+    }
+
+    // Files kept in iCloud may not be on the device yet: a coordinated read downloads them.
+    dispatch_async(dispatch_get_global_queue(QOS_CLASS_USER_INITIATED, 0), ^{
+        NSFileCoordinator *coordinator = [[NSFileCoordinator alloc] initWithFilePresenter:nil];
+
+        for (NSURL *url in urls) {
+            NSError *error = nil;
+            [coordinator coordinateReadingItemAtURL:url options:NSFileCoordinatorReadingWithoutChanges error:&error byAccessor:^(NSURL *newURL) {}];
+        }
+
+        dispatch_async(dispatch_get_main_queue(), ^{
+            [self finish:urls];
+        });
+    });
 }
 
 - (void)documentPickerWasCancelled:(UIDocumentPickerViewController *)controller
@@ -95,9 +174,8 @@ static void AddFileExtensionTypes(NSMutableArray<UTType *> *types, const char *p
             continue;
         }
 
-        const char *dot = SDL_strrchr(part, '.');
-        UTType *type = [UTType typeWithFilenameExtension:[NSString stringWithUTF8String:dot ? dot + 1 : part]];
-        if (type) {
+        UTType *type = [UTType typeWithFilenameExtension:[NSString stringWithUTF8String:part]];
+        if (type && ![types containsObject:type]) {
             [types addObject:type];
         }
     }
@@ -105,24 +183,54 @@ static void AddFileExtensionTypes(NSMutableArray<UTType *> *types, const char *p
     SDL_free(copy);
 }
 
-static UIViewController *TopViewController(void)
+static NSString *FirstExtension(const SDL_DialogFileFilter *filters, int nfilters)
 {
-    UIWindow *keyWindow = nil;
+    for (int i = 0; filters && i < nfilters; i++) {
+        char *copy = SDL_strdup(filters[i].pattern);
+        char *state = NULL;
 
-    for (UIScene *scene in UIApplication.sharedApplication.connectedScenes) {
-        if (![scene isKindOfClass:[UIWindowScene class]]) {
-            continue;
+        if (!copy) {
+            return nil;
         }
 
-        for (UIWindow *window in ((UIWindowScene *)scene).windows) {
-            if (window.isKeyWindow || !keyWindow) {
-                keyWindow = window;
+        for (char *part = SDL_strtok_r(copy, ";", &state); part; part = SDL_strtok_r(NULL, ";", &state)) {
+            if (SDL_strcmp(part, "*") != 0) {
+                NSString *extension = [NSString stringWithUTF8String:part];
+                SDL_free(copy);
+                return extension;
+            }
+        }
+
+        SDL_free(copy);
+    }
+
+    return nil;
+}
+
+static UIViewController *TopViewController(SDL_Window *window)
+{
+    UIWindow *target = nil;
+
+    if (window) {
+        target = (__bridge UIWindow *)SDL_GetPointerProperty(SDL_GetWindowProperties(window), SDL_PROP_WINDOW_UIKIT_WINDOW_POINTER, NULL);
+    }
+
+    if (!target) {
+        for (UIScene *scene in UIApplication.sharedApplication.connectedScenes) {
+            if (![scene isKindOfClass:[UIWindowScene class]]) {
+                continue;
+            }
+
+            for (UIWindow *candidate in ((UIWindowScene *)scene).windows) {
+                if (candidate.isKeyWindow || !target) {
+                    target = candidate;
+                }
             }
         }
     }
 
-    UIViewController *controller = keyWindow.rootViewController;
-    while (controller.presentedViewController) {
+    UIViewController *controller = target.rootViewController;
+    while (controller.presentedViewController && !controller.presentedViewController.isBeingDismissed) {
         controller = controller.presentedViewController;
     }
 
@@ -133,13 +241,9 @@ void SDL_SYS_ShowFileDialogWithProperties(SDL_FileDialogType type, SDL_DialogFil
 {
     SDL_DialogFileFilter *filters = SDL_GetPointerProperty(props, SDL_PROP_FILE_DIALOG_FILTERS_POINTER, NULL);
     int nfilters = (int)SDL_GetNumberProperty(props, SDL_PROP_FILE_DIALOG_NFILTERS_NUMBER, 0);
+    SDL_Window *window = SDL_GetPointerProperty(props, SDL_PROP_FILE_DIALOG_WINDOW_POINTER, NULL);
+    const char *location = SDL_GetStringProperty(props, SDL_PROP_FILE_DIALOG_LOCATION_STRING, NULL);
     bool allow_many = SDL_GetBooleanProperty(props, SDL_PROP_FILE_DIALOG_MANY_BOOLEAN, false);
-
-    if (type == SDL_FILEDIALOG_SAVEFILE) {
-        SDL_Unsupported();
-        callback(userdata, NULL, -1);
-        return;
-    }
 
     if (filters) {
         const char *msg = validate_filters(filters, nfilters);
@@ -151,43 +255,99 @@ void SDL_SYS_ShowFileDialogWithProperties(SDL_FileDialogType type, SDL_DialogFil
         }
     }
 
-    NSMutableArray<UTType *> *types = [NSMutableArray array];
+    // Where to start: a folder as it is, a file by its folder. Saving takes the file's name too.
+    NSURL *directory = nil;
+    NSString *fileName = nil;
 
-    if (type == SDL_FILEDIALOG_OPENFOLDER) {
-        [types addObject:UTTypeFolder];
-    } else {
-        for (int i = 0; filters && i < nfilters; i++) {
-            AddFileExtensionTypes(types, filters[i].pattern);
-        }
+    if (location && *location) {
+        NSString *path = [NSString stringWithUTF8String:location];
+        BOOL isDirectory = NO;
 
-        if (types.count == 0) {
-            [types addObject:UTTypeItem];
+        if ([NSFileManager.defaultManager fileExistsAtPath:path isDirectory:&isDirectory] && isDirectory) {
+            directory = [NSURL fileURLWithPath:path isDirectory:YES];
+        } else {
+            NSString *parent = path.stringByDeletingLastPathComponent;
+            if (parent.length > 0 && [NSFileManager.defaultManager fileExistsAtPath:parent isDirectory:&isDirectory] && isDirectory) {
+                directory = [NSURL fileURLWithPath:parent isDirectory:YES];
+            }
+            fileName = path.lastPathComponent;
         }
     }
 
     SDL_UIKitDialog *dialog = [[SDL_UIKitDialog alloc] init];
     dialog.callback = callback;
     dialog.userdata = userdata;
-    dialog.filter = (filters && nfilters > 0) ? 0 : -1;
-    dialog.folder = type == SDL_FILEDIALOG_OPENFOLDER;
+    dialog.type = type;
+    dialog.filters = filters;
+    dialog.nfilters = nfilters;
 
+    // UIKit is only used from the main thread, and SDL lets this be called from any.
     dispatch_async(dispatch_get_main_queue(), ^{
-        UIViewController *parent = TopViewController();
-
-        if (!parent) {
-            SDL_SetError("No window to show the file dialog on");
-            callback(userdata, NULL, -1);
-            return;
-        }
-
-        UIDocumentPickerViewController *picker = [[UIDocumentPickerViewController alloc] initForOpeningContentTypes:types asCopy:!dialog.folder];
-        picker.delegate = dialog;
-        picker.allowsMultipleSelection = allow_many ? YES : NO;
-
         if (!activeDialogs) {
             activeDialogs = [NSMutableSet set];
         }
         [activeDialogs addObject:dialog];
+
+        UIDocumentPickerViewController *picker = nil;
+        NSString *name = fileName;
+
+        if (type == SDL_FILEDIALOG_SAVEFILE) {
+            // There is no save picker: an empty file is exported, and the app writes over it where the user put it.
+            if (name.length == 0) {
+                name = @"Untitled";
+            }
+
+            NSString *extension = FirstExtension(filters, nfilters);
+            if (name.pathExtension.length == 0 && extension) {
+                name = [name stringByAppendingPathExtension:extension];
+            }
+
+            NSURL *folder = [NSURL fileURLWithPath:[NSTemporaryDirectory() stringByAppendingPathComponent:NSUUID.UUID.UUIDString] isDirectory:YES];
+            NSURL *file = [folder URLByAppendingPathComponent:name];
+            NSError *error = nil;
+
+            dialog.exportFolder = folder;
+
+            if (![NSFileManager.defaultManager createDirectoryAtURL:folder withIntermediateDirectories:YES attributes:nil error:&error] ||
+                ![[NSData data] writeToURL:file options:0 error:&error]) {
+                SDL_SetError("Could not prepare the file to save: %s", error.localizedDescription.UTF8String);
+                [dialog fail];
+                return;
+            }
+
+            picker = [[UIDocumentPickerViewController alloc] initForExportingURLs:@[ file ] asCopy:NO];
+        } else {
+            NSMutableArray<UTType *> *types = [NSMutableArray array];
+
+            if (type == SDL_FILEDIALOG_OPENFOLDER) {
+                [types addObject:UTTypeFolder];
+            } else {
+                for (int i = 0; filters && i < nfilters; i++) {
+                    AddFileExtensionTypes(types, filters[i].pattern);
+                }
+
+                if (types.count == 0) {
+                    [types addObject:UTTypeItem];
+                }
+            }
+
+            picker = [[UIDocumentPickerViewController alloc] initForOpeningContentTypes:types asCopy:NO];
+            picker.allowsMultipleSelection = allow_many ? YES : NO;
+        }
+
+        picker.delegate = dialog;
+        picker.shouldShowFileExtensions = YES;
+        if (directory) {
+            picker.directoryURL = directory;
+        }
+
+        UIViewController *parent = TopViewController(window);
+
+        if (!parent) {
+            SDL_SetError("No window to show the file dialog on");
+            [dialog fail];
+            return;
+        }
 
         [parent presentViewController:picker animated:YES completion:nil];
     });
