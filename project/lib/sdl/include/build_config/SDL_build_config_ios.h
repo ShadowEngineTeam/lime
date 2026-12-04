@@ -221,7 +221,11 @@
 #define SDL_CAMERA_DRIVER_DUMMY 1
 
 /* Enable dialog subsystem */
+#if defined(SDL_PLATFORM_IOS) && !defined(SDL_PLATFORM_TVOS) && !defined(SDL_PLATFORM_VISIONOS)
+#define SDL_DIALOG_UIKIT 1
+#else
 #define SDL_DIALOG_DUMMY 1
+#endif
 
 /* Enable tray subsystem */
 #define SDL_TRAY_DUMMY 1

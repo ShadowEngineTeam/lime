@@ -188,6 +188,8 @@
 
             <file name="${NATIVE_TOOLKIT_PATH}/sdl/src/dialog/emscripten/SDL_emscriptendialog.c" if="emscripten" />
 
+            <file name="${NATIVE_TOOLKIT_PATH}/sdl/src/dialog/uikit/SDL_uikitdialog.m" if="iphone" />
+
             <file name="${NATIVE_TOOLKIT_PATH}/sdl/src/dialog/dummy/SDL_dummydialog.c" />
 
             <section if="linux">
