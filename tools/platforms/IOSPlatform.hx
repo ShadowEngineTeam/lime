@@ -587,15 +587,17 @@ class IOSPlatform extends PlatformTarget
 
 			if (ictoolPath != null)
 			{
-				for (icn in iconSizes)
+				var exportIcon = function(icn:IconSize):Bool
 				{
+					var output = Path.combine(iconPath, icn.name);
+
 					try
 					{
 						System.runProcess("", ictoolPath, [
 							project.adaptiveIcon.path,
 							"--export-image",
 							"--output-file",
-							Path.combine(iconPath, icn.name),
+							output,
 							"--platform",
 							"iOS",
 							"--rendition",
@@ -608,7 +610,36 @@ class IOSPlatform extends PlatformTarget
 							Std.string(icn.scale),
 						], false, false);
 					}
-					catch (e:Dynamic)
+					catch (e:Dynamic) {}
+
+					return FileSystem.exists(output);
+				}
+
+				var missing:Array<IconSize> = [];
+
+				for (icn in iconSizes)
+				{
+					if (FileSystem.exists(Path.combine(iconPath, icn.name)))
+					{
+						FileSystem.deleteFile(Path.combine(iconPath, icn.name));
+					}
+
+					// ictool now and then exits without writing the image, so each one is tried twice
+					if (!exportIcon(icn) && !exportIcon(icn))
+					{
+						missing.push(icn);
+					}
+				}
+
+				// What ictool still could not export is scaled down from the 1024 pixel marketing icon
+				var marketing = Path.combine(iconPath, "Icon-Marketing.png");
+
+				for (icn in missing)
+				{
+					var size = Math.floor(icn.size * icn.scale);
+
+					if (!FileSystem.exists(marketing)
+						|| !IconHelper.createIcon([new Icon(marketing)], size, size, Path.combine(iconPath, icn.name)))
 					{
 						Log.warn('Failed to generate "${icn.name}" (${icn.size}@${icn.scale}) via ictool');
 					}
