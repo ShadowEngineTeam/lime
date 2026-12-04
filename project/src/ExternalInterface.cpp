@@ -83,6 +83,13 @@ namespace lime
 		delete animationDecoder;
 	}
 
+	void gc_file(value handle)
+	{
+		File *file = (File *)val_data(handle);
+		file->Close();
+		delete file;
+	}
+
 	value allocInt64(int64_t val)
 	{
 		int32_t low = val;
@@ -232,6 +239,56 @@ namespace lime
 
 			file.Close();
 		}
+	}
+
+	value lime_file_open(HxString path, HxString mode)
+	{
+		File *file = new File(hxs_utf8(path, nullptr), hxs_utf8(mode, nullptr));
+
+		if (!file->handle)
+		{
+			delete file;
+			return alloc_null();
+		}
+
+		return CFFIPointer(file, gc_file);
+	}
+
+	int lime_file_read(value handle, value bytes, int position, int length)
+	{
+		File *file = (File *)val_data(handle);
+		Bytes data(bytes);
+
+		if (position < 0 || length < 0 || position > data.length || length > data.length - position)
+		{
+			return -1;
+		}
+
+		return (int)file->Read(data.b + position, length);
+	}
+
+	double lime_file_seek(value handle, double offset, int whence)
+	{
+		File *file = (File *)val_data(handle);
+		return (double)file->Seek((int64_t)offset, whence);
+	}
+
+	double lime_file_tell(value handle)
+	{
+		File *file = (File *)val_data(handle);
+		return (double)file->Tell();
+	}
+
+	double lime_file_get_size(value handle)
+	{
+		File *file = (File *)val_data(handle);
+		return file->handle ? (double)SDL_GetIOSize(file->handle) : -1;
+	}
+
+	void lime_file_close(value handle)
+	{
+		File *file = (File *)val_data(handle);
+		file->Close();
 	}
 
 	double lime_cffi_get_native_pointer(value handle)
@@ -1775,6 +1832,12 @@ namespace lime
 	DEFINE_PRIME2(lime_bytes_read_file);
 	DEFINE_PRIME2v(lime_bytes_write_file);
 	DEFINE_PRIME2v(lime_haxe_resource_init);
+	DEFINE_PRIME2(lime_file_open);
+	DEFINE_PRIME4(lime_file_read);
+	DEFINE_PRIME3(lime_file_seek);
+	DEFINE_PRIME1(lime_file_tell);
+	DEFINE_PRIME1(lime_file_get_size);
+	DEFINE_PRIME1v(lime_file_close);
 	DEFINE_PRIME1(lime_cffi_get_native_pointer);
 	DEFINE_PRIME2v(lime_clipboard_event_manager_register);
 	DEFINE_PRIME0(lime_clipboard_get_text);
