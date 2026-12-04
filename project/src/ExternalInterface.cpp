@@ -588,6 +588,15 @@ namespace lime
 	{
 		File *file = new File(val_string(data), "rb");
 
+		// Read the whole font now, so its file is not held open (and can be deleted) while the font is used
+		if (file->handle)
+		{
+			size_t size = 0;
+			void *memory = SDL_LoadFile_IO(file->handle, &size, true);
+			file->handle = memory ? SDL_IOFromMem(memory, size) : NULL;
+			file->ownedMemory = memory;
+		}
+
 		if (file->handle)
 		{
 			Font *font = new Font(file, 0);
