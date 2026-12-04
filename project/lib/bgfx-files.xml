@@ -93,7 +93,7 @@
 
 			<compilerflag value="-DBGFX_CONFIG_MAX_VERTEX_LAYOUTS=128" />
 			<compilerflag value="-DBGFX_CONFIG_MAX_INDEX_BUFFERS=8192" />
-			<compilerflag value="-DBGFX_CONFIG_MAX_VERTEX_BUFFERS=8192	" />
+			<compilerflag value="-DBGFX_CONFIG_MAX_VERTEX_BUFFERS=8192" />
 			<compilerflag value="-DBGFX_CONFIG_MAX_DYNAMIC_VERTEX_BUFFERS=8192" />
 			<compilerflag value="-DBGFX_CONFIG_MAX_SHADERS=2048" />
 			<compilerflag value="-DBGFX_CONFIG_MAX_TEXTURES=16384" />
@@ -266,7 +266,7 @@
 
 			<compilerflag value="-DBGFX_CONFIG_MAX_VERTEX_LAYOUTS=128" />
 			<compilerflag value="-DBGFX_CONFIG_MAX_INDEX_BUFFERS=8192" />
-			<compilerflag value="-DBGFX_CONFIG_MAX_VERTEX_BUFFERS=8192	" />
+			<compilerflag value="-DBGFX_CONFIG_MAX_VERTEX_BUFFERS=8192" />
 			<compilerflag value="-DBGFX_CONFIG_MAX_DYNAMIC_VERTEX_BUFFERS=8192" />
 			<compilerflag value="-DBGFX_CONFIG_MAX_SHADERS=2048" />
 			<compilerflag value="-DBGFX_CONFIG_MAX_TEXTURES=16384" />
