@@ -3,7 +3,7 @@
 extern "C" const char *hxRunLibrary ();
 extern "C" void hxcpp_set_top_of_stack ();
 
-extern "C" int main (int argc, char *argv[]) {
+int main (int argc, char *argv[]) {
 
 	hxcpp_set_top_of_stack ();
 
