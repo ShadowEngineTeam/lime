@@ -55,6 +55,11 @@ void SDL_SYS_ShowFileDialogWithProperties(SDL_FileDialogType type, SDL_DialogFil
                             filter += ", ";
                         }
                         filter += "." + extensions[j];
+                        // Android's picker matches on MIME types and greys out files it cannot map from the extension
+                        var mime = { zip: "application/zip, application/x-zip-compressed" }[extensions[j].toLowerCase()];
+                        if (mime) {
+                            filter += ", " + mime;
+                        }
                     }
                 }
             }
@@ -132,7 +137,22 @@ void SDL_SYS_ShowFileDialogWithProperties(SDL_FileDialogType type, SDL_DialogFil
             });
         };
 
-        input.click();
+        // Browsers show the picker only while the page has a user activation, which a touch gets when it ends,
+        // not when it starts. Without one, it opens on the next tap, click or key press.
+        if (!navigator.userActivation || navigator.userActivation.isActive) {
+            input.click();
+        } else {
+            var events = (["pointerup", "touchend", "click", "keydown"]);
+            var open = function() {
+                for (var i = 0; i < events.length; ++i) {
+                    document.removeEventListener(events[i], open, true);
+                }
+                input.click();
+            };
+            for (var i = 0; i < events.length; ++i) {
+                document.addEventListener(events[i], open, true);
+            }
+        }
     }, callback, userdata, filters, nfilters, allow_many);
     /* *INDENT-ON* */ // clang-format on
 }
