@@ -46,7 +46,7 @@ namespace lime
 #ifdef IPHONE
 		static void HandleAppAnimationCallback(void *userdata);
 #endif
-#ifdef EMSCRIPTEN
+#ifdef __EMSCRIPTEN__
 		static void HandleMainLoop();
 #endif
 

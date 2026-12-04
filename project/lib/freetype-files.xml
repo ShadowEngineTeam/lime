@@ -12,6 +12,9 @@
 
 		<compilerflag value="-I${NATIVE_TOOLKIT_PATH}/freetype/include" />
 
+		<!-- FreeType's setjmp validators keep their cursors volatile, which emscripten's Clang warns of in its read macros -->
+		<compilerflag value="-Wno-unsequenced-volatile" if="emscripten" />
+
 		<section>
 
 			<compilerflag value="-DHAVE_STDARG_H" />

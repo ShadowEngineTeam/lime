@@ -134,7 +134,7 @@ namespace bx
 #endif // BX_PLATFORM_
 		}
 
-		uint64_t s_nextTlsId = 0;
+		alignas(8) uint64_t s_nextTlsId = 0;
 
 #if BX_PLATFORM_ANDROID || BX_PLATFORM_LINUX
 		struct TlsHeapCache

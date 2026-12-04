@@ -299,6 +299,17 @@
 
 	<files id="native-toolkit-bgfx-3rdparty" cxx_standard="20">
 
+		<!-- glslang, spirv-cross and spirv-tools are written for C++11 and built here as C++20 -->
+		<section unless="isMsvc">
+			<compilerflag value="-Wno-deprecated-this-capture" />
+			<compilerflag value="-Wno-deprecated-enum-enum-conversion" />
+			<!-- libstdc++ 12's std::stable_sort calls its own deprecated get_temporary_buffer -->
+			<compilerflag value="-Wno-deprecated-declarations" if="linux" />
+		</section>
+
+		<!-- The 64-bit branch of an if constexpr in glslang's SpvBuilder.h, which 32-bit builds never take -->
+		<compilerflag value="/wd4293" if="isMsvc" />
+
 		<section>
 
 			<compilerflag value="-I${NATIVE_TOOLKIT_PATH}/bgfx/3rdparty" />

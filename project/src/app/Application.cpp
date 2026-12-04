@@ -26,7 +26,7 @@
 #include <unistd.h>
 #endif
 
-#ifdef EMSCRIPTEN
+#ifdef __EMSCRIPTEN__
 #include <emscripten.h>
 #include <hx/CFFI.h>
 #endif
@@ -205,7 +205,7 @@ namespace lime
 	{
 		Init();
 
-#if defined(EMSCRIPTEN)
+#if defined(__EMSCRIPTEN__)
 
 		// The browser owns the loop, so update on every animation frame and return
 		emscripten_set_main_loop(HandleMainLoop, 0, false);
@@ -895,7 +895,7 @@ namespace lime
 		frameTime.frame = frameTime.current - frameTime.previous;
 		frameTime.previous = frameTime.current;
 
-#if !defined(IPHONE) && !defined(EMSCRIPTEN)
+#if !defined(IPHONE) && !defined(__EMSCRIPTEN__)
 		// If the frame was faster than the target frame time, delay to cap FPS
 		if (frameTime.frame < frameTime.target)
 		{
@@ -1053,7 +1053,7 @@ namespace lime
 	}
 #endif
 
-#ifdef EMSCRIPTEN
+#ifdef __EMSCRIPTEN__
 	void Application::HandleMainLoop()
 	{
 		// Animation frames start from a new stack, so the GC has to scan up to here
