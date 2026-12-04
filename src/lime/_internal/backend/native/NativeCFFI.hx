@@ -24,6 +24,12 @@ class NativeCFFI
 	private static final lime_bytes_get_data_pointer_offset = Prime.load("lime", "lime_bytes_get_data_pointer_offset", "oid");
 	private static final lime_bytes_read_file = Prime.load("lime", "lime_bytes_read_file", "soi");
 	private static final lime_bytes_write_file = Prime.load("lime", "lime_bytes_write_file", "sov");
+	private static final lime_file_open = Prime.load("lime", "lime_file_open", "sso");
+	private static final lime_file_read = Prime.load("lime", "lime_file_read", "ooiii");
+	private static final lime_file_seek = Prime.load("lime", "lime_file_seek", "odid");
+	private static final lime_file_tell = Prime.load("lime", "lime_file_tell", "od");
+	private static final lime_file_get_size = Prime.load("lime", "lime_file_get_size", "od");
+	private static final lime_file_close = Prime.load("lime", "lime_file_close", "ov");
 	private static final lime_haxe_resource_init = Prime.load("lime", "lime_haxe_resource_init", "oov");
 	private static final lime_cffi_get_native_pointer = Prime.load("lime", "lime_cffi_get_native_pointer", "od");
 	private static final lime_clipboard_event_manager_register = Prime.load("lime", "lime_clipboard_event_manager_register", "oov");
@@ -192,6 +198,12 @@ class NativeCFFI
 	private static final lime_bytes_get_data_pointer_offset = CFFI.load("lime", "lime_bytes_get_data_pointer_offset", 2);
 	private static final lime_bytes_read_file = CFFI.load("lime", "lime_bytes_read_file", 2);
 	private static final lime_bytes_write_file = CFFI.load("lime", "lime_bytes_write_file", 2);
+	private static final lime_file_open = CFFI.load("lime", "lime_file_open", 2);
+	private static final lime_file_read = CFFI.load("lime", "lime_file_read", 4);
+	private static final lime_file_seek = CFFI.load("lime", "lime_file_seek", 3);
+	private static final lime_file_tell = CFFI.load("lime", "lime_file_tell", 1);
+	private static final lime_file_get_size = CFFI.load("lime", "lime_file_get_size", 1);
+	private static final lime_file_close = CFFI.load("lime", "lime_file_close", 1);
 	private static final lime_haxe_resource_init = CFFI.load("lime", "lime_haxe_resource_init", 2);
 	private static final lime_cffi_get_native_pointer = CFFI.load("lime", "lime_cffi_get_native_pointer", 1);
 	private static final lime_clipboard_event_manager_register = CFFI.load("lime", "lime_clipboard_event_manager_register", 2);

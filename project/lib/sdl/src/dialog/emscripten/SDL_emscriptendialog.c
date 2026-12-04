@@ -120,7 +120,7 @@ void SDL_SYS_ShowFileDialogWithProperties(SDL_FileDialogType type, SDL_DialogFil
 
                     FS.mkdir(fs_dialogdir);
                     var stream = FS.open(fs_filepath, "w");
-                    FS.write(stream, uint8_array, 0, uint8_array.length, 0);
+                    FS.write(stream, uint8_array, 0, uint8_array.length, 0, true);
                     FS.close(stream);
                     HEAP32[(c_fs_filepath_arr >> 2) + i] = c_fs_filepath;
                 }
