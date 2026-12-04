@@ -56,6 +56,11 @@ namespace lime
 	std::atomic<bool> active = false;
 	std::atomic<bool> background = false;
 
+#ifdef __EMSCRIPTEN__
+	// Browsers stop animation frames in a hidden tab, so a timer runs the loop until it is shown again
+	bool pageHidden = false;
+#endif
+
 	SDL_SensorID accelerometerSensorID = -1;
 	SDL_Sensor *accelerometerSensor = nullptr;
 
@@ -333,10 +338,22 @@ namespace lime
 				ProcessTextEvent(event);
 				break;
 
-			case SDL_EVENT_WINDOW_MOUSE_ENTER:
-			case SDL_EVENT_WINDOW_MOUSE_LEAVE:
+#ifdef __EMSCRIPTEN__
 			case SDL_EVENT_WINDOW_SHOWN:
 			case SDL_EVENT_WINDOW_HIDDEN:
+
+				pageHidden = event->type == SDL_EVENT_WINDOW_HIDDEN;
+				UpdateMainLoopTiming();
+				ProcessWindowEvent(event);
+				break;
+#endif
+
+			case SDL_EVENT_WINDOW_MOUSE_ENTER:
+			case SDL_EVENT_WINDOW_MOUSE_LEAVE:
+#ifndef __EMSCRIPTEN__
+			case SDL_EVENT_WINDOW_SHOWN:
+			case SDL_EVENT_WINDOW_HIDDEN:
+#endif
 			case SDL_EVENT_WINDOW_FOCUS_GAINED:
 			case SDL_EVENT_WINDOW_FOCUS_LOST:
 			case SDL_EVENT_WINDOW_MAXIMIZED:
@@ -868,6 +885,11 @@ namespace lime
 	{
 		frameTime.target = frameRate < 1 ? 0 : (Uint64)std::llround(1e9 / frameRate);
 
+#ifdef __EMSCRIPTEN__
+		if (pageHidden)
+			UpdateMainLoopTiming();
+#endif
+
 #ifdef IPHONE
 		if (currentWindow)
 		{
@@ -1069,7 +1091,7 @@ namespace lime
 		Uint64 interval = lastCallback > 0 ? now - lastCallback : 0;
 		lastCallback = now;
 
-		if (frameTime.target > 0)
+		if (frameTime.target > 0 && !pageHidden)
 		{
 			if (now + interval / 2 < nextFrame)
 				return;
@@ -1081,6 +1103,20 @@ namespace lime
 		{
 			emscripten_cancel_main_loop();
 			currentApplication->Quit();
+		}
+	}
+
+	void Application::UpdateMainLoopTiming()
+	{
+		if (pageHidden)
+		{
+			// Runs at the target frame rate, or 30 frames per second without one
+			int interval = frameTime.target > 0 ? (int)std::llround((double)frameTime.target / 1e6) : 33;
+			emscripten_set_main_loop_timing(EM_TIMING_SETTIMEOUT, interval > 0 ? interval : 1);
+		}
+		else
+		{
+			emscripten_set_main_loop_timing(EM_TIMING_RAF, 1);
 		}
 	}
 #endif

@@ -48,6 +48,7 @@ namespace lime
 #endif
 #ifdef __EMSCRIPTEN__
 		static void HandleMainLoop();
+		static void UpdateMainLoopTiming();
 #endif
 
 		static Application *currentApplication;
