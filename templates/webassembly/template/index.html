@@ -304,28 +304,25 @@
 
 				if (!response.headers.get ("Content-Encoding")) total = +response.headers.get ("Content-Length") || 0;
 
-				var reader = response.body.getReader ();
-				var stream = new ReadableStream ({
-					pull: function (controller)
+				// The progress is counted on a copy, as the browser keeps the compiled code only for the response itself
+				var reader = response.clone ().body.getReader ();
+				(function count ()
+				{
+					reader.read ().then (function (result)
 					{
-						return reader.read ().then (function (result)
+						if (result.done)
 						{
-							if (result.done)
-							{
-								if (showing) setLoading ("Compiling WASM...", null);
-								controller.close ();
-								return;
-							}
+							if (showing && !finished) setLoading ("Compiling WASM...", null);
+							return;
+						}
 
-							loaded += result.value.length;
-							update ();
-							controller.enqueue (result.value);
-						});
-					},
-					cancel: function (reason) { return reader.cancel (reason); }
-				});
+						loaded += result.value.length;
+						if (!finished) update ();
+						count ();
+					}, function () {});
+				}) ();
 
-				return WebAssembly.instantiateStreaming (new Response (stream, { headers: { "Content-Type": "application/wasm" } }), imports);
+				return WebAssembly.instantiateStreaming (response, imports);
 			}).then (function (result)
 			{
 				finished = true;
