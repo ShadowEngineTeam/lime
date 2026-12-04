@@ -10,7 +10,7 @@
 
 		<compilerflag value="-DOPUS_BUILD" />
 		<compilerflag value="-DUSE_ALLOCA" />
-		<compilerflag value="-DHAVE_LRINTF" if="HXCPP_ARMV7" />
+		<compilerflag value="-DHAVE_LRINTF" />
 
 		<section>
 

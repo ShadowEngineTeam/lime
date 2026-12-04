@@ -26,7 +26,7 @@
 #include <utils/HaxeResource.h>
 #include <vector>
 
-#if defined(EMSCRIPTEN)
+#if defined(__EMSCRIPTEN__)
 #include <emscripten.h>
 #include <webgpu/webgpu.h>
 #endif
@@ -1127,7 +1127,7 @@ namespace lime
 		options.platform = bx::String(bx::StringView("osx"));
 #elif defined(HX_WINDOWS)
 		options.platform = bx::String(bx::StringView("windows"));
-#elif defined(EMSCRIPTEN)
+#elif defined(__EMSCRIPTEN__)
 		options.platform = bx::String(bx::StringView("asm.js"));
 #endif
 
@@ -2271,7 +2271,7 @@ namespace lime
 			{"opengl", bgfx::RendererType::OpenGL},
 			{"opengles", bgfx::RendererType::OpenGLES},
 			{"webgpu", bgfx::RendererType::WebGPU},
-#if defined(EMSCRIPTEN)
+#if defined(__EMSCRIPTEN__)
 			// bgfx runs WebGL 2 as its OpenGL ES renderer
 			{"webgl", bgfx::RendererType::OpenGLES},
 			{"webgl2", bgfx::RendererType::OpenGLES},
@@ -2302,7 +2302,7 @@ namespace lime
 
 		// bgfx's OpenGL names carry a version ("OpenGL 4.3"), and where it builds one GL renderer both share it
 		if (rendererType == bgfx::RendererType::OpenGL) return "OpenGL";
-#if defined(EMSCRIPTEN)
+#if defined(__EMSCRIPTEN__)
 		if (rendererType == bgfx::RendererType::OpenGLES) return "WebGL 2";
 #else
 		if (rendererType == bgfx::RendererType::OpenGLES) return "OpenGL ES";
@@ -2467,7 +2467,7 @@ namespace lime
 
 		return SDL_GetPointerProperty(props, SDL_PROP_WINDOW_WIN32_HWND_POINTER, NULL);
 
-#elif defined(EMSCRIPTEN)
+#elif defined(__EMSCRIPTEN__)
 
 		// bgfx takes the canvas selector, "#canvas"
 		return (void *)SDL_GetStringProperty(props, SDL_PROP_WINDOW_EMSCRIPTEN_CANVAS_ID_STRING, "#canvas");
@@ -2574,7 +2574,7 @@ namespace lime
 		init.platformData.type = getNativeWindowHandleType(sdlWindow);
 		init.reset |= BGFX_RESET_FLIP_AFTER_RENDER;
 
-#if defined(EMSCRIPTEN)
+#if defined(__EMSCRIPTEN__)
 		// The page creates the WebGPU device, as waiting for one here would need Asyncify
 		if (rendererType == bgfx::RendererType::WebGPU)
 		{
@@ -2626,7 +2626,7 @@ namespace lime
 			return false;
 		}
 
-#if !defined(EMSCRIPTEN)
+#if !defined(__EMSCRIPTEN__)
 		// A browser does not let the page choose its device, and a machine without a GPU only has a
 		// software one (SwiftShader), which is better than no renderer
 		if (!software && isSoftwareDevice())

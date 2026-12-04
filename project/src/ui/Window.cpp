@@ -10,7 +10,7 @@
 #include <ui/Window.h>
 #include <vector>
 
-#if defined(EMSCRIPTEN)
+#if defined(__EMSCRIPTEN__)
 #include <emscripten.h>
 #endif
 
@@ -25,7 +25,7 @@ namespace lime
 		std::vector<std::string> entries;
 		const char *table = SDL_GetHint("SDL_LIME_BGFX_RENDERER");
 
-#if defined(EMSCRIPTEN)
+#if defined(__EMSCRIPTEN__)
 		// There is no environment to set the hint in on the web, so the page can name the renderers as well,
 		// with Module.limeRenderer or ?renderer=webgl in its address. The hint still wins when it is set
 		std::string pageTable;
@@ -100,7 +100,7 @@ namespace lime
 		if (flags & WINDOW_FLAG_RESIZABLE)
 		{
 			sdlWindowFlags |= SDL_WINDOW_RESIZABLE;
-#if defined(EMSCRIPTEN)
+#if defined(__EMSCRIPTEN__)
 			sdlWindowFlags |= SDL_WINDOW_FILL_DOCUMENT;
 #endif
 		}
@@ -165,7 +165,7 @@ namespace lime
 		// then Mesa's llvmpipe on OpenGL
 		auto addSoftware = [&choices]()
 		{
-#if !defined(__APPLE__) && !defined(EMSCRIPTEN)
+#if !defined(__APPLE__) && !defined(__EMSCRIPTEN__)
 #if defined(HX_WINDOWS)
 			choices.push_back({BGFXBindings::GetRendererType("d3d11"), "software (d3d11)", true});
 #endif
@@ -195,7 +195,7 @@ namespace lime
 
 		if (!fromTable)
 		{
-#if defined(EMSCRIPTEN)
+#if defined(__EMSCRIPTEN__)
 			choices.push_back({BGFXBindings::GetRendererType("webgpu"), "webgpu", false});
 			choices.push_back({BGFXBindings::GetRendererType("webgl"), "webgl", false});
 #elif defined(__APPLE__)

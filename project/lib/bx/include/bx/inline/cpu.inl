@@ -76,6 +76,28 @@ extern "C" void* _InterlockedCompareExchangePointer(void* volatile* _ptr, void* 
 
 namespace bx
 {
+#if !BX_COMPILER_MSVC
+	// 64-bit values are only 4-byte aligned on 32-bit x86, but atomics need them naturally aligned. Saying so
+	// keeps the operations inline instead of calls into libatomic.
+	template<typename Ty>
+	struct AtomicNatural
+	{
+		typedef Ty __attribute__( (aligned(sizeof(Ty) ) ) ) Type;
+	};
+
+	template<typename Ty>
+	inline volatile typename AtomicNatural<Ty>::Type* atomicNatural(volatile Ty* _ptr)
+	{
+		return (volatile typename AtomicNatural<Ty>::Type*)_ptr;
+	}
+
+	template<typename Ty>
+	inline const volatile typename AtomicNatural<Ty>::Type* atomicNatural(const volatile Ty* _ptr)
+	{
+		return (const volatile typename AtomicNatural<Ty>::Type*)_ptr;
+	}
+#endif // !BX_COMPILER_MSVC
+
 	inline void readBarrier()
 	{
 #if BX_COMPILER_MSVC
@@ -122,7 +144,7 @@ namespace bx
 #if BX_COMPILER_MSVC
 		return int32_t(_InterlockedCompareExchange( (volatile long*)(_ptr), long(_new), long(_old) ) );
 #else
-		return __sync_val_compare_and_swap( (volatile int32_t*)_ptr, _old, _new);
+		return __sync_val_compare_and_swap( atomicNatural((volatile int32_t*)_ptr), _old, _new);
 #endif // BX_COMPILER_*
 	}
 
@@ -132,7 +154,7 @@ namespace bx
 #if BX_COMPILER_MSVC
 		return uint32_t(_InterlockedCompareExchange( (volatile long*)(_ptr), long(_new), long(_old) ) );
 #else
-		return __sync_val_compare_and_swap( (volatile int32_t*)_ptr, _old, _new);
+		return __sync_val_compare_and_swap( atomicNatural((volatile int32_t*)_ptr), _old, _new);
 #endif // BX_COMPILER_*
 	}
 
@@ -142,7 +164,7 @@ namespace bx
 #if BX_COMPILER_MSVC
 		return _InterlockedCompareExchange64(_ptr, _new, _old);
 #else
-		return __sync_val_compare_and_swap( (volatile int64_t*)_ptr, _old, _new);
+		return __sync_val_compare_and_swap( atomicNatural((volatile int64_t*)_ptr), _old, _new);
 #endif // BX_COMPILER_*
 	}
 
@@ -152,7 +174,7 @@ namespace bx
 #if BX_COMPILER_MSVC
 		return uint64_t(_InterlockedCompareExchange64( (volatile int64_t*)(_ptr), int64_t(_new), int64_t(_old) ) );
 #else
-		return __sync_val_compare_and_swap( (volatile int64_t*)_ptr, _old, _new);
+		return __sync_val_compare_and_swap( atomicNatural((volatile int64_t*)_ptr), _old, _new);
 #endif // BX_COMPILER_*
 	}
 
@@ -162,7 +184,7 @@ namespace bx
 #if BX_COMPILER_MSVC
 		return _InterlockedExchangeAdd( (volatile long*)_ptr, _add);
 #else
-		return __sync_fetch_and_add(_ptr, _add);
+		return __sync_fetch_and_add(atomicNatural(_ptr), _add);
 #endif // BX_COMPILER_*
 	}
 
@@ -191,7 +213,7 @@ namespace bx
 		return oldVal;
 #	endif
 #else
-		return __sync_fetch_and_add(_ptr, _add);
+		return __sync_fetch_and_add(atomicNatural(_ptr), _add);
 #endif // BX_COMPILER_*
 	}
 
@@ -207,7 +229,7 @@ namespace bx
 #if BX_COMPILER_MSVC
 		return atomicFetchAndAdd(_ptr, _add) + _add;
 #else
-		return __sync_add_and_fetch(_ptr, _add);
+		return __sync_add_and_fetch(atomicNatural(_ptr), _add);
 #endif // BX_COMPILER_*
 	}
 
@@ -217,7 +239,7 @@ namespace bx
 #if BX_COMPILER_MSVC
 		return atomicFetchAndAdd(_ptr, _add) + _add;
 #else
-		return __sync_add_and_fetch(_ptr, _add);
+		return __sync_add_and_fetch(atomicNatural(_ptr), _add);
 #endif // BX_COMPILER_*
 	}
 
@@ -239,7 +261,7 @@ namespace bx
 #if BX_COMPILER_MSVC
 		return atomicFetchAndAdd(_ptr, -_sub);
 #else
-		return __sync_fetch_and_sub(_ptr, _sub);
+		return __sync_fetch_and_sub(atomicNatural(_ptr), _sub);
 #endif // BX_COMPILER_*
 	}
 
@@ -249,7 +271,7 @@ namespace bx
 #if BX_COMPILER_MSVC
 		return atomicFetchAndAdd(_ptr, -_sub);
 #else
-		return __sync_fetch_and_sub(_ptr, _sub);
+		return __sync_fetch_and_sub(atomicNatural(_ptr), _sub);
 #endif // BX_COMPILER_*
 	}
 
@@ -271,7 +293,7 @@ namespace bx
 #if BX_COMPILER_MSVC
 		return atomicFetchAndAdd(_ptr, -_sub) - _sub;
 #else
-		return __sync_sub_and_fetch(_ptr, _sub);
+		return __sync_sub_and_fetch(atomicNatural(_ptr), _sub);
 #endif // BX_COMPILER_*
 	}
 
@@ -281,7 +303,7 @@ namespace bx
 #if BX_COMPILER_MSVC
 		return atomicFetchAndAdd(_ptr, -_sub) - _sub;
 #else
-		return __sync_sub_and_fetch(_ptr, _sub);
+		return __sync_sub_and_fetch(atomicNatural(_ptr), _sub);
 #endif // BX_COMPILER_*
 	}
 
@@ -362,7 +384,7 @@ namespace bx
 #if BX_COMPILER_MSVC
 		return _InterlockedExchangePointer(_ptr, _new);
 #else
-		return __sync_lock_test_and_set(_ptr, _new);
+		return __sync_lock_test_and_set(atomicNatural(_ptr), _new);
 #endif // BX_COMPILER_*
 	}
 
@@ -374,7 +396,7 @@ namespace bx
 #if BX_COMPILER_MSVC
 		return *_ptr;
 #else
-		return __atomic_load_n(_ptr, __ATOMIC_SEQ_CST);
+		return __atomic_load_n(atomicNatural(_ptr), __ATOMIC_SEQ_CST);
 #endif // BX_COMPILER_*
 	}
 
@@ -388,7 +410,7 @@ namespace bx
 		// AMD Zen 4.
 		atomicExchange(_ptr, _value);
 #else
-		__atomic_store_n(_ptr, _value, __ATOMIC_SEQ_CST);
+		__atomic_store_n(atomicNatural(_ptr), _value, __ATOMIC_SEQ_CST);
 #endif // BX_COMPILER_*
 	}
 
@@ -400,7 +422,7 @@ namespace bx
 #if BX_COMPILER_MSVC
 		*_ptr = _value;
 #else
-		__atomic_store_n(_ptr, _value, __ATOMIC_RELAXED);
+		__atomic_store_n(atomicNatural(_ptr), _value, __ATOMIC_RELAXED);
 #endif // BX_COMPILER_*
 	}
 
@@ -432,7 +454,7 @@ namespace bx
 			return Ty(_InterlockedExchange( (volatile long*)_ptr, long(_new) ) );
 		}
 #else
-		return __atomic_exchange_n(_ptr, _new, __ATOMIC_SEQ_CST);
+		return __atomic_exchange_n(atomicNatural(_ptr), _new, __ATOMIC_SEQ_CST);
 #endif // BX_COMPILER_*
 	}
 
@@ -441,7 +463,7 @@ namespace bx
 #if BX_COMPILER_MSVC
 		return uintptr_t(_InterlockedCompareExchangePointer( (void* volatile*)_ptr, (void*)_new, (void*)_old) );
 #else
-		return __sync_val_compare_and_swap(_ptr, _old, _new);
+		return __sync_val_compare_and_swap(atomicNatural(_ptr), _old, _new);
 #endif // BX_COMPILER_*
 	}
 

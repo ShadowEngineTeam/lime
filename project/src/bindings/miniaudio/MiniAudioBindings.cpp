@@ -25,7 +25,7 @@
 // sdk < 30 -> opensl, otherwise aaudio
 #define MA_AAUDIO_MIN_ANDROID_SDK_VERSION 30
 #endif
-#ifdef EMSCRIPTEN
+#ifdef __EMSCRIPTEN__
 #define MA_ENABLE_AUDIO_WORKLETS
 #include <emscripten/threading.h>
 #endif
@@ -112,7 +112,7 @@ namespace lime
 		ma_log_job_free(job);
 	}
 
-#ifdef EMSCRIPTEN
+#ifdef __EMSCRIPTEN__
 	static void ma_main_thread_job_run_posted(int callback, int data)
 	{
 		((SDL_MainThreadCallback)(intptr_t)callback)((void *)(intptr_t)data);
@@ -122,7 +122,7 @@ namespace lime
 	// Haxe is only called on the main thread. SDL can't reach it from an audio worklet, so the job is posted from there
 	static bool ma_run_on_main_thread(SDL_MainThreadCallback callback, void *data)
 	{
-#ifdef EMSCRIPTEN
+#ifdef __EMSCRIPTEN__
 		if (emscripten_current_thread_is_audio_worklet())
 		{
 			emscripten_audio_worklet_post_function_vii(EMSCRIPTEN_AUDIO_MAIN_THREAD, ma_main_thread_job_run_posted, (int)(intptr_t)callback, (int)(intptr_t)data);
@@ -1788,7 +1788,7 @@ namespace lime
 #elif defined(IPHONE) || defined(HX_MACOS)
 				// "sdl3,null" in alconfig (SDL3 uses coreaudio)
 				ma_device_backend_coreaudio,
-#elif defined(EMSCRIPTEN)
+#elif defined(__EMSCRIPTEN__)
 				ma_device_backend_webaudio,
 #elif defined(__linux__)
 				// "pipewire,pulse,alsa,jack,oss"
