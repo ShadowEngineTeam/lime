@@ -38,6 +38,7 @@ jobs:
         # with:
           # name: Mac-NDLL
           # path: |
+            # templates/bin/alias/Mac/
             # ndll/Mac/
             # !**/.gitignore
             # lime.png
