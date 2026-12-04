@@ -488,7 +488,11 @@
 #define SDL_CAMERA_DRIVER_COREMEDIA 1 /**< Core Media camera driver (not on tvOS/visionOS) */
 #endif
 
+#if !defined(SDL_PLATFORM_TVOS) && !defined(SDL_PLATFORM_VISIONOS)
+#define SDL_DIALOG_UIKIT 1	   /**< UIKit document picker (not on tvOS/visionOS) */
+#else
 #define SDL_DIALOG_DUMMY 1	   /**< Dummy dialog driver (no native support) */
+#endif
 #define SDL_FILESYSTEM_COCOA 1 /**< Cocoa filesystem operations */
 #define SDL_HAPTIC_DUMMY 1	   /**< Dummy haptic driver (no native support) */
 #define SDL_JOYSTICK_MFI 1	   /**< MFi controller support */
