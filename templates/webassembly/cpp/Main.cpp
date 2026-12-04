@@ -70,7 +70,7 @@ static void *mountStorage (void *data) {
 	while (start < paths.size ()) {
 
 		size_t end = paths.find ('\n', start);
-		if (end == std::string::npos) end = paths.size ();
+		if (end == paths.npos) end = paths.size ();
 		std::string path = paths.substr (start, end - start);
 		start = end + 1;
 
