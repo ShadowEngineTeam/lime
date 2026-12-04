@@ -4,6 +4,7 @@
 
 	<files id="main">
 
+		<compilerflag value="-DLIME_WASMFS" if="HXCPP_WASM_PTHREADS" />
 		<file name="Main.cpp" />
 
 	</files>
@@ -20,8 +21,10 @@
 		<flag value="-sINITIAL_MEMORY=64MB" />
 		<flag value="-sMAXIMUM_MEMORY=4GB" />
 		<flag value="-sEXIT_RUNTIME=0" />
-		<flag value="-sEXPORTED_RUNTIME_METHODS=['FS','IDBFS','addRunDependency','removeRunDependency']" />
-		<flag value="-lidbfs.js" />
+		<flag value="-sWASMFS=1" if="HXCPP_WASM_PTHREADS" />
+		<flag value="-sEXPORTED_RUNTIME_METHODS=['FS','addRunDependency','removeRunDependency']" if="HXCPP_WASM_PTHREADS" />
+		<flag value="-sEXPORTED_RUNTIME_METHODS=['FS','IDBFS','addRunDependency','removeRunDependency']" unless="HXCPP_WASM_PTHREADS" />
+		<flag value="-lidbfs.js" unless="HXCPP_WASM_PTHREADS" />
 		<flag value="--use-port=emdawnwebgpu" />
 		<flag value="-sMIN_WEBGL_VERSION=2" />
 		<flag value="-sMAX_WEBGL_VERSION=2" />

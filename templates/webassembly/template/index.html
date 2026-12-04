@@ -71,28 +71,173 @@
 		window.addEventListener ("error", function (event) { crash (event.error ? describe (event.error) : event.message); });
 		window.addEventListener ("unhandledrejection", function (event) { crash (describe (event.reason)); });
 
-		// SDL's save folder and the folders in -D lime-web-persist (comma separated) are kept in IndexedDB between visits.
-		// They are read back before main runs, and every change is written back on its own.
+		// SDL's save folder and the folders in -D lime-web-persist (comma separated) are kept between visits.
+		// With threads they are in the browser's private storage (OPFS), read from disk as they are used.
+		// Without them they are in IndexedDB, read into memory before main runs, and every change is written back on its own.
 		Module.preRun = [function ()
 		{
-			var FS = Module.FS, IDBFS = Module.IDBFS;
 			var paths = ["/libsdl"].concat ("::if SET_LIME_WEB_PERSIST::::SET_LIME_WEB_PERSIST::::end::".split (/[,;]/).map (function (path) { return path.trim (); }).filter (Boolean));
-
-			paths.forEach (function (path)
-			{
-				FS.mkdirTree (path);
-				FS.mount (IDBFS, { autoPersist: true }, path);
-			});
-
-			Module.addRunDependency ("lime-persist");
-			FS.syncfs (true, function (error)
-			{
-				if (error) console.warn ("Could not read saved files", error);
-				Module.removeRunDependency ("lime-persist");
-			});
+			Module.limePersistPaths = paths;
 
 			if (navigator.storage && navigator.storage.persist) navigator.storage.persist ();
+
+			if (Module.IDBFS)
+			{
+				var FS = Module.FS, IDBFS = Module.IDBFS;
+
+				paths.forEach (function (path)
+				{
+					FS.mkdirTree (path);
+					FS.mount (IDBFS, { autoPersist: true }, path);
+				});
+
+				Module.addRunDependency ("lime-persist");
+				FS.syncfs (true, function (error)
+				{
+					if (error) console.warn ("Could not read saved files", error);
+					Module.removeRunDependency ("lime-persist");
+				});
+
+				return;
+			}
+
+			Module.addRunDependency ("lime-persist");
+			prepareStorage (paths).then (function (opfs)
+			{
+				Module.limeOPFS = opfs;
+				Module.removeRunDependency ("lime-persist");
+			});
 		}];
+
+		// Checks OPFS can be used, and moves the files earlier builds kept in IndexedDB into it, a file at a time.
+		// It runs in a worker, as only workers can write OPFS files without a copy of them in memory.
+		function prepareStorage (paths)
+		{
+			var source = "(" + function ()
+			{
+				function request (value)
+				{
+					return new Promise (function (resolve, reject)
+					{
+						value.onsuccess = function () { resolve (value.result); };
+						value.onerror = function () { reject (value.error); };
+					});
+				}
+
+				async function directory (root, parts)
+				{
+					for (var i = 0; i < parts.length; i++) root = await root.getDirectoryHandle (parts[i], { create: true });
+					return root;
+				}
+
+				async function move (root, name)
+				{
+					if (indexedDB.databases && !(await indexedDB.databases ()).some (function (database) { return database.name === name; })) return;
+
+					var created = false;
+					var opening = indexedDB.open (name);
+					opening.onupgradeneeded = function () { created = true; };
+					var database = await request (opening);
+
+					if (!created && database.objectStoreNames.contains ("FILE_DATA"))
+					{
+						var keys = await request (database.transaction ("FILE_DATA").objectStore ("FILE_DATA").getAllKeys ());
+
+						for (var i = 0; i < keys.length; i++)
+						{
+							var entry = await request (database.transaction ("FILE_DATA").objectStore ("FILE_DATA").get (keys[i]));
+							var parts = String (keys[i]).split ("/").filter (Boolean);
+							if (!entry || parts.length == 0) continue;
+
+							if (!entry.contents)
+							{
+								await directory (root, parts);
+								continue;
+							}
+
+							var folder = await directory (root, parts.slice (0, -1));
+							var file = await folder.getFileHandle (parts[parts.length - 1], { create: true });
+							var access = await file.createSyncAccessHandle ();
+							access.truncate (0);
+							access.write (entry.contents, { at: 0 });
+							access.flush ();
+							access.close ();
+						}
+					}
+
+					database.close ();
+					await request (indexedDB.deleteDatabase (name));
+				}
+
+				onmessage = async function (event)
+				{
+					var root;
+
+					try
+					{
+						root = await navigator.storage.getDirectory ();
+						if (typeof FileSystemSyncAccessHandle === "undefined") throw new Error ("No OPFS sync access");
+					}
+					catch (error)
+					{
+						postMessage ({ opfs: false, error: String (error) });
+						return;
+					}
+
+					for (var i = 0; i < event.data.length; i++)
+					{
+						try
+						{
+							await move (root, event.data[i]);
+						}
+						catch (error)
+						{
+							postMessage ({ warning: "Could not move the saved files in " + event.data[i] + ": " + error });
+						}
+					}
+
+					postMessage ({ opfs: true });
+				};
+			} + ") ();";
+
+			return new Promise (function (resolve)
+			{
+				var worker;
+
+				try
+				{
+					worker = new Worker (URL.createObjectURL (new Blob ([source], { type: "text/javascript" })));
+				}
+				catch (error)
+				{
+					console.warn ("Saved files are not kept between visits", error);
+					resolve (false);
+					return;
+				}
+
+				worker.onmessage = function (event)
+				{
+					if (event.data.warning)
+					{
+						console.warn (event.data.warning);
+						return;
+					}
+
+					if (event.data.error) console.warn ("Saved files are not kept between visits", event.data.error);
+					worker.terminate ();
+					resolve (event.data.opfs);
+				};
+
+				worker.onerror = function (event)
+				{
+					console.warn ("Saved files are not kept between visits", event.message);
+					worker.terminate ();
+					resolve (false);
+				};
+
+				worker.postMessage (paths);
+			});
+		}
 
 		var container = document.getElementById ("content");
 		var loadingBox = document.getElementById ("status");
