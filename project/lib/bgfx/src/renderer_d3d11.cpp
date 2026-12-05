@@ -1183,7 +1183,7 @@ namespace bgfx { namespace d3d11
 					m_scd.nwh             = _init.swapChain.nwh;
 					m_scd.ndt             = _init.swapChain.ndt;
 					m_scd.windowed        = true;
-					m_scd.hdr10           = 0 != (_init.swapChain.flags & BGFX_SWAP_CHAIN_HDR10);
+					m_scd.colorSpace      = getColorSpace(_init.swapChain);
 
 					if (NULL != m_scd.nwh)
 					{
@@ -2591,14 +2591,9 @@ namespace bgfx { namespace d3d11
 				| BGFX_RESET_LOW_LATENCY_MASK
 				);
 
-			if (m_mainSwapChain.width              != _swapChain.width
-			||  m_mainSwapChain.height             != _swapChain.height
-			||  m_mainSwapChain.formatColor        != _swapChain.formatColor
-			||  m_mainSwapChain.formatDepthStencil != _swapChain.formatDepthStencil
-			||  m_mainSwapChain.nwh                != _swapChain.nwh
-			||  m_mainSwapChain.ndt                != _swapChain.ndt
-			||  m_mainSwapChain.flags              != _swapChain.flags
-			|| (m_reset&maskFlags)   != (_reset&maskFlags)
+			if (false
+			||  m_mainSwapChain    != _swapChain
+			|| (m_reset&maskFlags) != (_reset&maskFlags)
 			   )
 			{
 				uint32_t flags = _reset & (~BGFX_RESET_INTERNAL_FORCE);
@@ -2625,7 +2620,7 @@ namespace bgfx { namespace d3d11
 				m_scd.height = _swapChain.height;
 				// see comment in init() about why we don't worry about BGFX_RESET_SRGB_BACKBUFFER here
 				m_scd.format = s_textureFormat[_swapChain.formatColor].m_fmt;
-				m_scd.hdr10  = 0 != (_swapChain.flags & BGFX_SWAP_CHAIN_HDR10);
+				m_scd.colorSpace = getColorSpace(_swapChain);
 				m_scd.alphaMode = (_swapChain.flags & BGFX_SWAP_CHAIN_TRANSPARENT_BACKBUFFER)
 					? DXGI_ALPHA_MODE_PREMULTIPLIED
 					: DXGI_ALPHA_MODE_IGNORE
@@ -3238,7 +3233,7 @@ namespace bgfx { namespace d3d11
 			{
 				uint32_t cull = (_state&BGFX_STATE_CULL_MASK)>>BGFX_STATE_CULL_SHIFT;
 
-#if BX_PLATFORM_WINDOWS
+#if BX_PLATFORM_LINUX || BX_PLATFORM_WINDOWS || BX_PLATFORM_WINRT
 				if (m_deviceInterfaceVersion >= 3)
 				{
 					D3D11_RASTERIZER_DESC2 desc;
@@ -3262,12 +3257,12 @@ namespace bgfx { namespace d3d11
 					DX_CHECK(device3->CreateRasterizerState2(&desc, reinterpret_cast<ID3D11RasterizerState2**>(&rs) ) );
 				}
 				else
-#endif // BX_PLATFORM_WINDOWS
+#endif // BX_PLATFORM_LINUX || BX_PLATFORM_WINDOWS || BX_PLATFORM_WINRT
 				{
 					D3D11_RASTERIZER_DESC desc;
 					desc.FillMode = _wireframe ? D3D11_FILL_WIREFRAME : D3D11_FILL_SOLID;
 					desc.CullMode = s_cullMode[cull];
-					desc.FrontCounterClockwise = false;
+					desc.FrontCounterClockwise = !!(_state&BGFX_STATE_FRONT_CCW);
 					desc.DepthBias             = _depthBias;
 					desc.DepthBiasClamp        = _clamp;
 					desc.SlopeScaledDepthBias  = _slopeScale;
@@ -6190,7 +6185,7 @@ namespace bgfx { namespace d3d11
 		scd.nwh        = m_desc.nwh;
 		scd.ndt        = m_desc.ndt;
 		scd.sampleDesc = s_msaa[(m_desc.flags&BGFX_SWAP_CHAIN_MSAA_MASK)>>BGFX_SWAP_CHAIN_MSAA_SHIFT];
-		scd.hdr10      = 0 != (m_desc.flags & BGFX_SWAP_CHAIN_HDR10);
+		scd.colorSpace = getColorSpace(m_desc);
 		scd.alphaMode  = (m_desc.flags & BGFX_SWAP_CHAIN_TRANSPARENT_BACKBUFFER)
 			? DXGI_ALPHA_MODE_PREMULTIPLIED
 			: DXGI_ALPHA_MODE_IGNORE

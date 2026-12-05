@@ -1156,6 +1156,30 @@ namespace bgfx { namespace gl
 		return 0;
 	}
 
+	static uint32_t getGLVersion(const bx::StringView& _str, const bx::StringView& _prefix)
+	{
+		const bx::StringView prefix = bx::strFind(_str, _prefix);
+
+		if (prefix.isEmpty() )
+		{
+			return 0;
+		}
+
+		bx::Scanner scanner(bx::StringView(prefix.getTerm(), _str.getTerm() ) );
+
+		uint32_t major = 0;
+		uint32_t minor = 0;
+
+		if (!bx::fromString(&major, scanner.acceptWhile(bx::isNumeric) )
+		||  scanner.accept('.').isEmpty()
+		||  !bx::fromString(&minor, scanner.accept(bx::isNumeric) ) )
+		{
+			return 0;
+		}
+
+		return major*10 + minor;
+	}
+
 	void dumpExtensions(const char* _extensions)
 	{
 		if (NULL != _extensions)
@@ -2322,6 +2346,7 @@ namespace bgfx { namespace gl
 			, m_textureSwizzleSupport(false)
 			, m_timerQuerySupport(false)
 			, m_essl310Support(false)
+			, m_gles31Support(BX_ENABLED(BGFX_CONFIG_RENDERER_OPENGLES >= 31) )
 			, m_occlusionQuerySupport(false)
 			, m_conservativeRasterSupport(false)
 			, m_flip(false)
@@ -2385,16 +2410,8 @@ namespace bgfx { namespace gl
 
 			if constexpr (BX_ENABLED(BGFX_CONFIG_RENDERER_OPENGLES) )
 			{
-				const bx::StringView essl = bx::strFind(m_glslVersion, "GLSL ES ");
-
-				if (!essl.isEmpty() )
-				{
-					const char* ver = essl.getTerm();
-					m_essl310Support = false
-						|| ver[0] >  '3'
-						|| (ver[0] == '3' && ver[1] == '.' && ver[2] >= '1')
-						;
-				}
+				m_essl310Support = 31 <= getGLVersion(m_glslVersion, "GLSL ES ");
+				m_gles31Support |= 31 <= getGLVersion(m_version,     "OpenGL ES ");
 			}
 
 			for (uint32_t ii = 0; ii < BX_COUNTOF(s_vendorIds); ++ii)
@@ -2491,7 +2508,7 @@ namespace bgfx { namespace gl
 				^ (uint64_t(getGLStringHash(GL_VERSION ) )<<16)
 				;
 
-			if (BX_ENABLED(BGFX_CONFIG_RENDERER_OPENGLES >= 31)
+			if (m_gles31Support
 			&&  0 == bx::strCmp(m_vendor, "Imagination Technologies")
 			&&  !bx::strFind(m_version, "(SDK 3.5@3510720)").isEmpty() )
 			{
@@ -2805,7 +2822,7 @@ namespace bgfx { namespace gl
 				}
 
 				const bool computeSupport = false
-					|| !!(BGFX_CONFIG_RENDERER_OPENGLES >= 31)
+					|| m_gles31Support
 					|| s_extension[Extension::ARB_compute_shader].m_supported
 					;
 
@@ -2939,7 +2956,7 @@ namespace bgfx { namespace gl
 					|| s_extension[Extension::ARB_draw_indirect      ].m_supported
 					|| s_extension[Extension::ARB_multi_draw_indirect].m_supported
 					|| s_extension[Extension::EXT_multi_draw_indirect].m_supported
-					|| (BX_ENABLED(BGFX_CONFIG_RENDERER_OPENGLES >= 31) // Core since ES 3.1.
+					|| (m_gles31Support // Core since ES 3.1.
 						&& NULL != glDrawArraysIndirect
 						&& NULL != glDrawElementsIndirect
 						)
@@ -2994,7 +3011,7 @@ namespace bgfx { namespace gl
 					: NULL
 					;
 
-				if (!BX_ENABLED(BGFX_CONFIG_RENDERER_OPENGLES >= 31)
+				if (!m_gles31Support
 				&&  !s_extension[Extension::ARB_texture_multisample].m_supported)
 				{
 					glSampleMaski = NULL;
@@ -3025,7 +3042,7 @@ namespace bgfx { namespace gl
 				m_depthStencilTexturingSupported = false
 					|| s_extension[Extension::ARB_stencil_texturing].m_supported
 					|| BX_ENABLED(BGFX_CONFIG_RENDERER_OPENGL)
-					|| BX_ENABLED(BGFX_CONFIG_RENDERER_OPENGLES >= 31)
+					|| m_gles31Support
 					;
 
 				m_blitFboSupported     = !m_blitSupported && BX_ENABLED(BGFX_CONFIG_RENDERER_OPENGLES);
@@ -3052,7 +3069,21 @@ namespace bgfx { namespace gl
 
 				g_caps.limits.maxTextureSize     = uint32_t(glGet(GL_MAX_TEXTURE_SIZE) );
 				g_caps.limits.maxTextureLayers   = uint16_t(bx::max(glGet(GL_MAX_ARRAY_TEXTURE_LAYERS), 1) );
-				g_caps.limits.maxComputeBindings = computeSupport ? BGFX_MAX_COMPUTE_BINDINGS : 0;
+				g_caps.limits.maxComputeBindings = 0;
+
+				if (computeSupport)
+				{
+					const GLint maxStorageBlocks = bx::min(
+						  glGet(GL_MAX_COMPUTE_SHADER_STORAGE_BLOCKS)
+						, glGet(GL_MAX_SHADER_STORAGE_BUFFER_BINDINGS)
+						);
+
+					g_caps.limits.maxComputeBindings = 0 < maxStorageBlocks
+						? bx::min<uint32_t>(BGFX_MAX_COMPUTE_BINDINGS, uint32_t(maxStorageBlocks) )
+						: BGFX_MAX_COMPUTE_BINDINGS
+						;
+				}
+
 				g_caps.limits.maxVertexStreams   = BGFX_CONFIG_MAX_VERTEX_STREAMS;
 				g_caps.limits.maxVertexAttributes = uint32_t(glGet(GL_MAX_VERTEX_ATTRIBS) );
 				g_caps.limits.maxInstanceData    = bx::min<uint32_t>(g_caps.limits.maxInstanceData, g_caps.limits.maxVertexAttributes);
@@ -4436,12 +4467,10 @@ namespace bgfx { namespace gl
 				| BGFX_RESET_SUSPEND
 				);
 
-			if (m_mainSwapChain.width            !=  _swapChain.width
-			||  m_mainSwapChain.height           !=  _swapChain.height
-			||  m_mainSwapChain.nwh              !=  _swapChain.nwh
-			||  m_mainSwapChain.ndt              !=  _swapChain.ndt
-			||  m_mainSwapChain.flags            !=  _swapChain.flags
-			|| (m_reset&maskFlags) != (_reset&maskFlags) )
+			if (false
+			||  m_mainSwapChain    != _swapChain
+			|| (m_reset&maskFlags) != (_reset&maskFlags)
+			   )
 			{
 				uint32_t flags = _reset & (~BGFX_RESET_INTERNAL_FORCE);
 
@@ -5839,6 +5868,7 @@ namespace bgfx { namespace gl
 		bool m_textureSwizzleSupport;
 		bool m_timerQuerySupport;
 		bool m_essl310Support;
+		bool m_gles31Support;
 		bool m_occlusionQuerySupport;
 		bool m_conservativeRasterSupport;
 		bool m_imageLoadStoreSupport;
@@ -6146,6 +6176,7 @@ namespace bgfx { namespace gl
 	{
 		m_id           = glCreateProgram();
 		m_fragDataMask = _fsh.m_fragDataMask;
+		m_pointSize    = _vsh.m_pointSize;
 		BX_TRACE("Program create: GL%d: GL%d, GL%d", m_id, _vsh.m_id, _fsh.m_id);
 
 		const uint64_t id = (uint64_t(_vsh.m_hash)<<32) | _fsh.m_hash;
@@ -8262,6 +8293,11 @@ namespace bgfx { namespace gl
 
 		bx::StringView code( (const char*)reader.getDataPtr(), shaderSize);
 
+		m_pointSize = true
+			&& GL_VERTEX_SHADER == m_type
+			&& !bx::findIdentifierMatch(code, "gl_PointSize").isEmpty()
+			;
+
 		if (GL_FRAGMENT_SHADER == m_type)
 		{
 			const bx::StringView fragData = bx::strFind(code, "bgfx_FragData[");
@@ -8286,7 +8322,6 @@ namespace bgfx { namespace gl
 		{
 			bool writePointSize = false;
 
-			// On the heap: a shader can be larger than the render thread's stack
 			char* temp      = NULL;
 			char* constTemp = NULL;
 			char* ndcTemp   = NULL;
@@ -8294,7 +8329,7 @@ namespace bgfx { namespace gl
 			if (0 != bx::strCmp(code, "#version", 8) )
 			{
 				const int32_t tempLen = code.getLength() + (4<<10);
-				temp = (char*)bx::alloc(g_allocator, tempLen);
+				temp = (char*)bx::allocPtr(g_allocatorBlk, tempLen);
 				bx::StaticMemoryBlockWriter writer(temp, tempLen);
 
 				if constexpr (BX_ENABLED(BGFX_CONFIG_RENDERER_OPENGLES) )
@@ -8361,7 +8396,7 @@ namespace bgfx { namespace gl
 
 			{
 				const int32_t constTempLen = code.getLength() + 128;
-				constTemp = (char*)bx::alloc(g_allocator, constTempLen);
+				constTemp = (char*)bx::allocPtr(g_allocatorBlk, constTempLen);
 				code = patchNdcConstant(code, constTemp, constTempLen);
 
 #if BGFX_CONFIG_GL_NORMALIZE_NDC_CONVENTIONS
@@ -8369,7 +8404,7 @@ namespace bgfx { namespace gl
 				||  GL_FRAGMENT_SHADER == m_type)
 				{
 					const int32_t ndcTempLen = code.getLength() + (4<<10);
-					ndcTemp = (char*)bx::alloc(g_allocator, ndcTempLen);
+					ndcTemp = (char*)bx::allocPtr(g_allocatorBlk, ndcTempLen);
 					code = patchNdcConventions(code, m_type, writePointSize, s_renderGL->m_clipControl, ndcTemp, ndcTempLen);
 				}
 #endif // BGFX_CONFIG_GL_NORMALIZE_NDC_CONVENTIONS
@@ -8409,15 +8444,17 @@ namespace bgfx { namespace gl
 				GLsizei len;
 				GL_CHECK(glGetShaderiv(m_id, GL_TRANSLATED_SHADER_SOURCE_LENGTH_ANGLE, &len) );
 
-				char* source = (char*)BX_STACK_ALLOC(len);
+				char* source = (char*)bx::allocPtr(g_allocatorBlk, len);
 				GL_CHECK(glGetTranslatedShaderSourceANGLE(m_id, len, &len, source) );
 
 				BX_TRACE("ANGLE source (len: %d):\n%s\n####", len, source);
+
+				bx::freePtr(source);
 			}
 
-			bx::free(g_allocator, ndcTemp);
-			bx::free(g_allocator, constTemp);
-			bx::free(g_allocator, temp);
+			bx::freePtr(ndcTemp);
+			bx::freePtr(constTemp);
+			bx::freePtr(temp);
 		}
 	}
 
@@ -9099,6 +9136,7 @@ namespace bgfx { namespace gl
 			}
 		}
 
+		GL_CHECK(glBindFramebuffer(GL_FRAMEBUFFER, m_fbo[0]) );
 		GL_CHECK(glInvalidateFramebuffer(GL_FRAMEBUFFER, idx, buffers) );
 	}
 
@@ -10177,6 +10215,7 @@ namespace bgfx { namespace gl
 		char viewName[BGFX_CONFIG_MAX_VIEW_NAME] = "";
 		FrameBufferHandle fbh = { BGFX_CONFIG_MAX_FRAME_BUFFERS };
 		bool currentDepthClamp = false; // GL default: depth clipping on (WebGPU unclippedDepth = false).
+		bool currentPointSize  = false;
 		int32_t currentPolygonOffsetConstant = 0;
 		float   currentPolygonOffsetSlope    = 0.0f;
 		float   currentPolygonOffsetClamp    = 0.0f;
@@ -10186,6 +10225,11 @@ namespace bgfx { namespace gl
 		if (s_extension[Extension::ARB_depth_clamp].m_supported)
 		{
 			GL_CHECK(glDisable(GL_DEPTH_CLAMP) );
+		}
+
+		if constexpr (!BX_ENABLED(BGFX_CONFIG_RENDERER_OPENGLES) )
+		{
+			GL_CHECK(glDisable(GL_PROGRAM_POINT_SIZE) );
 		}
 
 		UniformCacheState ucs(_render);
@@ -10230,7 +10274,7 @@ namespace bgfx { namespace gl
 		const bool blendIndependentSupported = 0 != (g_caps.supported & BGFX_CAPS_BLEND_INDEPENDENT);
 		const bool computeSupported = false
 			|| (BX_ENABLED(BGFX_CONFIG_RENDERER_OPENGL) && s_extension[Extension::ARB_compute_shader].m_supported)
-			||  BX_ENABLED(BGFX_CONFIG_RENDERER_OPENGLES >= 31)
+			||  m_gles31Support
 			;
 		const uint32_t maxComputeBindings = g_caps.limits.maxComputeBindings;
 
@@ -11058,6 +11102,22 @@ namespace bgfx { namespace gl
 					viewState.setPredefined<1>(this, view, *renderView, program, _render, draw);
 
 					setDrawBuffers(program.m_fragDataMask);
+
+					if constexpr (!BX_ENABLED(BGFX_CONFIG_RENDERER_OPENGLES) )
+					{
+						if (currentPointSize != program.m_pointSize)
+						{
+							currentPointSize = program.m_pointSize;
+							if (currentPointSize)
+							{
+								GL_CHECK(glEnable(GL_PROGRAM_POINT_SIZE) );
+							}
+							else
+							{
+								GL_CHECK(glDisable(GL_PROGRAM_POINT_SIZE) );
+							}
+						}
+					}
 
 					{
 						GLbitfield barrier = 0;

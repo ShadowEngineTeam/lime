@@ -590,7 +590,7 @@ namespace bgfx { namespace mtl
 			, m_backBufferStencil()
 			, m_colorFormat(TextureFormat::Count)
 			, m_borrowedDepth(false)
-			, m_hdr10(false)
+			, m_colorSpace(ColorSpace::Count)
 			, m_transparent(false)
 			, m_maxFramesInFlight(2)
 		{
@@ -603,6 +603,7 @@ namespace bgfx { namespace mtl
 		void releaseBackBuffer();
 
 		void releaseTransparent();
+		void releaseColorSpace();
 
 		uint32_t resize(const SwapChain& _desc);
 
@@ -621,7 +622,7 @@ namespace bgfx { namespace mtl
 		void* m_nwh;
 		TextureFormat::Enum m_colorFormat;
 		bool m_borrowedDepth;
-		bool m_hdr10;
+		ColorSpace::Enum m_colorSpace;
 		bool m_transparent;
 
 		bx::Semaphore m_presentSemaphore;

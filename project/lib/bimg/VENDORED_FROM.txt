@@ -1,4 +1,4 @@
-38ceda5c7778228f976f75900623fb5923b49107 (bkaradzic/bimg)
+38ceda5c7778228f976f75900623fb5923b49107 (bkaradzic/bimg, vendored whole)
 
 Local changes on top of that commit (keep them when re-vendoring):
 - 3rdparty/astc-encoder/source/astcenc_vecmathlib_sse_4.h: popcount uses __builtin_popcountll on
@@ -6,10 +6,9 @@ Local changes on top of that commit (keep them when re-vendoring):
 - 3rdparty/astc-encoder/source/astcenc_vecmathlib_avx2_8.h: the 8-byte load uses _mm_loadl_epi64,
   so it builds for 32-bit x86 with AVX2 (MSVC -arch:AVX2).
 
-Left out, as bgfx only parses DDS/KTX/PVR containers and decodes their formats (src/image.cpp): the image
-loading and encoding API (include/bimg/decode.h, include/bimg/encode.h, src/image_decode.cpp,
-src/image_decode_wic.cpp, src/image_encode.cpp, src/image_cubemap_filter.cpp) and every 3rdparty library
-other than astc-encoder. astc-encoder is built decode-only (ASTCENC_DECOMPRESS_ONLY).
-src/image_encode_wic.cpp is kept because image.cpp's PNG and BMP writers call imageEncodeWic. bimg-files.xml
-builds it with BIMG_CONFIG_ENCODE_WIC=0, so it is the stub that returns 0 and the writers use their own
-encoder; src/image_wic.h is left out with it.
+Vendored whole. bimg-files.xml only builds what bgfx needs: it parses DDS/KTX/PVR containers and decodes their
+formats (src/image.cpp), so the image loading and encoding API (src/image_decode.cpp, src/image_encode.cpp, ...)
+and every 3rdparty library other than astc-encoder are not built. astc-encoder is built decode-only
+(ASTCENC_DECOMPRESS_ONLY). src/image_encode_wic.cpp is built because image.cpp's PNG and BMP writers call
+imageEncodeWic; bimg-files.xml builds it with BIMG_CONFIG_ENCODE_WIC=0, so it is the stub that returns 0 and the
+writers use their own encoder.

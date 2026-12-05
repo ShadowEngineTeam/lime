@@ -1,6 +1,10 @@
-b8ee10a606ae41db9fdd1dbb2bb4d1e565f9a7b7 (bkaradzic/bx, vendored whole)
+c6b9a68aaf2e255c501aa4e334ae33e3e74a9b44 (bkaradzic/bx, vendored whole)
 
 Local changes on top of that commit (keep them when re-vendoring):
 - src/thread.cpp: the MSVC thread naming __try/__except lives in its own function, setThreadNameSeh.
   In Thread::setThreadName it failed with C2712 once hxcpp's -EHs is on, as that function needs
   C++ unwinding.
+- include/bx/inline/cpu.inl, src/threadspanallocator.cpp: 64-bit atomics on 32-bit x86 go through
+  atomicNatural, which tells GCC and clang the value is naturally aligned (it is only 4-byte aligned there by
+  default). Without it the __sync and __atomic builtins turn into calls into libatomic. s_nextTlsId is
+  alignas(8) for the same reason.

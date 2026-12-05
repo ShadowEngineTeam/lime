@@ -1,7 +1,7 @@
-56de5069017d15810fb4d67bb2213927eea092a8 (FunkinCrew/bgfx funkin, vendored: include, src, 3rdparty, tools/shaderc)
+ed522cb297c0bbed4974b442f2a70273552de01d (FunkinCrew/bgfx funkin, vendored whole)
 
-Left out, as nothing in bgfx-files.xml builds or includes them: examples, bindings, docs, scripts,
-tools/bin and the tools other than shaderc.
+Vendored whole (examples, bindings, docs, scripts and tools included); only the files listed in bgfx-files.xml are
+built.
 
 Local changes on top of that commit (keep them when re-vendoring):
 - src/renderer_gl.cpp: the OpenGL renderer sets caps.vendorId to BGFX_PCI_ID_SOFTWARE_RASTERIZER when
@@ -30,9 +30,6 @@ Local changes on top of that commit (keep them when re-vendoring):
   no binding for bgfx's hardware video decoding.
 - src/dxgi.cpp: asking for BGFX_PCI_ID_SOFTWARE_RASTERIZER picks the Microsoft Basic Render Driver adapter
   (WARP). No adapter has that vendor id, so bgfx fell back to the first adapter, the GPU, and dropped WARP.
-- src/renderer_gl.cpp: ShaderGL::create patches the shader source in heap memory, not on the stack. The
-  source can be over a megabyte (SPIR-V Cross output after shaderc inlines everything), which overflowed
-  the render thread's 1 MB stack on Windows.
 - src/renderer_vk.cpp: findPresentMode falls back to VK_PRESENT_MODE_MAILBOX_KHR for vsync off when the
   surface has no VK_PRESENT_MODE_IMMEDIATE_KHR. bgfx only counts IMMEDIATE as a mode without vsync, and most
   Android drivers offer FIFO and MAILBOX only, so turning vsync off kept FIFO and the frame rate stayed
@@ -50,3 +47,6 @@ Local changes on top of that commit (keep them when re-vendoring):
   execution" with the details private, which tells nothing from a device log. Encoders are labelled with
   their view name in every build, so that error says which pass failed. Command buffers made through a
   descriptor retain the resources they use, while the GPU page faults on A11 iPhones are looked into.
+
+No longer a local change: ShaderGL::create patching the shader source in heap memory. ed522cb has the same fix
+upstream (b0dfc53a6, with bx::allocPtr), so the local version was dropped when re-vendoring.

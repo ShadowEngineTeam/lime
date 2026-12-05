@@ -27,6 +27,9 @@
 #		include <sys/sysctl.h> // sysctl
 #		include <unistd.h>     // getpid
 #	endif // BX_PLATFORM_OSX
+#elif BX_PLATFORM_ANDROID
+#	include <unwind.h>   // _Unwind_Backtrace
+#	include <pthread.h>  // pthread_getattr_np
 #endif // BX_PLATFORM_*
 
 #ifndef BX_CONFIG_CALLSTACK_USE_EXECINFO
@@ -38,7 +41,7 @@
 #endif // BX_CONFIG_CALLSTACK_USE_EXECINFO
 
 #ifndef BX_CONFIG_CALLSTACK_USE_UNWIND
-#	if defined(_UNWIND_H) || defined(__UNWIND_H__)
+#	if defined(_UNWIND_H) || defined(__UNWIND_H__) || defined(__CLANG_UNWIND_H)
 #		define BX_CONFIG_CALLSTACK_USE_UNWIND 1
 #	else
 #		define BX_CONFIG_CALLSTACK_USE_UNWIND 0
@@ -67,8 +70,12 @@
 
 #ifndef BX_CONFIG_EXCEPTION_HANDLING_USE_POSIX_SIGNALS
 #	define BX_CONFIG_EXCEPTION_HANDLING_USE_POSIX_SIGNALS ( (0 \
+		| BX_PLATFORM_ANDROID                                  \
+		| BX_PLATFORM_IOS                                      \
 		| BX_PLATFORM_LINUX                                    \
 		| BX_PLATFORM_OSX                                      \
+		| BX_PLATFORM_RPI                                      \
+		| BX_PLATFORM_VISIONOS                                 \
 		) && !BX_CRT_NONE)
 #endif // BX_CONFIG_EXCEPTION_HANDLING_USE_POSIX_SIGNALS
 
@@ -76,8 +83,12 @@
 #	include <signal.h>
 #endif // BX_CONFIG_EXCEPTION_HANDLING_*
 
-#if BX_CONFIG_EXCEPTION_HANDLING_USE_WINDOWS_SEH && BX_CRT_MSVC
+#if BX_CONFIG_EXCEPTION_HANDLING_USE_WINDOWS_SEH
+#	include <signal.h> // signal, SIGABRT
 #	include <stdlib.h> // _set_abort_behavior, _set_invalid_parameter_handler, _set_purecall_handler
+#endif // BX_CONFIG_EXCEPTION_HANDLING_USE_WINDOWS_SEH
+
+#if BX_CONFIG_EXCEPTION_HANDLING_USE_WINDOWS_SEH && BX_CRT_MSVC
 #	include <crtdbg.h> // _CrtSetReportMode, _CrtSetReportHook
 extern "C" __declspec(dllimport) unsigned int __stdcall SetErrorMode(unsigned int uMode);
 #endif // BX_CONFIG_EXCEPTION_HANDLING_USE_WINDOWS_SEH && BX_CRT_MSVC
@@ -417,7 +428,7 @@ namespace bx
 #endif // BX_CONFIG_CALLSTACK_USE_EXECINFO
 	}
 
-#if (BX_PLATFORM_LINUX || BX_PLATFORM_OSX) && BX_ARCH_64BIT
+#if (BX_PLATFORM_ANDROID || BX_PLATFORM_LINUX || BX_PLATFORM_OSX) && BX_ARCH_64BIT
 	struct StackBounds
 	{
 		uintptr_t low;
@@ -433,7 +444,7 @@ namespace bx
 		{
 			s_valid = true;
 
-#	if BX_PLATFORM_LINUX
+#	if BX_PLATFORM_ANDROID || BX_PLATFORM_LINUX
 			pthread_attr_t attr;
 			if (0 == pthread_getattr_np(pthread_self(), &attr) )
 			{
@@ -451,12 +462,12 @@ namespace bx
 			const pthread_t self = pthread_self();
 			s_bounds.high = uintptr_t(pthread_get_stackaddr_np(self) );
 			s_bounds.low  = s_bounds.high - pthread_get_stacksize_np(self);
-#	endif // BX_PLATFORM_LINUX
+#	endif // BX_PLATFORM_ANDROID || BX_PLATFORM_LINUX
 		}
 
 		return s_bounds;
 	}
-#endif // (BX_PLATFORM_LINUX || BX_PLATFORM_OSX) && BX_ARCH_64BIT
+#endif // (BX_PLATFORM_ANDROID || BX_PLATFORM_LINUX || BX_PLATFORM_OSX) && BX_ARCH_64BIT
 
 	inline const uintptr_t* nextStackFrame(const uintptr_t* _stackFrame, uintptr_t _stackHigh)
 	{
@@ -482,7 +493,7 @@ namespace bx
 
 	BX_NO_INLINE uint32_t getCallStackSystemVAbi(uint32_t _skip, uint32_t _max, uintptr_t* _outStack)
 	{
-#if (BX_PLATFORM_LINUX || BX_PLATFORM_OSX) && BX_ARCH_64BIT
+#if (BX_PLATFORM_ANDROID || BX_PLATFORM_LINUX || BX_PLATFORM_OSX) && BX_ARCH_64BIT
 		const StackBounds bounds = getThreadStackBounds();
 		const uintptr_t* stackFrame = (const uintptr_t*)BX_STACK_FRAME_ADDRESS();
 
@@ -518,7 +529,7 @@ namespace bx
 #else
 		BX_UNUSED(_skip, _max, _outStack);
 		return 0;
-#endif // (BX_PLATFORM_LINUX || BX_PLATFORM_OSX) && BX_ARCH_64BIT
+#endif // (BX_PLATFORM_ANDROID || BX_PLATFORM_LINUX || BX_PLATFORM_OSX) && BX_ARCH_64BIT
 	}
 
 	BX_NO_INLINE uint32_t getCallStackGccBuiltin(uint32_t _skip, uint32_t _max, uintptr_t* _outStack)
@@ -701,7 +712,7 @@ namespace bx
 
 	BX_NO_INLINE uint32_t getCallStackFast(uint32_t _skip, uint32_t _max, uintptr_t* _outStack)
 	{
-#if BX_PLATFORM_LINUX || BX_PLATFORM_OSX
+#if BX_PLATFORM_ANDROID || BX_PLATFORM_LINUX || BX_PLATFORM_OSX
 		return getCallStackSystemVAbi(_skip + 1 /* skip self */, _max, _outStack);
 #elif BX_PLATFORM_WINDOWS
 		return getCallStackWinAbi(_skip + 1 /* skip self */, _max, _outStack);
@@ -717,7 +728,7 @@ namespace bx
 
 	BX_NO_INLINE uint32_t getCallStackExact(uint32_t _skip, uint32_t _max, uintptr_t* _outStack)
 	{
-#if BX_PLATFORM_LINUX
+#if BX_PLATFORM_ANDROID || BX_PLATFORM_LINUX
 		return getCallStackUnwind(_skip + 1 /* skip self */, _max, _outStack);
 #elif BX_PLATFORM_OSX
 		return getCallStackExecInfoBacktrace(_skip + 1 /* skip self */, _max, _outStack);
@@ -1338,7 +1349,9 @@ namespace bx
 	static const SignalInfo s_signalInfo[] =
 	{   // Linux
 		{ /*  4 */ SIGILL,  "SIGILL - Illegal instruction signal."     },
+		{ /*  5 */ SIGTRAP, "SIGTRAP - Trap signal."                   },
 		{ /*  6 */ SIGABRT, "SIGABRT - Abort signal."                  },
+		{ /*  7 */ SIGBUS,  "SIGBUS - Bus error signal."               },
 		{ /*  8 */ SIGFPE,  "SIGFPE - Floating point error signal."    },
 		{ /* 11 */ SIGSEGV, "SIGSEGV - Segmentation violation signal." },
 	};
@@ -1420,9 +1433,13 @@ namespace bx
 
 	static const ExceptionInfo s_exceptionInfo[] =
 	{   // Windows
-		{ /* EXCEPTION_ACCESS_VIOLATION    */ 0xc0000005u, "Access violation."    },
-		{ /* EXCEPTION_ILLEGAL_INSTRUCTION */ 0xc000001du, "Illegal instruction." },
-		{ /* EXCEPTION_STACK_OVERFLOW      */ 0xc00000fdu, "Stack overflow."      },
+		{ /* EXCEPTION_BREAKPOINT            */ 0x80000003u, "Breakpoint."                },
+		{ /* EXCEPTION_ACCESS_VIOLATION      */ 0xc0000005u, "Access violation."          },
+		{ /* EXCEPTION_IN_PAGE_ERROR         */ 0xc0000006u, "In page error."             },
+		{ /* EXCEPTION_ILLEGAL_INSTRUCTION   */ 0xc000001du, "Illegal instruction."       },
+		{ /* EXCEPTION_INT_DIVIDE_BY_ZERO    */ 0xc0000094u, "Integer divide by zero."    },
+		{ /* EXCEPTION_PRIV_INSTRUCTION      */ 0xc0000096u, "Privileged instruction."    },
+		{ /* EXCEPTION_STACK_OVERFLOW        */ 0xc00000fdu, "Stack overflow."            },
 	};
 
 	struct ExceptionRecord
@@ -1446,7 +1463,7 @@ namespace bx
 	typedef uint32_t (__stdcall* TopLevelExceptionFilterFn)(ExceptionPointers* _exceptionInfo);
 	typedef TopLevelExceptionFilterFn (__stdcall* SetUnhandledExceptionFilterFn)(TopLevelExceptionFilterFn _topLevelExceptionFilter);
 
-#if BX_CRT_MSVC
+#if BX_CRT_MSVC || BX_CRT_MINGW
 	template<uint16_t MaxCapacityT>
 	static void wcharToNarrow(FixedStringT<MaxCapacityT>& _dst, const wchar_t* _src)
 	{
@@ -1502,7 +1519,17 @@ namespace bx
 			exit(kExitFailure, false);
 		}
 	}
+#endif // BX_CRT_MSVC || BX_CRT_MINGW
 
+	static void __cdecl abortSignalHandler(int /*_signal*/)
+	{
+		if (assertFunction(Location("Exception Handler", UINT32_MAX), 1, "SIGABRT - Abort signal.") )
+		{
+			exit(kExitFailure, false);
+		}
+	}
+
+#if BX_CRT_MSVC
 #	if BX_CONFIG_DEBUG
 	static int __cdecl crtReportHook(int _reportType, char* _message, int* _returnValue)
 	{
@@ -1565,10 +1592,7 @@ namespace bx
 			// Suppress the "abort() has been called" message box and Windows Error Reporting.
 			_set_abort_behavior(0, _WRITE_ABORT_MSG | _CALL_REPORTFAULT);
 
-			// Route CRT invalid parameter and pure virtual call into bx assert handler.
-			_set_invalid_parameter_handler(invalidParameterHandler);
 			_set_thread_local_invalid_parameter_handler(invalidParameterHandler);
-			_set_purecall_handler(pureCallHandler);
 
 #	if BX_CONFIG_DEBUG
 			// Route _CrtDbgReport "Debug Error!" dialogs through bx assert handler.
@@ -1578,6 +1602,15 @@ namespace bx
 			_CrtSetReportHook(crtReportHook);
 #	endif // BX_CONFIG_DEBUG
 #endif // BX_CRT_MSVC
+
+#if BX_CRT_MSVC || BX_CRT_MINGW
+			// Route CRT invalid parameter and pure virtual call into bx assert handler.
+			_set_invalid_parameter_handler(invalidParameterHandler);
+			_set_purecall_handler(pureCallHandler);
+#endif // BX_CRT_MSVC || BX_CRT_MINGW
+
+			// abort() raises SIGABRT, not an exception the filter sees.
+			signal(SIGABRT, abortSignalHandler);
 		}
 
 		static uint32_t __stdcall topLevelExceptionFilter(ExceptionPointers* _info)
