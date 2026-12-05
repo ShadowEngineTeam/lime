@@ -1,4 +1,4 @@
-56de5069017d15810fb4d67bb2213927eea092a8 (FunkinCrew/bgfx funkin, vendored: include, src, 3rdparty, tools/shaderc)
+ed522cb297c0bbed4974b442f2a70273552de01d (FunkinCrew/bgfx funkin, vendored: include, src, 3rdparty, tools/shaderc)
 
 Left out, as nothing in bgfx-files.xml builds or includes them: examples, bindings, docs, scripts,
 tools/bin and the tools other than shaderc.
@@ -40,13 +40,12 @@ Local changes on top of that commit (keep them when re-vendoring):
 - tools/shaderc/shaderc.cpp: the asm.js platform defines BGFX_SHADER_LANGUAGE_WGSL for the wgsl profile
   instead of the GLSL and ESSL defines, the way the other platforms do. Emscripten compiles its shaders
   for WebGPU at runtime.
-- include/bgfx/bgfx.h, src/bgfx.cpp: bgfx::getInternalTexture returns the renderer's own object for a texture
-  (the WGPUTexture, the OpenGL texture name...). The web build uses it to copy video frames into a texture on
-  the GPU. bgfx only offers overrideInternal, which replaces the object instead of reading it.
-- tools/shaderc/shaderc_hlsl.cpp: includes windows.h and objbase.h on Windows before the D3D headers. They need the COM
-  interface macro, which COM_NO_WINDOWS_H leaves out, and nothing else included brings it in on Windows ARM64.
-- src/renderer_mtl.cpp: command buffers ask for encoder execution status (iOS 14, macOS 11 and later), and
-  the first few that fail log their error with os_log, publicly. Metal only logs "an error during
-  execution" with the details private, which tells nothing from a device log. Encoders are labelled with
-  their view name in every build, so that error says which pass failed. Command buffers made through a
-  descriptor retain the resources they use, while the GPU page faults on A11 iPhones are looked into.
+- src/renderer_webgpu.cpp: on emscripten, readTexture, readBuffer and requestScreenShot no longer wait for
+  the buffer map in a loop. The browser only maps a buffer after control returns to its event loop, so the
+  loop never ended and froze the page. The map callback (AllowSpontaneous there) copies the data and frees
+  its own state when it fires, a frame or two later, like the frame number bgfx::read returns says.
+
+Cherry-picked from FunkinCrew/bgfx funkin on top of that commit (keep them when re-vendoring):
+- fe03fe3c metal: check if addPresentedHandler is available otherwise release the semaphore directly
+- 56de5069 shaderc/HLSL: load D3DCompiler in a thread safe way (its recompile hunk adapted to the older
+output.c_str() call here)

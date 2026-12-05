@@ -51,9 +51,9 @@ namespace bx
 
 	StringView Scanner::moveTo(const StringView& _to)
 	{
-		if (!_to.isEmpty() ) [[likely]]
+		if (BX_LIKELY(!_to.isEmpty() ) )
 		{
-			if (overlap(m_tail, _to) ) [[likely]]
+			if (BX_LIKELY(overlap(m_tail, _to) ) )
 			{
 				const StringView result(m_tail.getPtr(), _to.getTerm() );
 
@@ -128,7 +128,7 @@ namespace bx
 		const int32_t len = m_tail.getLength();
 		_bytes = clamp(_bytes, len - m_input.getLength(), len);
 
-		if (0 < _bytes) [[likely]]
+		if (BX_LIKELY(0 < _bytes) )
 		{
 			const StringView result(m_tail.getPtr(), m_tail.getPtr() + _bytes);
 
@@ -150,9 +150,12 @@ namespace bx
 	{
 		uint32_t line = 0;
 
-		for (const char* ptr = _str.getPtr(), *term = _str.getTerm(); ptr != term; ++ptr)
+		StringView str = strFindEol(_str);
+
+		while (!str.isEmpty() )
 		{
-			line += '\n' == *ptr ? 1 : 0;
+			++line;
+			str = strFindEol(strFindNl(str) );
 		}
 
 		return line;
@@ -170,6 +173,9 @@ namespace bx
 			const StringView line = m_scanner.between(cursor);
 			m_scanner.accept(Scanner::Class::NewLine);
 
+			// A line terminator is `\n` or `\r\n`, and `Class::EndOfLine` already
+			// excludes it. Only malformed input (`\r` at the end of input, or
+			// `\r\r\n`) can leave a trailing `\r` behind.
 			return strRTrim(line, "\r");
 		}
 

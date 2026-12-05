@@ -58,36 +58,27 @@ namespace bx
 		return m_size;
 	}
 
-	inline MemoryBlock::MemoryBlock(AllocatorHandle _allocator)
-		: m_size(0)
-	{
-		m_blk.allocatorHandle = _allocator.idx;
-	}
-
 	inline MemoryBlock::MemoryBlock(AllocatorI* _allocator)
-		: MemoryBlock(internal::pointerAllocatorAcquire(_allocator) )
+		: m_allocator(_allocator)
+		, m_data(NULL)
+		, m_size(0)
 	{
 	}
 
 	inline MemoryBlock::~MemoryBlock()
 	{
-		const AllocatorHandle handle = getAllocatorHandle(m_blk);
-		m_blk = free(move(m_blk) );
-
-		internal::pointerAllocatorRelease(handle);
+		free(m_allocator, m_data);
 	}
 
 	inline void* MemoryBlock::more(uint32_t _size)
 	{
 		if (0 < _size)
 		{
-			const uint8_t handle = uint8_t(m_blk.allocatorHandle);
 			m_size += _size;
-			m_blk = realloc(move(m_blk), m_size);
-			m_blk.allocatorHandle = handle;
+			m_data = realloc(m_allocator, m_data, m_size);
 		}
 
-		return isValid(m_blk) ? (uint8_t*)m_blk : NULL;
+		return m_data;
 	}
 
 	inline uint32_t MemoryBlock::getSize()
