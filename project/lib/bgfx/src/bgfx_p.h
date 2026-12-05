@@ -609,19 +609,6 @@ namespace bgfx
 				;
 		}
 
-		bool contains(const Rect& _other) const
-		{
-			return false
-				|| _other.isZeroArea()
-				|| (true
-				&&  m_x <= _other.m_x
-				&&  m_y <= _other.m_y
-				&&  m_x + m_width  >= _other.m_x + _other.m_width
-				&&  m_y + m_height >= _other.m_y + _other.m_height
-				   )
-				;
-		}
-
 		void set(int16_t _x, int16_t _y, uint16_t _width, uint16_t _height)
 		{
 			m_x      = _x;
@@ -688,6 +675,7 @@ namespace bgfx
 	extern CallbackI* g_callback;
 	extern bx::AllocatorI* g_allocator;
 	extern Caps g_caps;
+	extern char g_deviceName[256];
 	struct Frame;
 	void formatViewName(char* _out, const Frame* _frame, ViewId _view, const bx::StringView& _type);
 	const char* getViewName(const Frame* _frame, ViewId _view);
@@ -717,59 +705,9 @@ namespace bgfx
 	void imageDecodeToBgra8(void* _dst, const void* _src, uint32_t _width, uint32_t _height, uint32_t _depth, uint32_t _dstPitch, uint32_t _dstSlicePitch, bimg::TextureFormat::Enum _srcFormat);
 	void imageDecodeToRgba8(void* _dst, const void* _src, uint32_t _width, uint32_t _height, uint32_t _depth, uint32_t _dstPitch, uint32_t _dstSlicePitch, bimg::TextureFormat::Enum _srcFormat);
 	const char* getName(TextureFormat::Enum _fmt);
-	const char* getName(ColorSpace::Enum _colorSpace);
 	const char* getName(UniformHandle _handle);
 	const char* getName(ShaderHandle _handle);
 	const char* getName(Topology::Enum _topology);
-
-	inline ColorSpace::Enum getColorSpace(const SwapChain& _desc)
-	{
-		if (ColorSpace::Count > _desc.colorSpace)
-		{
-			return _desc.colorSpace;
-		}
-
-		if (0 != (_desc.flags & BGFX_SWAP_CHAIN_HDR10) )
-		{
-			return TextureFormat::RGB10A2 == _desc.formatColor ? ColorSpace::Bt2100Pq
-				:  TextureFormat::RGBA16F == _desc.formatColor ? ColorSpace::ScRgb
-				:                                                ColorSpace::Count
-				;
-		}
-
-		return ColorSpace::Count;
-	}
-
-	inline bool operator==(const SwapChain& _lhs, const SwapChain& _rhs)
-	{
-		return true
-			&& _lhs.nwh                == _rhs.nwh
-			&& _lhs.ndt                == _rhs.ndt
-			&& _lhs.width              == _rhs.width
-			&& _lhs.height             == _rhs.height
-			&& _lhs.flags              == _rhs.flags
-			&& _lhs.formatColor        == _rhs.formatColor
-			&& _lhs.colorSpace         == _rhs.colorSpace
-			&& _lhs.formatDepthStencil == _rhs.formatDepthStencil
-			&& _lhs.depth.idx          == _rhs.depth.idx
-			&& _lhs.numBackBuffers     == _rhs.numBackBuffers
-			&& _lhs.maxFrameLatency    == _rhs.maxFrameLatency
-			;
-	}
-
-	inline bool operator!=(const SwapChain& _lhs, const SwapChain& _rhs)
-	{
-		return !(_lhs == _rhs);
-	}
-
-	inline bool isHdr(ColorSpace::Enum _colorSpace)
-	{
-		return false
-			|| ColorSpace::ScRgb     == _colorSpace
-			|| ColorSpace::Bt2100Pq  == _colorSpace
-			|| ColorSpace::Bt2100Hlg == _colorSpace
-			;
-	}
 
 	const struct UniformRef& getUniformRef(UniformHandle _handle);
 
@@ -6208,7 +6146,6 @@ namespace bgfx
 					);
 
 				swapChain.flags  = checkSwapChainFlags(swapChain.flags & kSwapChainFlagMask);
-				swapChain.colorSpace = checkSwapChainColorSpace(swapChain.colorSpace);
 				swapChain.width  = bx::clamp(swapChain.width,  1u, g_caps.limits.maxTextureSize);
 				swapChain.height = bx::clamp(swapChain.height, 1u, g_caps.limits.maxTextureSize);
 			}
@@ -8562,26 +8499,6 @@ namespace bgfx
 			return flags;
 		}
 
-		static ColorSpace::Enum checkSwapChainColorSpace(ColorSpace::Enum _colorSpace)
-		{
-			BX_ASSERT(ColorSpace::Count >= _colorSpace, "Invalid swap chain color space %d.", _colorSpace);
-
-			const bool supported = true
-				&& ColorSpace::Count > _colorSpace
-				&& g_caps.colorSpace[_colorSpace]
-				;
-
-			BX_WARN(supported || ColorSpace::Count <= _colorSpace
-				, "Swap chain color space %s will be ignored, because it's not in `Caps::colorSpace`."
-				, getName(_colorSpace)
-				);
-
-			return supported
-				? _colorSpace
-				: ColorSpace::Count
-				;
-		}
-
 		static uint32_t checkResetFlags(uint32_t _flags)
 		{
 			const uint32_t maskFlags = ~(0
@@ -8656,7 +8573,6 @@ namespace bgfx
 				FrameBufferRef& fbr = m_frameBufferRef.alloc(handle.idx);
 				fbr.m_swapChain   = _desc;
 				fbr.m_swapChain.flags = checkSwapChainFlags(_desc.flags & kSwapChainFlagMask);
-				fbr.m_swapChain.colorSpace = checkSwapChainColorSpace(_desc.colorSpace);
 				fbr.m_width       = uint16_t(bx::max<uint32_t>(_desc.width,  1) );
 				fbr.m_height      = uint16_t(bx::max<uint32_t>(_desc.height, 1) );
 				fbr.m_window      = true;
@@ -8689,7 +8605,6 @@ namespace bgfx
 
 			fbr.m_swapChain   = _desc;
 			fbr.m_swapChain.flags = checkSwapChainFlags(_desc.flags & kSwapChainFlagMask);
-			fbr.m_swapChain.colorSpace = checkSwapChainColorSpace(_desc.colorSpace);
 			fbr.m_width       = uint16_t(bx::max<uint32_t>(_desc.width,  1) );
 			fbr.m_height      = uint16_t(bx::max<uint32_t>(_desc.height, 1) );
 			fbr.un.m_nwh      = _desc.nwh;
