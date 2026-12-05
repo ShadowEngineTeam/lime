@@ -8519,7 +8519,9 @@ namespace bgfx { namespace d3d11
 		perfStats.maxGpuLatency = maxGpuLatency;
 		perfStats.gpuFrameNum   = result.m_frameNum;
 		bx::memCopy(perfStats.numPrims, statsNumPrimsRendered, sizeof(perfStats.numPrims) );
-		m_nvapi.getMemoryInfo(perfStats.gpuMemoryUsed, perfStats.gpuMemoryMax);
+		// NvAPI_GPU_GetMemoryInfo leaks is horrible (https://forums.developer.nvidia.com/t/nvapi-gpu-getmemoryinfo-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/386375)
+		// so instead it now uses `QueryVideoMemoryInfo` which doesn't leak every adapter handle on a call.
+		m_dxgi.getMemoryInfo(perfStats.gpuMemoryUsed, perfStats.gpuMemoryMax);
 
 		LatencyReport latencyReport;
 		if (m_nvapi.getLatencyReport(latencyReport) )
