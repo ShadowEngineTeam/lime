@@ -52,11 +52,12 @@ class AssetManifest
 
 	public static function loadFromBytes(bytes:Bytes, rootPath:String = null):Future<AssetManifest>
 	{
-		return Future.withValue(fromBytes(bytes, rootPath));
+		return Future.ofWork(fromBytes.bind(bytes, rootPath));
 	}
 
 	public static function loadFromFile(path:String, rootPath:String = null):Future<AssetManifest>
 	{
+		#if emscripten
 		path = __resolvePath(path);
 		rootPath = __resolveRootPath(rootPath, path);
 
@@ -67,6 +68,9 @@ class AssetManifest
 		{
 			return Future.withValue(fromBytes(bytes, rootPath));
 		});
+		#else
+		return Future.ofWork(fromFile.bind(path, rootPath));
+		#end
 	}
 
 	public static function parse(data:String, rootPath:String = null):AssetManifest

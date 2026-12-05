@@ -477,7 +477,7 @@ class Image
 
 		`Image.loadFromFile` works asynchronously, and should
 		behave consistently on all platforms.
-		@param	path	The source file path or URL of an encoded image file
+		@param	path	The source file path
 		@return	A new `Image` instance
 	**/
 	public static function fromFile(path:String):Image
@@ -595,14 +595,7 @@ class Image
 		if (base64 == null || type == null)
 			return Future.withValue(null);
 
-		if (base64 != null)
-		{
-			return loadFromBytes(Base64.decode(base64));
-		}
-		else
-		{
-			return cast Future.withError("");
-		}
+		return Future.ofWork(function():Image return fromBytes(Base64.decode(base64)));
 	}
 
 	/**
@@ -615,12 +608,12 @@ class Image
 		if (bytes == null)
 			return Future.withValue(null);
 
-		return new Future(fromBytes.bind(bytes), true);
+		return Future.ofWork(fromBytes.bind(bytes));
 	}
 
 	/**
-		Creates a new `Image` instance from a file path or URL, loaded asynchronously
-		@param	path	A file path or URL containing an encoded image
+		Creates a new `Image` instance from a file path, loaded asynchronously
+		@param	path	A file path.
 		@return	A `Future` to return a new `Image` instance
 	**/
 	public static function loadFromFile(path:String):Future<Image>
@@ -628,6 +621,7 @@ class Image
 		if (path == null)
 			return Future.withValue(null);
 
+		#if emscripten
 		var request = new HTTPRequest<Image>();
 		return request.load(path).then(function(image)
 		{
@@ -640,6 +634,9 @@ class Image
 				return cast Future.withError("");
 			}
 		});
+		#else
+		return Future.ofWork(fromFile.bind(path));
+		#end
 	}
 
 	/**

@@ -327,29 +327,25 @@ import lime.utils.Bytes;
 
 	public static function loadFromBytes(bytes:Bytes, rootPath:String = null):Future<PackedAssetLibrary>
 	{
-		return AssetLibrary.loadFromBytes(bytes, rootPath).then(function(library)
-		{
-			var assetLibrary:PackedAssetLibrary = cast library;
-			return Future.withValue(assetLibrary);
-		});
+		return Future.ofWork(function():PackedAssetLibrary return cast fromBytes(bytes, rootPath));
 	}
 
 	public static function loadFromFile(path:String, rootPath:String = null):Future<PackedAssetLibrary>
 	{
+		#if emscripten
 		return AssetLibrary.loadFromFile(path, rootPath).then(function(library)
 		{
 			var assetLibrary:PackedAssetLibrary = cast library;
 			return Future.withValue(assetLibrary);
 		});
+		#else
+		return Future.ofWork(function():PackedAssetLibrary return cast fromFile(path, rootPath));
+		#end
 	}
 
 	public static function loadFromManifest(manifest:AssetManifest):Future<PackedAssetLibrary>
 	{
-		return AssetLibrary.loadFromManifest(manifest).then(function(library)
-		{
-			var assetLibrary:PackedAssetLibrary = cast library;
-			return Future.withValue(assetLibrary);
-		});
+		return Future.ofWork(function():PackedAssetLibrary return cast fromManifest(manifest));
 	}
 
 	public override function loadImage(id:String):Future<Image>

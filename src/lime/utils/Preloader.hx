@@ -13,7 +13,6 @@ import lime.utils.AssetLibrary;
 import lime.utils.Assets;
 import lime.utils.AssetType;
 import lime.utils.Log;
-import lime.net.HTTPRequest;
 
 @:access(lime.utils.AssetLibrary)
 class Preloader

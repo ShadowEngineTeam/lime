@@ -98,13 +98,17 @@ abstract Bytes(HaxeBytes) from HaxeBytes to HaxeBytes
 
 	public static function loadFromBytes(bytes:haxe.io.Bytes):Future<Bytes>
 	{
-		return Future.withValue(fromBytes(bytes));
+		return Future.ofWork(fromBytes.bind(bytes));
 	}
 
 	public static function loadFromFile(path:String):Future<Bytes>
 	{
+		#if emscripten
 		var request = new HTTPRequest<Bytes>();
 		return request.load(path);
+		#else
+		return Future.ofWork(fromFile.bind(path));
+		#end
 	}
 
 	public static function ofData(b:BytesData):Bytes
