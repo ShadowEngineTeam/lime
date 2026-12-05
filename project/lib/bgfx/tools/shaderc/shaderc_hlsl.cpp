@@ -18,8 +18,6 @@
 #	include <wsl/winadapter.h>
 #	include <d3d4linux.h>
 #else
-#	include <windows.h>
-#	include <objbase.h>
 #	include <d3dcompiler.h>
 #	include <d3d11shader.h>
 #endif // BX_PLATFORM_LINUX || BX_PLATFORM_OSX

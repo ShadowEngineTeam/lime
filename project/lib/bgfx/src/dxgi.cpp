@@ -299,6 +299,13 @@ namespace bgfx
 			: D3D_DRIVER_TYPE_HARDWARE
 			;
 
+// When requesting WARP, if no WARP adapter is found, don't fall back to hardware.
+// Keep trying WARP by marking the adapter search to look for WARP specifically.
+if (BGFX_PCI_ID_SOFTWARE_RASTERIZER == _caps.vendorId)
+{
+	m_warpRequested = true;
+}
+
 		if (NULL != m_factory)
 		{
 			AdapterI* adapter;
@@ -343,19 +350,11 @@ namespace bgfx
 						_caps.gpu[ii].deviceId = (uint16_t)desc.DeviceId;
 						++_caps.numGPUs;
 
-						// WARP is listed as the Microsoft Basic Render Driver adapter
-						const bool warp = true
-							&& BGFX_PCI_ID_SOFTWARE_RASTERIZER == _caps.vendorId
-							&& BGFX_PCI_ID_MICROSOFT == desc.VendorId
-							&& 0x8c == desc.DeviceId
-							;
-
 						if (NULL == m_adapter)
 						{
-							if (warp
-							|| ( (BGFX_PCI_ID_NONE != _caps.vendorId ||             0 != _caps.deviceId)
+							if ( (BGFX_PCI_ID_NONE != _caps.vendorId ||             0 != _caps.deviceId)
 							&&   (BGFX_PCI_ID_NONE == _caps.vendorId || desc.VendorId == _caps.vendorId)
-							&&   (               0 == _caps.deviceId || desc.DeviceId == _caps.deviceId) ) )
+							&&   (               0 == _caps.deviceId || desc.DeviceId == _caps.deviceId) )
 							{
 								m_adapter = adapter;
 								m_adapter->AddRef();
@@ -432,7 +431,10 @@ namespace bgfx
 					}
 				}
 
-				_caps.supported |= hdr10 ? BGFX_CAPS_HDR10 : 0;
+				_caps.supported   |= hdr10 ? BGFX_CAPS_HDR10 : 0;
+				_caps.colorSpace[ColorSpace::Srgb]      = true;
+				_caps.colorSpace[ColorSpace::ScRgb]    |= hdr10;
+				_caps.colorSpace[ColorSpace::Bt2100Pq] |= hdr10;
 				_caps.supported |= BX_ENABLED(BX_PLATFORM_WINRT) || NULL != m_dcompDll ? BGFX_CAPS_TRANSPARENT_BACKBUFFER : 0;
 
 				DX_RELEASE(adapter, adapter == m_adapter ? 1 : 0);
@@ -456,7 +458,6 @@ namespace bgfx
 				: (uint16_t)m_adapterDesc.VendorId
 				;
 			_caps.deviceId = (uint16_t)m_adapterDesc.DeviceId;
-			wcstombs(g_deviceName, m_adapterDesc.Description, BX_COUNTOF(g_deviceName) - 1);
 		}
 
 		return true;
@@ -725,7 +726,7 @@ namespace bgfx
 			}
 		}
 
-		updateHdr10(*_swapChain, _scd);
+		updateColorSpace(*_swapChain, _scd);
 
 		return S_OK;
 	}
@@ -842,7 +843,7 @@ namespace bgfx
 #endif // BX_PLATFORM_WINDOWS
 	}
 
-	void Dxgi::updateHdr10(SwapChainI* _swapChain, const DxgiSwapChainDesc& _scd)
+	void Dxgi::updateColorSpace(SwapChainI* _swapChain, const DxgiSwapChainDesc& _scd)
 	{
 #if BX_PLATFORM_WINDOWS
 		::IDXGISwapChain4* swapChain4;
@@ -850,17 +851,34 @@ namespace bgfx
 
 		if (SUCCEEDED(hr) )
 		{
-			const bool hdr10 = true
-				&& _scd.hdr10
-				&& 0 != (g_caps.supported & BGFX_CAPS_HDR10)
+			const bool hdr10 = 0 != (g_caps.supported & BGFX_CAPS_HDR10);
+			const bool pq    = true
+				&& hdr10
+				&& ColorSpace::Bt2100Pq == _scd.colorSpace
+				&& DXGI_FORMAT_R10G10B10A2_UNORM == _scd.format
+				;
+			const bool scRgb = true
+				&& hdr10
+				&& ColorSpace::ScRgb == _scd.colorSpace
+				&& DXGI_FORMAT_R16G16B16A16_FLOAT == _scd.format
 				;
 
 			const DXGI_COLOR_SPACE_TYPE colorSpace =
-				  !hdr10                                        ? DXGI_COLOR_SPACE_RGB_FULL_G22_NONE_P709
-				: _scd.format == DXGI_FORMAT_R10G10B10A2_UNORM  ? DXGI_COLOR_SPACE_RGB_FULL_G2084_NONE_P2020
-				: _scd.format == DXGI_FORMAT_R16G16B16A16_FLOAT ? DXGI_COLOR_SPACE_RGB_FULL_G10_NONE_P709
-				:                                                 DXGI_COLOR_SPACE_RGB_FULL_G22_NONE_P709
+				  pq    ? DXGI_COLOR_SPACE_RGB_FULL_G2084_NONE_P2020
+				: scRgb ? DXGI_COLOR_SPACE_RGB_FULL_G10_NONE_P709
+				:         DXGI_COLOR_SPACE_RGB_FULL_G22_NONE_P709
 				;
+
+			BX_WARN(false
+				|| ColorSpace::Count <= _scd.colorSpace
+				|| ColorSpace::Srgb  == _scd.colorSpace
+				|| pq
+				|| scRgb
+				, "Swap chain color space %s is not available (HDR display: %d, DXGI format: %d), using sRGB instead."
+				, getName(_scd.colorSpace)
+				, hdr10
+				, _scd.format
+				);
 
 			hr = swapChain4->SetColorSpace1(colorSpace);
 
@@ -989,7 +1007,7 @@ namespace bgfx
 
 		if (SUCCEEDED(hr) )
 		{
-			updateHdr10(_swapChain, _scd);
+			updateColorSpace(_swapChain, _scd);
 		}
 
 		return hr;

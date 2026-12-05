@@ -300,7 +300,6 @@ namespace bgfx
 	bx::AllocatorHandle g_allocatorHandle = { bx::kAllocatorHandleDefault };
 
 	Caps g_caps;
-	char g_deviceName[256] = "";
 
 #if BGFX_CONFIG_MULTITHREADED
 	static BX_THREAD_LOCAL uint32_t s_threadIndex(0);
@@ -632,27 +631,28 @@ namespace bgfx
 
 	static uint8_t parseAttrTo(char*& _ptr, char _to, uint8_t _default)
 	{
-		// Read the (at most two digit) number by hand. bx's string functions measure a
-		// string of unknown length up to INT32_MAX; inlined here on a stack buffer, that made
-		// clang 23 fail on 32-bit x86 with link-time optimisation ("64-bit offset calculated but
-		// target is 32-bit").
+		// Parse attribute using plain loops instead of bx::strFind, strCopy and fromString.
+		// Those measure a string up to INT32_MAX; inlined on a stack buffer, clang 23 could not
+		// link the 32-bit x86 Linux build with ThinLTO ("64-bit offset calculated but target is 32-bit").
+		char tmp[64];
+		char* end = _ptr;
+
+		// Find the delimiter, measuring up to 31 chars (to fit in tmp[64])
 		int32_t len = 0;
-		while (len < 3 && '\0' != _ptr[len] && _to != _ptr[len])
+		while (*end != _to && *end != '\0' && len < (int32_t)sizeof(tmp) - 1)
 		{
-			++len;
+			tmp[len] = *end;
+			len++;
+			end++;
 		}
+		tmp[len] = '\0';
 
-		if (len < 3
-		&&  _to == _ptr[len])
+		_ptr = end + 1;  // skip past the delimiter
+
+		if (len > 0 && len < 4)
 		{
-			uint32_t attr = 0;
-
-			for (int32_t ii = 0; ii < len && '0' <= _ptr[ii] && '9' >= _ptr[ii]; ++ii)
-			{
-				attr = attr*10 + uint32_t(_ptr[ii] - '0');
-			}
-
-			_ptr += len+1;
+			// Small values fit inline; larger values need strtoul
+			uint32_t attr = (uint32_t)strtoul(tmp, NULL, 0);
 			return uint8_t(attr);
 		}
 
@@ -2310,6 +2310,16 @@ namespace bgfx
 		}
 
 		BX_TRACE("");
+		BX_TRACE("Supported swap chain color spaces:");
+		for (uint32_t ii = 0; ii < ColorSpace::Count; ++ii)
+		{
+			BX_TRACE("\t[%c] %s"
+				, g_caps.colorSpace[ii] ? 'x' : ' '
+				, getName(ColorSpace::Enum(ii) )
+				);
+		}
+
+		BX_TRACE("");
 		BX_TRACE("NDC depth [%d, 1], origin %s left."
 			, g_caps.homogeneousDepth ? -1 : 0
 			, g_caps.originBottomLeft ? "bottom" : "top"
@@ -2326,12 +2336,13 @@ namespace bgfx
 		BX_UNUSED(reset, flags, msaa);
 
 		BX_TRACE("Reset back-buffer swap chain:");
-		BX_TRACE("\t%dx%d, formatColor: %s, formatDepthStencil: %s, numBackBuffers: %d, maxFrameLatency: %d"
+		BX_TRACE("\t%dx%d, formatColor: %s, colorSpace: %s, formatDepthStencil: %s, numBackBuffers: %d, maxFrameLatency: %d"
 			, _swapChain.width
 			, _swapChain.height
 			, TextureFormat::Count == _swapChain.formatColor
 				? "*default*"
 				: bimg::getName(bimg::TextureFormat::Enum(_swapChain.formatColor) )
+			, getName(_swapChain.colorSpace)
 			, TextureFormat::Count == _swapChain.formatDepthStencil
 				? "*default*"
 				: bimg::getName(bimg::TextureFormat::Enum(_swapChain.formatDepthStencil) )
@@ -2438,6 +2449,22 @@ namespace bgfx
 	const char* getName(TextureFormat::Enum _fmt)
 	{
 		return bimg::getName(bimg::TextureFormat::Enum(_fmt));
+	}
+
+	static const char* s_colorSpaceName[] =
+	{
+		"sRGB",
+		"Display P3",
+		"scRGB",
+		"BT.2100 PQ",
+		"BT.2100 HLG",
+		"*default*",
+	};
+	static_assert(BX_COUNTOF(s_colorSpaceName) == ColorSpace::Count+1);
+
+	const char* getName(ColorSpace::Enum _colorSpace)
+	{
+		return s_colorSpaceName[bx::min<uint32_t>(_colorSpace, ColorSpace::Count)];
 	}
 
 	const char* getName(UniformHandle _handle)
@@ -2748,6 +2775,7 @@ namespace bgfx
 			);
 
 		m_init.swapChain.formatColor = formatColor;
+		m_init.swapChain.colorSpace  = checkSwapChainColorSpace(m_init.swapChain.colorSpace);
 
 		dumpCaps();
 
@@ -3864,9 +3892,6 @@ namespace bgfx
 	BGFX_RENDERER_CONTEXT(mtl);
 	BGFX_RENDERER_CONTEXT(nvn);
 	BGFX_RENDERER_CONTEXT(gl);
-#if BX_PLATFORM_WINDOWS || BX_PLATFORM_LINUX
-	BGFX_RENDERER_CONTEXT(gles);
-#endif // BX_PLATFORM_WINDOWS || BX_PLATFORM_LINUX
 	BGFX_RENDERER_CONTEXT(vk);
 	BGFX_RENDERER_CONTEXT(wgpu);
 
@@ -3895,11 +3920,7 @@ namespace bgfx
 		{ noop::rendererCreate,   noop::rendererDestroy,   BGFX_RENDERER_NOOP_NAME,       false                             }, // Noop
 #endif // BX_PLATFORM_OSX || BX_PLATFORM_IOS || BX_PLATFORM_VISIONOS
 		{ nvn::rendererCreate,    nvn::rendererDestroy,    BGFX_RENDERER_NVN_NAME,        !!BGFX_CONFIG_RENDERER_NVN        }, // NVN
-#if BX_PLATFORM_WINDOWS || BX_PLATFORM_LINUX
-		{ gles::rendererCreate,   gles::rendererDestroy,   "OpenGL ES 3.0",               true                              }, // OpenGLES
-#else
 		{ gl::rendererCreate,     gl::rendererDestroy,     BGFX_RENDERER_OPENGL_NAME,     !!BGFX_CONFIG_RENDERER_OPENGLES   }, // OpenGLES
-#endif // BX_PLATFORM_WINDOWS || BX_PLATFORM_LINUX
 		{ gl::rendererCreate,     gl::rendererDestroy,     BGFX_RENDERER_OPENGL_NAME,     !!BGFX_CONFIG_RENDERER_OPENGL     }, // OpenGL
 		{ vk::rendererCreate,     vk::rendererDestroy,     BGFX_RENDERER_VULKAN_NAME,     !!BGFX_CONFIG_RENDERER_VULKAN     }, // Vulkan
 		{ wgpu::rendererCreate,   wgpu::rendererDestroy,   BGFX_RENDERER_WEBGPU_NAME,     !!BGFX_CONFIG_RENDERER_WEBGPU     }, // WebGPU
@@ -4153,7 +4174,6 @@ namespace bgfx
 					_cmdbuf.read(init);
 
 					m_renderCtx = rendererCreate(init);
-					g_caps.limits.maxTextureSize = bx::max<uint32_t>(g_caps.limits.maxTextureSize, 16384);
 
 					m_rendererInitialized = NULL != m_renderCtx;
 
@@ -4823,17 +4843,6 @@ namespace bgfx
 		return s_rendererCreator[_type].name;
 	}
 
-	const char* getDeviceName()
-	{
-		return g_deviceName;
-	}
-
-	uintptr_t getInternalTexture(TextureHandle _handle)
-	{
-		BGFX_CHECK_HANDLE("getInternalTexture", s_ctx->m_textureHandle, _handle);
-		return s_ctx->m_renderCtx->getInternal(_handle);
-	}
-
 	PlatformData::PlatformData()
 		: context(NULL)
 		, queue(NULL)
@@ -4848,6 +4857,7 @@ namespace bgfx
 		, height(0)
 		, flags(BGFX_SWAP_CHAIN_NONE)
 		, formatColor(TextureFormat::Count)
+		, colorSpace(ColorSpace::Count)
 		, formatDepthStencil(TextureFormat::Count)
 		, depth(BGFX_INVALID_HANDLE)
 		, numBackBuffers(0)
@@ -4955,13 +4965,19 @@ namespace bgfx
 		}
 
 		bx::memSet(&g_caps, 0, sizeof(g_caps) );
-		g_deviceName[0] = '\0';
+		g_caps.colorSpace[ColorSpace::Srgb] = true;
 		g_caps.limits.maxDrawCalls = BX_ENABLED(BGFX_CONFIG_DYNAMIC_FRAME_STORAGE)
 			? BGFX_CONFIG_MAX_DRAW_CALLS
 			: init.limits.numDrawCalls
 			;
 		g_caps.limits.maxBlits                = BGFX_CONFIG_MAX_BLIT_ITEMS;
 		g_caps.limits.maxTextureSize          = 0;
+	// Renderer that reports less than 16384 keeps its own value;
+	// we raise the cap to 16384 when renderer reports less.
+	if (g_caps.limits.maxTextureSize < 16384)
+	{
+		g_caps.limits.maxTextureSize = 16384;
+	}
 		g_caps.limits.maxTextureLayers        = 1;
 		g_caps.limits.maxViews                = BGFX_CONFIG_MAX_VIEWS;
 		g_caps.limits.maxFrameBuffers         = BGFX_CONFIG_MAX_FRAME_BUFFERS;
@@ -7535,6 +7551,7 @@ namespace bgfx
 			, _desc.width
 			, _desc.height
 			);
+		BX_ASSERT(_desc.colorSpace <= ColorSpace::Count, "Invalid swap chain color space %d.", _desc.colorSpace);
 		BX_ASSERT(_desc.formatColor == TextureFormat::Count || bimg::isColor(bimg::TextureFormat::Enum(_desc.formatColor) )
 			, "Invalid texture format for color (%s)."
 			, bimg::getName(bimg::TextureFormat::Enum(_desc.formatColor) )

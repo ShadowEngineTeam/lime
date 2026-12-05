@@ -18,7 +18,8 @@
 #	include <pthread.h>
 #elif  BX_PLATFORM_WINDOWS \
 	|| BX_PLATFORM_WINRT   \
-	|| BX_PLATFORM_XBOXONE
+	|| BX_PLATFORM_XBOXONE \
+	|| BX_PLATFORM_WINRT
 #	ifndef WIN32_LEAN_AND_MEAN
 #		define WIN32_LEAN_AND_MEAN
 #	endif // WIN32_LEAN_AND_MEAN
@@ -29,6 +30,12 @@
 
 namespace bx
 {
+	static AllocatorI* getAllocator()
+	{
+		static DefaultAllocator s_allocator;
+		return &s_allocator;
+	}
+
 	struct ThreadInternal
 	{
 #if BX_CRT_NONE
@@ -74,7 +81,7 @@ namespace bx
 	Thread::Thread()
 		: m_fn(NULL)
 		, m_userData(NULL)
-		, m_queue(getDefaultAllocatorBlk()->getHandle() )
+		, m_queue(getAllocator() )
 		, m_stackSize(0)
 		, m_exitCode(kExitSuccess)
 		, m_running(false)
@@ -178,11 +185,13 @@ namespace bx
 		ThreadInternal* ti = (ThreadInternal*)m_internal;
 #if BX_CRT_NONE
 		crt0::threadJoin(ti->m_handle, NULL);
-#elif  BX_PLATFORM_WINDOWS \
-	|| BX_PLATFORM_WINRT   \
-	|| BX_PLATFORM_XBOXONE
+#elif BX_PLATFORM_WINDOWS
 		WaitForSingleObject(ti->m_handle, INFINITE);
 		GetExitCodeThread(ti->m_handle, (DWORD*)&m_exitCode);
+		CloseHandle(ti->m_handle);
+		ti->m_handle = INVALID_HANDLE_VALUE;
+#elif BX_PLATFORM_WINRT || BX_PLATFORM_XBOXONE
+		WaitForSingleObjectEx(ti->m_handle, INFINITE, FALSE);
 		CloseHandle(ti->m_handle);
 		ti->m_handle = INVALID_HANDLE_VALUE;
 #elif BX_PLATFORM_POSIX
@@ -244,41 +253,7 @@ namespace bx
 		{
 			return;
 		}
-
-		m_name = _name;
-
-		ThreadInternal* ti = (ThreadInternal*)m_internal;
-		BX_UNUSED(ti);
-#if  BX_PLATFORM_OSX   \
-	|| BX_PLATFORM_IOS \
-	|| BX_PLATFORM_VISIONOS
-		pthread_setname_np(m_name.getCPtr() );
-#elif BX_CRT_GLIBC
-		pthread_setname_np(ti->m_handle, m_name.getCPtr() );
-#elif BX_PLATFORM_LINUX
-		prctl(PR_SET_NAME, m_name.getCPtr(), 0, 0, 0);
-#elif BX_PLATFORM_WINDOWS
-		typedef HRESULT (WINAPI *SetThreadDescriptionFn)(HANDLE, PCWSTR);
-		SetThreadDescriptionFn setThreadDescription = dlsym<SetThreadDescriptionFn>( (void*)GetModuleHandleA("kernel32.dll"), "SetThreadDescription");
-
-		if (NULL != setThreadDescription)
-		{
-			const uint32_t length = m_name.getLength();
-			const uint32_t max    = (length+1)*sizeof(wchar_t);
-			wchar_t* name = (wchar_t*)BX_STACK_ALLOC(max);
-			mbstowcs(name, m_name.getCPtr(), length);
-			name[length] = 0;
-			setThreadDescription(ti->m_handle, name);
-		}
-		else
-		{
-#	if BX_COMPILER_MSVC
-			setThreadNameSeh(ti->m_threadId, m_name.getCPtr() );
-#	endif // BX_COMPILER_MSVC
-		}
-#endif // BX_PLATFORM_
-	}
-
+\n		ThreadInternal* ti = (ThreadInternal*)m_internal;\n		BX_UNUSED(ti);\n	#if BX_PLATFORM_WINDOWS && BX_COMPILER_MSVC\n		setThreadNameSeh(ti->m_handle, m_name.getCPtr() );\n	#else\n		setThreadName(m_name);\n	#endif // BX_PLATFORM_WINDOWS && BX_COMPILER_MSVC\n	}\n
 	void Thread::push(void* _ptr)
 	{
 		m_queue.push(_ptr);
@@ -306,11 +281,9 @@ namespace bx
 	struct TlsDataInternal
 	{
 #if BX_CRT_NONE
-#elif  BX_PLATFORM_WINDOWS \
-	|| BX_PLATFORM_WINRT   \
-	|| BX_PLATFORM_XBOXONE
+#elif BX_PLATFORM_WINDOWS
 		uint32_t m_id;
-#elif BX_PLATFORM_POSIX
+#elif !(BX_PLATFORM_XBOXONE || BX_PLATFORM_WINRT)
 		pthread_key_t m_id;
 #endif // BX_PLATFORM_*
 	};
@@ -342,9 +315,7 @@ namespace bx
 		TlsDataInternal* ti = (TlsDataInternal*)m_internal;
 		BX_UNUSED(ti);
 	}
-#elif  BX_PLATFORM_WINDOWS \
-	|| BX_PLATFORM_WINRT   \
-	|| BX_PLATFORM_XBOXONE
+#elif BX_PLATFORM_WINDOWS
 	TlsData::TlsData()
 	{
 		static_assert(sizeof(TlsDataInternal) <= sizeof(m_internal) );
@@ -375,7 +346,7 @@ namespace bx
 		TlsSetValue(ti->m_id, _ptr);
 	}
 
-#elif BX_PLATFORM_POSIX
+#elif !(BX_PLATFORM_XBOXONE || BX_PLATFORM_WINRT)
 
 	TlsData::TlsData()
 	{
@@ -405,34 +376,7 @@ namespace bx
 		int result = pthread_setspecific(ti->m_id, _ptr);
 		BX_ASSERT(0 == result, "pthread_setspecific failed %d.", result); BX_UNUSED(result);
 	}
-#else
-#	error "Not implemented!"
 #endif // BX_PLATFORM_*
-
-} // namespace bx
-
-#else
-
-namespace bx
-{
-	TlsData::TlsData()
-	{
-		*(void**)m_internal = NULL;
-	}
-
-	TlsData::~TlsData()
-	{
-	}
-
-	void* TlsData::get() const
-	{
-		return *(void* const*)m_internal;
-	}
-
-	void TlsData::set(void* _ptr)
-	{
-		*(void**)m_internal = _ptr;
-	}
 
 } // namespace bx
 
