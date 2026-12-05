@@ -440,6 +440,8 @@ class IOSPlatform extends PlatformTarget
 
 		context.IOS_INFO_PLIST_CHILDREN = project.config.get("ios.info-plist-children");
 
+		context.CONFIGURATION = project.debug ? "Debug" : "Release";
+
 		context.CATEGORY_TYPE = project.config.getString("ios.category_type", "public.app-category.entertainment");
 
 		context.SHARE_FILES = project.haxedefs.exists("SHARE_MOBILE_FILES");
