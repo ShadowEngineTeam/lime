@@ -27,47 +27,47 @@ namespace bimg
 		//  |   |  |   |  |  |   |  |   +---+---+---+----- r, g, b, a bits
 		//  |   |  |   |  |  |   |  |   r   g   b   a  +-- encoding type
 		//  |   |  |   |  |  |   |  |   |   |   |   |  |
-		{   4,  4, 4,  8, 1, 1,  0, 0,  0,  0,  0,  0, uint8_t(bx::EncodingType::Unorm) }, // BC1
-		{   8,  4, 4, 16, 1, 1,  0, 0,  0,  0,  0,  0, uint8_t(bx::EncodingType::Unorm) }, // BC2
-		{   8,  4, 4, 16, 1, 1,  0, 0,  0,  0,  0,  0, uint8_t(bx::EncodingType::Unorm) }, // BC3
-		{   4,  4, 4,  8, 1, 1,  0, 0,  0,  0,  0,  0, uint8_t(bx::EncodingType::Unorm) }, // BC4
-		{   4,  4, 4,  8, 1, 1,  0, 0,  0,  0,  0,  0, uint8_t(bx::EncodingType::Snorm) }, // BC4S
-		{   8,  4, 4, 16, 1, 1,  0, 0,  0,  0,  0,  0, uint8_t(bx::EncodingType::Unorm) }, // BC5
-		{   8,  4, 4, 16, 1, 1,  0, 0,  0,  0,  0,  0, uint8_t(bx::EncodingType::Snorm) }, // BC5S
-		{   8,  4, 4, 16, 1, 1,  0, 0,  0,  0,  0,  0, uint8_t(bx::EncodingType::Float) }, // BC6H
-		{   8,  4, 4, 16, 1, 1,  0, 0,  0,  0,  0,  0, uint8_t(bx::EncodingType::Float) }, // BC6HU
-		{   8,  4, 4, 16, 1, 1,  0, 0,  0,  0,  0,  0, uint8_t(bx::EncodingType::Unorm) }, // BC7
-		{   4,  4, 4,  8, 1, 1,  0, 0,  0,  0,  0,  0, uint8_t(bx::EncodingType::Unorm) }, // ETC1
-		{   4,  4, 4,  8, 1, 1,  0, 0,  0,  0,  0,  0, uint8_t(bx::EncodingType::Unorm) }, // ETC2
-		{   8,  4, 4, 16, 1, 1,  0, 0,  0,  0,  0,  0, uint8_t(bx::EncodingType::Unorm) }, // ETC2A
-		{   4,  4, 4,  8, 1, 1,  0, 0,  0,  0,  0,  0, uint8_t(bx::EncodingType::Unorm) }, // ETC2A1
-		{   4,  4, 4,  8, 1, 1,  0, 0,  0,  0,  0,  0, uint8_t(bx::EncodingType::Unorm) }, // EACR11 UNORM
-		{   4,  4, 4,  8, 1, 1,  0, 0,  0,  0,  0,  0, uint8_t(bx::EncodingType::Snorm) }, // EACR11 SNORM
-		{   8,  4, 4, 16, 1, 1,  0, 0,  0,  0,  0,  0, uint8_t(bx::EncodingType::Unorm) }, // EACRG11 UNORM
-		{   8,  4, 4, 16, 1, 1,  0, 0,  0,  0,  0,  0, uint8_t(bx::EncodingType::Snorm) }, // EACRG11 SNORM
-		{   2,  8, 4,  8, 2, 2,  0, 0,  0,  0,  0,  0, uint8_t(bx::EncodingType::Unorm) }, // PTC12
-		{   4,  4, 4,  8, 2, 2,  0, 0,  0,  0,  0,  0, uint8_t(bx::EncodingType::Unorm) }, // PTC14
-		{   2,  8, 4,  8, 2, 2,  0, 0,  0,  0,  0,  0, uint8_t(bx::EncodingType::Unorm) }, // PTC12A
-		{   4,  4, 4,  8, 2, 2,  0, 0,  0,  0,  0,  0, uint8_t(bx::EncodingType::Unorm) }, // PTC14A
-		{   2,  8, 4,  8, 2, 2,  0, 0,  0,  0,  0,  0, uint8_t(bx::EncodingType::Unorm) }, // PTC22
-		{   4,  4, 4,  8, 2, 2,  0, 0,  0,  0,  0,  0, uint8_t(bx::EncodingType::Unorm) }, // PTC24
-		{   4,  4, 4,  8, 1, 1,  0, 0,  0,  0,  0,  0, uint8_t(bx::EncodingType::Unorm) }, // ATC
-		{   8,  4, 4, 16, 1, 1,  0, 0,  0,  0,  0,  0, uint8_t(bx::EncodingType::Unorm) }, // ATCE
-		{   8,  4, 4, 16, 1, 1,  0, 0,  0,  0,  0,  0, uint8_t(bx::EncodingType::Unorm) }, // ATCI
-		{   8,  4, 4, 16, 1, 1,  0, 0,  0,  0,  0,  0, uint8_t(bx::EncodingType::Unorm) }, // ASTC4x4
-		{   6,  5, 4, 16, 1, 1,  0, 0,  0,  0,  0,  0, uint8_t(bx::EncodingType::Unorm) }, // ASTC5x4
-		{   6,  5, 5, 16, 1, 1,  0, 0,  0,  0,  0,  0, uint8_t(bx::EncodingType::Unorm) }, // ASTC5x5
-		{   4,  6, 5, 16, 1, 1,  0, 0,  0,  0,  0,  0, uint8_t(bx::EncodingType::Unorm) }, // ASTC6x5
-		{   4,  6, 6, 16, 1, 1,  0, 0,  0,  0,  0,  0, uint8_t(bx::EncodingType::Unorm) }, // ASTC6x6
-		{   4,  8, 5, 16, 1, 1,  0, 0,  0,  0,  0,  0, uint8_t(bx::EncodingType::Unorm) }, // ASTC8x5
-		{   3,  8, 6, 16, 1, 1,  0, 0,  0,  0,  0,  0, uint8_t(bx::EncodingType::Unorm) }, // ASTC8x6
-		{   2,  8, 8, 16, 1, 1,  0, 0,  0,  0,  0,  0, uint8_t(bx::EncodingType::Unorm) }, // ASTC8x8
-		{   3, 10, 5, 16, 1, 1,  0, 0,  0,  0,  0,  0, uint8_t(bx::EncodingType::Unorm) }, // ASTC10x5
-		{   2, 10, 6, 16, 1, 1,  0, 0,  0,  0,  0,  0, uint8_t(bx::EncodingType::Unorm) }, // ASTC10x6
-		{   2, 10, 8, 16, 1, 1,  0, 0,  0,  0,  0,  0, uint8_t(bx::EncodingType::Unorm) }, // ASTC10x8
-		{   1, 10,10, 16, 1, 1,  0, 0,  0,  0,  0,  0, uint8_t(bx::EncodingType::Unorm) }, // ASTC10x10
-		{   1, 12,10, 16, 1, 1,  0, 0,  0,  0,  0,  0, uint8_t(bx::EncodingType::Unorm) }, // ASTC12x10
-		{   1, 12,12, 16, 1, 1,  0, 0,  0,  0,  0,  0, uint8_t(bx::EncodingType::Unorm) }, // ASTC12x12
+		{   4,  4, 4,  8, 1, 1,  0, 0,  5,  6,  5,  1, uint8_t(bx::EncodingType::Unorm) }, // BC1
+		{   8,  4, 4, 16, 1, 1,  0, 0,  5,  6,  5,  4, uint8_t(bx::EncodingType::Unorm) }, // BC2
+		{   8,  4, 4, 16, 1, 1,  0, 0,  5,  6,  5,  8, uint8_t(bx::EncodingType::Unorm) }, // BC3
+		{   4,  4, 4,  8, 1, 1,  0, 0,  8,  0,  0,  0, uint8_t(bx::EncodingType::Unorm) }, // BC4
+		{   4,  4, 4,  8, 1, 1,  0, 0,  8,  0,  0,  0, uint8_t(bx::EncodingType::Snorm) }, // BC4S
+		{   8,  4, 4, 16, 1, 1,  0, 0,  8,  8,  0,  0, uint8_t(bx::EncodingType::Unorm) }, // BC5
+		{   8,  4, 4, 16, 1, 1,  0, 0,  8,  8,  0,  0, uint8_t(bx::EncodingType::Snorm) }, // BC5S
+		{   8,  4, 4, 16, 1, 1,  0, 0, 16, 16, 16,  0, uint8_t(bx::EncodingType::Float) }, // BC6H
+		{   8,  4, 4, 16, 1, 1,  0, 0, 16, 16, 16,  0, uint8_t(bx::EncodingType::Float) }, // BC6HU
+		{   8,  4, 4, 16, 1, 1,  0, 0,  7,  7,  7,  8, uint8_t(bx::EncodingType::Unorm) }, // BC7
+		{   4,  4, 4,  8, 1, 1,  0, 0,  8,  8,  8,  0, uint8_t(bx::EncodingType::Unorm) }, // ETC1
+		{   4,  4, 4,  8, 1, 1,  0, 0,  8,  8,  8,  0, uint8_t(bx::EncodingType::Unorm) }, // ETC2
+		{   8,  4, 4, 16, 1, 1,  0, 0,  8,  8,  8,  8, uint8_t(bx::EncodingType::Unorm) }, // ETC2A
+		{   4,  4, 4,  8, 1, 1,  0, 0,  8,  8,  8,  1, uint8_t(bx::EncodingType::Unorm) }, // ETC2A1
+		{   4,  4, 4,  8, 1, 1,  0, 0, 11,  0,  0,  0, uint8_t(bx::EncodingType::Unorm) }, // EACR11 UNORM
+		{   4,  4, 4,  8, 1, 1,  0, 0, 11,  0,  0,  0, uint8_t(bx::EncodingType::Snorm) }, // EACR11 SNORM
+		{   8,  4, 4, 16, 1, 1,  0, 0, 11, 11,  0,  0, uint8_t(bx::EncodingType::Unorm) }, // EACRG11 UNORM
+		{   8,  4, 4, 16, 1, 1,  0, 0, 11, 11,  0,  0, uint8_t(bx::EncodingType::Snorm) }, // EACRG11 SNORM
+		{   2,  8, 4,  8, 2, 2,  0, 0,  5,  5,  5,  0, uint8_t(bx::EncodingType::Unorm) }, // PTC12
+		{   4,  4, 4,  8, 2, 2,  0, 0,  5,  5,  5,  0, uint8_t(bx::EncodingType::Unorm) }, // PTC14
+		{   2,  8, 4,  8, 2, 2,  0, 0,  5,  5,  5,  4, uint8_t(bx::EncodingType::Unorm) }, // PTC12A
+		{   4,  4, 4,  8, 2, 2,  0, 0,  5,  5,  5,  4, uint8_t(bx::EncodingType::Unorm) }, // PTC14A
+		{   2,  8, 4,  8, 2, 2,  0, 0,  5,  5,  5,  4, uint8_t(bx::EncodingType::Unorm) }, // PTC22
+		{   4,  4, 4,  8, 2, 2,  0, 0,  5,  5,  5,  4, uint8_t(bx::EncodingType::Unorm) }, // PTC24
+		{   4,  4, 4,  8, 1, 1,  0, 0,  5,  6,  5,  0, uint8_t(bx::EncodingType::Unorm) }, // ATC
+		{   8,  4, 4, 16, 1, 1,  0, 0,  5,  6,  5,  4, uint8_t(bx::EncodingType::Unorm) }, // ATCE
+		{   8,  4, 4, 16, 1, 1,  0, 0,  5,  6,  5,  8, uint8_t(bx::EncodingType::Unorm) }, // ATCI
+		{   8,  4, 4, 16, 1, 1,  0, 0,  8,  8,  8,  8, uint8_t(bx::EncodingType::Unorm) }, // ASTC4x4
+		{   6,  5, 4, 16, 1, 1,  0, 0,  8,  8,  8,  8, uint8_t(bx::EncodingType::Unorm) }, // ASTC5x4
+		{   6,  5, 5, 16, 1, 1,  0, 0,  8,  8,  8,  8, uint8_t(bx::EncodingType::Unorm) }, // ASTC5x5
+		{   4,  6, 5, 16, 1, 1,  0, 0,  8,  8,  8,  8, uint8_t(bx::EncodingType::Unorm) }, // ASTC6x5
+		{   4,  6, 6, 16, 1, 1,  0, 0,  8,  8,  8,  8, uint8_t(bx::EncodingType::Unorm) }, // ASTC6x6
+		{   4,  8, 5, 16, 1, 1,  0, 0,  8,  8,  8,  8, uint8_t(bx::EncodingType::Unorm) }, // ASTC8x5
+		{   3,  8, 6, 16, 1, 1,  0, 0,  8,  8,  8,  8, uint8_t(bx::EncodingType::Unorm) }, // ASTC8x6
+		{   2,  8, 8, 16, 1, 1,  0, 0,  8,  8,  8,  8, uint8_t(bx::EncodingType::Unorm) }, // ASTC8x8
+		{   3, 10, 5, 16, 1, 1,  0, 0,  8,  8,  8,  8, uint8_t(bx::EncodingType::Unorm) }, // ASTC10x5
+		{   2, 10, 6, 16, 1, 1,  0, 0,  8,  8,  8,  8, uint8_t(bx::EncodingType::Unorm) }, // ASTC10x6
+		{   2, 10, 8, 16, 1, 1,  0, 0,  8,  8,  8,  8, uint8_t(bx::EncodingType::Unorm) }, // ASTC10x8
+		{   1, 10,10, 16, 1, 1,  0, 0,  8,  8,  8,  8, uint8_t(bx::EncodingType::Unorm) }, // ASTC10x10
+		{   1, 12,10, 16, 1, 1,  0, 0,  8,  8,  8,  8, uint8_t(bx::EncodingType::Unorm) }, // ASTC12x10
+		{   1, 12,12, 16, 1, 1,  0, 0,  8,  8,  8,  8, uint8_t(bx::EncodingType::Unorm) }, // ASTC12x12
 		{   0,  0, 0,  0, 0, 0,  0, 0,  0,  0,  0,  0, uint8_t(bx::EncodingType::Count) }, // Unknown
 		{   1,  8, 1,  1, 1, 1,  0, 0,  1,  0,  0,  0, uint8_t(bx::EncodingType::Unorm) }, // R1
 		{   8,  1, 1,  1, 1, 1,  0, 0,  0,  0,  0,  8, uint8_t(bx::EncodingType::Unorm) }, // A8
@@ -331,6 +331,7 @@ namespace bimg
 		"JPEG", // Jpeg
 		"KTX",  // Ktx
 		"KTX2", // Ktx2
+		"PFM",  // Pfm
 		"PIC",  // Pic
 		"PNG",  // Png
 		"PNM",  // Pnm
@@ -354,14 +355,10 @@ namespace bimg
 
 	uint8_t imageGetNumMips(TextureFormat::Enum _format, uint32_t _width, uint32_t _height, uint32_t _depth)
 	{
-		const ImageBlockInfo& blockInfo = getBlockInfo(_format);
-		const uint32_t blockWidth  = blockInfo.blockWidth;
-		const uint32_t blockHeight = blockInfo.blockHeight;
-		const uint32_t minBlockX   = blockInfo.minBlockX;
-		const uint32_t minBlockY   = blockInfo.minBlockY;
+		BX_UNUSED(_format);
 
-		_width  = bx::max<uint32_t>(blockWidth  * minBlockX, ( (_width  + blockWidth  - 1) / blockWidth )*blockWidth);
-		_height = bx::max<uint32_t>(blockHeight * minBlockY, ( (_height + blockHeight - 1) / blockHeight)*blockHeight);
+		_width  = bx::max<uint32_t>(1, _width);
+		_height = bx::max<uint32_t>(1, _height);
 		_depth  = bx::max<uint32_t>(1, _depth);
 
 		uint8_t numMips = calcNumMips(true, _width, _height, _depth);
@@ -414,8 +411,40 @@ namespace bimg
 			_info->numMips = numMips;
 			_info->numLayers = _numLayers;
 			_info->cubeMap   = _cubeMap;
-			_info->storageSize  = uint32_t(size);
+			_info->storageSize  = uint32_t(bx::min<uint64_t>(size, UINT32_MAX) );
 			_info->bitsPerPixel = bpp;
+		}
+
+		return size;
+	}
+
+	static uint64_t imageGetMipSize(const ImageBlockInfo& _blockInfo, uint32_t _width, uint32_t _height, uint32_t _depth)
+	{
+		const uint32_t blockWidth  = _blockInfo.blockWidth;
+		const uint32_t blockHeight = _blockInfo.blockHeight;
+		const uint64_t numBlocksX  = bx::max<uint64_t>(_blockInfo.minBlockX, (uint64_t(_width)  + blockWidth  - 1) / blockWidth);
+		const uint64_t numBlocksY  = bx::max<uint64_t>(_blockInfo.minBlockY, (uint64_t(_height) + blockHeight - 1) / blockHeight);
+
+		return bx::satMul<uint64_t>(bx::satMul<uint64_t>(numBlocksX*numBlocksY, bx::max<uint32_t>(1, _depth) ), _blockInfo.blockSize);
+	}
+
+	static uint64_t imageGetRawDataSize(const ImageContainer& _imageContainer)
+	{
+		const ImageBlockInfo& blockInfo = s_imageBlockInfo[_imageContainer.m_format];
+		const uint32_t numSides = _imageContainer.m_numLayers * (_imageContainer.m_cubeMap ? 6 : 1);
+
+		uint32_t width  = _imageContainer.m_width;
+		uint32_t height = _imageContainer.m_height;
+		uint32_t depth  = _imageContainer.m_depth;
+		uint64_t size   = 0;
+
+		for (uint8_t lod = 0, num = _imageContainer.m_numMips; lod < num; ++lod)
+		{
+			size = bx::satAdd(size, bx::satMul<uint64_t>(imageGetMipSize(blockInfo, width, height, depth), numSides) );
+
+			width  >>= 1;
+			height >>= 1;
+			depth  >>= 1;
 		}
 
 		return size;
@@ -454,7 +483,7 @@ namespace bimg
 		const uint32_t height = bx::min<uint32_t>(4, _height - _yy*4);
 
 		const uint8_t* src = (const uint8_t*)_block;
-		uint8_t* dst = &_dst[_yy*4*_dstPitch + _xx*4*_texelSize];
+		uint8_t* dst = &_dst[uint64_t(_yy)*4*_dstPitch + uint64_t(_xx)*4*_texelSize];
 
 		for (uint32_t ii = 0; ii < height; ++ii)
 		{
@@ -479,14 +508,17 @@ namespace bimg
 	template<bool SrgbT>
 	static void imageRgba8Downsample2x2RefT(void* _dst, uint32_t _width, uint32_t _height, uint32_t _depth, uint32_t _srcPitch, uint32_t _dstPitch, const void* _src)
 	{
-		const uint32_t dstWidth  = _width/2;
-		const uint32_t dstHeight = _height/2;
+		const uint32_t dstWidth  = bx::max<uint32_t>(1, _width/2);
+		const uint32_t dstHeight = bx::max<uint32_t>(1, _height/2);
 
-		if (0 == dstWidth
-		||  0 == dstHeight)
+		if (1 == _width
+		&&  1 == _height)
 		{
 			return;
 		}
+
+		const uint32_t xoff = 1 < _width  ? 4         : 0;
+		const uint32_t yoff = 1 < _height ? _srcPitch : 0;
 
 		const uint8_t* src = (const uint8_t*)_src;
 
@@ -494,26 +526,26 @@ namespace bimg
 		{
 			for (uint32_t yy = 0, ystep = _srcPitch*2; yy < dstHeight; ++yy, src += ystep)
 			{
-				uint8_t* dst = (uint8_t*)_dst + _dstPitch*yy;
+				uint8_t* dst = (uint8_t*)_dst + uint64_t(yy)*_dstPitch;
 				const uint8_t* rgba = src;
 				for (uint32_t xx = 0; xx < dstWidth; ++xx, rgba += 8, dst += 4)
 				{
-					float rr = toLinearUnorm8<SrgbT>(rgba[          0]);
-					float gg = toLinearUnorm8<SrgbT>(rgba[          1]);
-					float bb = toLinearUnorm8<SrgbT>(rgba[          2]);
-					float aa = toLinearUnorm8<false>(rgba[          3]);
-					rr      += toLinearUnorm8<SrgbT>(rgba[          4]);
-					gg      += toLinearUnorm8<SrgbT>(rgba[          5]);
-					bb      += toLinearUnorm8<SrgbT>(rgba[          6]);
-					aa      += toLinearUnorm8<false>(rgba[          7]);
-					rr      += toLinearUnorm8<SrgbT>(rgba[_srcPitch+0]);
-					gg      += toLinearUnorm8<SrgbT>(rgba[_srcPitch+1]);
-					bb      += toLinearUnorm8<SrgbT>(rgba[_srcPitch+2]);
-					aa      += toLinearUnorm8<false>(rgba[_srcPitch+3]);
-					rr      += toLinearUnorm8<SrgbT>(rgba[_srcPitch+4]);
-					gg      += toLinearUnorm8<SrgbT>(rgba[_srcPitch+5]);
-					bb      += toLinearUnorm8<SrgbT>(rgba[_srcPitch+6]);
-					aa      += toLinearUnorm8<false>(rgba[_srcPitch+7]);
+					float rr = toLinearUnorm8<SrgbT>(rgba[            0]);
+					float gg = toLinearUnorm8<SrgbT>(rgba[            1]);
+					float bb = toLinearUnorm8<SrgbT>(rgba[            2]);
+					float aa = toLinearUnorm8<false>(rgba[            3]);
+					rr      += toLinearUnorm8<SrgbT>(rgba[xoff       +0]);
+					gg      += toLinearUnorm8<SrgbT>(rgba[xoff       +1]);
+					bb      += toLinearUnorm8<SrgbT>(rgba[xoff       +2]);
+					aa      += toLinearUnorm8<false>(rgba[xoff       +3]);
+					rr      += toLinearUnorm8<SrgbT>(rgba[yoff       +0]);
+					gg      += toLinearUnorm8<SrgbT>(rgba[yoff       +1]);
+					bb      += toLinearUnorm8<SrgbT>(rgba[yoff       +2]);
+					aa      += toLinearUnorm8<false>(rgba[yoff       +3]);
+					rr      += toLinearUnorm8<SrgbT>(rgba[yoff + xoff+0]);
+					gg      += toLinearUnorm8<SrgbT>(rgba[yoff + xoff+1]);
+					bb      += toLinearUnorm8<SrgbT>(rgba[yoff + xoff+2]);
+					aa      += toLinearUnorm8<false>(rgba[yoff + xoff+3]);
 
 					rr *= 0.25f;
 					gg *= 0.25f;
@@ -581,14 +613,17 @@ namespace bimg
 	template<bool SrgbT>
 	static void imageRgba8Downsample2x2T(void* _dst, uint32_t _width, uint32_t _height, uint32_t _depth, uint32_t _srcPitch, uint32_t _dstPitch, const void* _src)
 	{
-		const uint32_t dstWidth  = _width/2;
-		const uint32_t dstHeight = _height/2;
+		const uint32_t dstWidth  = bx::max<uint32_t>(1, _width/2);
+		const uint32_t dstHeight = bx::max<uint32_t>(1, _height/2);
 
-		if (0 == dstWidth
-		||  0 == dstHeight)
+		if (1 == _width
+		&&  1 == _height)
 		{
 			return;
 		}
+
+		const uint32_t xoff = 1 < _width  ? 4         : 0;
+		const uint32_t yoff = 1 < _height ? _srcPitch : 0;
 
 		const uint8_t* src = (const uint8_t*)_src;
 
@@ -607,14 +642,14 @@ namespace bimg
 		{
 			for (uint32_t yy = 0, ystep = _srcPitch*2; yy < dstHeight; ++yy, src += ystep)
 			{
-				uint8_t* dst = (uint8_t*)_dst + _dstPitch*yy;
+				uint8_t* dst = (uint8_t*)_dst + uint64_t(yy)*_dstPitch;
 				const uint8_t* rgba = src;
 				for (uint32_t xx = 0; xx < dstWidth; ++xx, rgba += 8, dst += 4)
 				{
 					const simd128_t abgr0  = simd128_splat(*(const uint32_t*)(rgba) );
-					const simd128_t abgr1  = simd128_splat(*(const uint32_t*)(rgba+4) );
-					const simd128_t abgr2  = simd128_splat(*(const uint32_t*)(rgba+_srcPitch) );
-					const simd128_t abgr3  = simd128_splat(*(const uint32_t*)(rgba+_srcPitch+4) );
+					const simd128_t abgr1  = simd128_splat(*(const uint32_t*)(rgba+xoff) );
+					const simd128_t abgr2  = simd128_splat(*(const uint32_t*)(rgba+yoff) );
+					const simd128_t abgr3  = simd128_splat(*(const uint32_t*)(rgba+yoff+xoff) );
 
 					const simd128_t abgr0m = simd_and(abgr0, umask);
 					const simd128_t abgr1m = simd_and(abgr1, umask);
@@ -768,15 +803,19 @@ namespace bimg
 
 	void imageRgba32fLinearDownsample2x2Ref(void* _dst, uint32_t _width, uint32_t _height, uint32_t _depth, uint32_t _srcPitch, const void* _src)
 	{
-		const uint32_t dstWidth  = _width/2;
-		const uint32_t dstHeight = _height/2;
-		const uint32_t dstDepth = _depth/2;
+		const uint32_t dstWidth  = bx::max<uint32_t>(1, _width/2);
+		const uint32_t dstHeight = bx::max<uint32_t>(1, _height/2);
+		const uint32_t dstDepth  = _depth/2;
 
-		if (0 == dstWidth
-		||  0 == dstHeight)
+		if (1 == _width
+		&&  1 == _height
+		&&  0 == dstDepth)
 		{
 			return;
 		}
+
+		const uint32_t xoff = 1 < _width  ? 4         : 0;
+		const uint32_t yoff = 1 < _height ? _srcPitch : 0;
 
 		const uint8_t* src = (const uint8_t*)_src;
 		uint8_t* dst = (uint8_t*)_dst;
@@ -786,7 +825,7 @@ namespace bimg
 			for (uint32_t yy = 0, ystep = _srcPitch*2; yy < dstHeight; ++yy, src += ystep)
 			{
 				const float* rgba0 = (const float*)&src[0];
-				const float* rgba1 = (const float*)&src[_srcPitch];
+				const float* rgba1 = (const float*)&src[yoff];
 				for (uint32_t xx = 0; xx < dstWidth; ++xx, rgba0 += 8, rgba1 += 8, dst += 16)
 				{
 					float xyz[4];
@@ -796,20 +835,20 @@ namespace bimg
 					xyz[2]  = rgba0[2];
 					xyz[3]  = rgba0[3];
 
-					xyz[0] += rgba0[4];
-					xyz[1] += rgba0[5];
-					xyz[2] += rgba0[6];
-					xyz[3] += rgba0[7];
+					xyz[0] += rgba0[xoff+0];
+					xyz[1] += rgba0[xoff+1];
+					xyz[2] += rgba0[xoff+2];
+					xyz[3] += rgba0[xoff+3];
 
 					xyz[0] += rgba1[0];
 					xyz[1] += rgba1[1];
 					xyz[2] += rgba1[2];
 					xyz[3] += rgba1[3];
 
-					xyz[0] += rgba1[4];
-					xyz[1] += rgba1[5];
-					xyz[2] += rgba1[6];
-					xyz[3] += rgba1[7];
+					xyz[0] += rgba1[xoff+0];
+					xyz[1] += rgba1[xoff+1];
+					xyz[2] += rgba1[xoff+2];
+					xyz[3] += rgba1[xoff+3];
 
 					xyz[0] *= 1.0f/4.0f;
 					xyz[1] *= 1.0f/4.0f;
@@ -822,16 +861,18 @@ namespace bimg
 		}
 		else
 		{
-			const uint32_t slicePitch = _srcPitch*_height;
+			const uint64_t slicePitch = uint64_t(_srcPitch)*_height;
 
-			for (uint32_t zz = 0; zz < dstDepth; ++zz, src += slicePitch)
+			for (uint32_t zz = 0; zz < dstDepth; ++zz)
 			{
-				for (uint32_t yy = 0, ystep = _srcPitch*2; yy < dstHeight; ++yy, src += ystep)
+				for (uint32_t yy = 0; yy < dstHeight; ++yy)
 				{
-					const float* rgba0 = (const float*)&src[0];
-					const float* rgba1 = (const float*)&src[_srcPitch];
-					const float* rgba2 = (const float*)&src[slicePitch];
-					const float* rgba3 = (const float*)&src[slicePitch+_srcPitch];
+					const uint8_t* row = &src[(uint64_t(zz)*2*_height + yy*2)*_srcPitch];
+
+					const float* rgba0 = (const float*)&row[0];
+					const float* rgba1 = (const float*)&row[yoff];
+					const float* rgba2 = (const float*)&row[slicePitch];
+					const float* rgba3 = (const float*)&row[slicePitch+yoff];
 					for (uint32_t xx = 0
 						; xx < dstWidth
 						; ++xx, rgba0 += 8, rgba1 += 8, rgba2 += 8, rgba3 += 8, dst += 16
@@ -844,40 +885,40 @@ namespace bimg
 						xyz[2]  = rgba0[2];
 						xyz[3]  = rgba0[3];
 
-						xyz[0] += rgba0[4];
-						xyz[1] += rgba0[5];
-						xyz[2] += rgba0[6];
-						xyz[3] += rgba0[7];
+						xyz[0] += rgba0[xoff+0];
+						xyz[1] += rgba0[xoff+1];
+						xyz[2] += rgba0[xoff+2];
+						xyz[3] += rgba0[xoff+3];
 
 						xyz[0] += rgba1[0];
 						xyz[1] += rgba1[1];
 						xyz[2] += rgba1[2];
 						xyz[3] += rgba1[3];
 
-						xyz[0] += rgba1[4];
-						xyz[1] += rgba1[5];
-						xyz[2] += rgba1[6];
-						xyz[3] += rgba1[7];
+						xyz[0] += rgba1[xoff+0];
+						xyz[1] += rgba1[xoff+1];
+						xyz[2] += rgba1[xoff+2];
+						xyz[3] += rgba1[xoff+3];
 
 						xyz[0] += rgba2[0];
 						xyz[1] += rgba2[1];
 						xyz[2] += rgba2[2];
 						xyz[3] += rgba2[3];
 
-						xyz[0] += rgba2[4];
-						xyz[1] += rgba2[5];
-						xyz[2] += rgba2[6];
-						xyz[3] += rgba2[7];
+						xyz[0] += rgba2[xoff+0];
+						xyz[1] += rgba2[xoff+1];
+						xyz[2] += rgba2[xoff+2];
+						xyz[3] += rgba2[xoff+3];
 
 						xyz[0] += rgba3[0];
 						xyz[1] += rgba3[1];
 						xyz[2] += rgba3[2];
 						xyz[3] += rgba3[3];
 
-						xyz[0] += rgba3[4];
-						xyz[1] += rgba3[5];
-						xyz[2] += rgba3[6];
-						xyz[3] += rgba3[7];
+						xyz[0] += rgba3[xoff+0];
+						xyz[1] += rgba3[xoff+1];
+						xyz[2] += rgba3[xoff+2];
+						xyz[3] += rgba3[xoff+3];
 
 						xyz[0] *= 1.0f/8.0f;
 						xyz[1] *= 1.0f/8.0f;
@@ -898,15 +939,19 @@ namespace bimg
 
 	void imageRgba32fDownsample2x2Ref(void* _dst, uint32_t _width, uint32_t _height, uint32_t _depth, uint32_t _srcPitch, const void* _src)
 	{
-		const uint32_t dstWidth  = _width/2;
-		const uint32_t dstHeight = _height/2;
+		const uint32_t dstWidth  = bx::max<uint32_t>(1, _width/2);
+		const uint32_t dstHeight = bx::max<uint32_t>(1, _height/2);
 		const uint32_t dstDepth  = _depth/2;
 
-		if (0 == dstWidth
-		||  0 == dstHeight)
+		if (1 == _width
+		&&  1 == _height
+		&&  0 == dstDepth)
 		{
 			return;
 		}
+
+		const uint32_t xoff = 1 < _width  ? 4         : 0;
+		const uint32_t yoff = 1 < _height ? _srcPitch : 0;
 
 		const uint8_t* src = (const uint8_t*)_src;
 		uint8_t* dst = (uint8_t*)_dst;
@@ -916,7 +961,7 @@ namespace bimg
 			for (uint32_t yy = 0, ystep = _srcPitch*2; yy < dstHeight; ++yy, src += ystep)
 			{
 				const float* rgba0 = (const float*)&src[0];
-				const float* rgba1 = (const float*)&src[_srcPitch];
+				const float* rgba1 = (const float*)&src[yoff];
 				for (uint32_t xx = 0; xx < dstWidth; ++xx, rgba0 += 8, rgba1 += 8, dst += 16)
 				{
 					float xyz[4];
@@ -926,20 +971,20 @@ namespace bimg
 					xyz[2]  = bx::toLinear(rgba0[2]);
 					xyz[3]  =              rgba0[3];
 
-					xyz[0] += bx::toLinear(rgba0[4]);
-					xyz[1] += bx::toLinear(rgba0[5]);
-					xyz[2] += bx::toLinear(rgba0[6]);
-					xyz[3] +=              rgba0[7];
+					xyz[0] += bx::toLinear(rgba0[xoff+0]);
+					xyz[1] += bx::toLinear(rgba0[xoff+1]);
+					xyz[2] += bx::toLinear(rgba0[xoff+2]);
+					xyz[3] +=              rgba0[xoff+3];
 
 					xyz[0] += bx::toLinear(rgba1[0]);
 					xyz[1] += bx::toLinear(rgba1[1]);
 					xyz[2] += bx::toLinear(rgba1[2]);
 					xyz[3] +=              rgba1[3];
 
-					xyz[0] += bx::toLinear(rgba1[4]);
-					xyz[1] += bx::toLinear(rgba1[5]);
-					xyz[2] += bx::toLinear(rgba1[6]);
-					xyz[3] +=              rgba1[7];
+					xyz[0] += bx::toLinear(rgba1[xoff+0]);
+					xyz[1] += bx::toLinear(rgba1[xoff+1]);
+					xyz[2] += bx::toLinear(rgba1[xoff+2]);
+					xyz[3] +=              rgba1[xoff+3];
 
 					xyz[0] = bx::toGamma(xyz[0]/4.0f);
 					xyz[1] = bx::toGamma(xyz[1]/4.0f);
@@ -952,16 +997,18 @@ namespace bimg
 		}
 		else
 		{
-			const uint32_t slicePitch = _srcPitch*_height;
+			const uint64_t slicePitch = uint64_t(_srcPitch)*_height;
 
-			for (uint32_t zz = 0; zz < dstDepth; ++zz, src += slicePitch)
+			for (uint32_t zz = 0; zz < dstDepth; ++zz)
 			{
-				for (uint32_t yy = 0, ystep = _srcPitch*2; yy < dstHeight; ++yy, src += ystep)
+				for (uint32_t yy = 0; yy < dstHeight; ++yy)
 				{
-					const float* rgba0 = (const float*)&src[0];
-					const float* rgba1 = (const float*)&src[_srcPitch];
-					const float* rgba2 = (const float*)&src[slicePitch];
-					const float* rgba3 = (const float*)&src[slicePitch+_srcPitch];
+					const uint8_t* row = &src[(uint64_t(zz)*2*_height + yy*2)*_srcPitch];
+
+					const float* rgba0 = (const float*)&row[0];
+					const float* rgba1 = (const float*)&row[yoff];
+					const float* rgba2 = (const float*)&row[slicePitch];
+					const float* rgba3 = (const float*)&row[slicePitch+yoff];
 					for (uint32_t xx = 0
 						; xx < dstWidth
 						; ++xx, rgba0 += 8, rgba1 += 8, rgba2 += 8, rgba3 += 8, dst += 16
@@ -974,40 +1021,40 @@ namespace bimg
 						xyz[2]  = bx::toLinear(rgba0[2]);
 						xyz[3]  =              rgba0[3];
 
-						xyz[0] += bx::toLinear(rgba0[4]);
-						xyz[1] += bx::toLinear(rgba0[5]);
-						xyz[2] += bx::toLinear(rgba0[6]);
-						xyz[3] +=              rgba0[7];
+						xyz[0] += bx::toLinear(rgba0[xoff+0]);
+						xyz[1] += bx::toLinear(rgba0[xoff+1]);
+						xyz[2] += bx::toLinear(rgba0[xoff+2]);
+						xyz[3] +=              rgba0[xoff+3];
 
 						xyz[0] += bx::toLinear(rgba1[0]);
 						xyz[1] += bx::toLinear(rgba1[1]);
 						xyz[2] += bx::toLinear(rgba1[2]);
 						xyz[3] +=              rgba1[3];
 
-						xyz[0] += bx::toLinear(rgba1[4]);
-						xyz[1] += bx::toLinear(rgba1[5]);
-						xyz[2] += bx::toLinear(rgba1[6]);
-						xyz[3] +=              rgba1[7];
+						xyz[0] += bx::toLinear(rgba1[xoff+0]);
+						xyz[1] += bx::toLinear(rgba1[xoff+1]);
+						xyz[2] += bx::toLinear(rgba1[xoff+2]);
+						xyz[3] +=              rgba1[xoff+3];
 
 						xyz[0] += bx::toLinear(rgba2[0]);
 						xyz[1] += bx::toLinear(rgba2[1]);
 						xyz[2] += bx::toLinear(rgba2[2]);
 						xyz[3] +=              rgba2[3];
 
-						xyz[0] += bx::toLinear(rgba2[4]);
-						xyz[1] += bx::toLinear(rgba2[5]);
-						xyz[2] += bx::toLinear(rgba2[6]);
-						xyz[3] +=              rgba2[7];
+						xyz[0] += bx::toLinear(rgba2[xoff+0]);
+						xyz[1] += bx::toLinear(rgba2[xoff+1]);
+						xyz[2] += bx::toLinear(rgba2[xoff+2]);
+						xyz[3] +=              rgba2[xoff+3];
 
 						xyz[0] += bx::toLinear(rgba3[0]);
 						xyz[1] += bx::toLinear(rgba3[1]);
 						xyz[2] += bx::toLinear(rgba3[2]);
 						xyz[3] +=              rgba3[3];
 
-						xyz[0] += bx::toLinear(rgba3[4]);
-						xyz[1] += bx::toLinear(rgba3[5]);
-						xyz[2] += bx::toLinear(rgba3[6]);
-						xyz[3] +=              rgba3[7];
+						xyz[0] += bx::toLinear(rgba3[xoff+0]);
+						xyz[1] += bx::toLinear(rgba3[xoff+1]);
+						xyz[2] += bx::toLinear(rgba3[xoff+2]);
+						xyz[3] +=              rgba3[xoff+3];
 
 						xyz[0] = bx::toGamma(xyz[0]/8.0f);
 						xyz[1] = bx::toGamma(xyz[1]/8.0f);
@@ -1028,23 +1075,26 @@ namespace bimg
 
 	void imageRgba32fDownsample2x2NormalMapRef(void* _dst, uint32_t _width, uint32_t _height, uint32_t _srcPitch, uint32_t _dstPitch, const void* _src)
 	{
-		const uint32_t dstWidth  = _width/2;
-		const uint32_t dstHeight = _height/2;
+		const uint32_t dstWidth  = bx::max<uint32_t>(1, _width/2);
+		const uint32_t dstHeight = bx::max<uint32_t>(1, _height/2);
 
-		if (0 == dstWidth
-		||  0 == dstHeight)
+		if (1 == _width
+		&&  1 == _height)
 		{
 			return;
 		}
+
+		const uint32_t xoff = 1 < _width  ? 4         : 0;
+		const uint32_t yoff = 1 < _height ? _srcPitch : 0;
 
 		const uint8_t* src = (const uint8_t*)_src;
 
 		for (uint32_t yy = 0, ystep = _srcPitch*2; yy < dstHeight; ++yy, src += ystep)
 		{
 			const float* rgba0 = (const float*)&src[0];
-			const float* rgba1 = (const float*)&src[_srcPitch];
+			const float* rgba1 = (const float*)&src[yoff];
 
-			uint8_t* dst = (uint8_t*)_dst + _dstPitch*yy;
+			uint8_t* dst = (uint8_t*)_dst + uint64_t(yy)*_dstPitch;
 
 			for (uint32_t xx = 0; xx < dstWidth; ++xx, rgba0 += 8, rgba1 += 8, dst += 16)
 			{
@@ -1054,17 +1104,17 @@ namespace bimg
 				xyz[1]  = rgba0[1];
 				xyz[2]  = rgba0[2];
 
-				xyz[0] += rgba0[4];
-				xyz[1] += rgba0[5];
-				xyz[2] += rgba0[6];
+				xyz[0] += rgba0[xoff+0];
+				xyz[1] += rgba0[xoff+1];
+				xyz[2] += rgba0[xoff+2];
 
 				xyz[0] += rgba1[0];
 				xyz[1] += rgba1[1];
 				xyz[2] += rgba1[2];
 
-				xyz[0] += rgba1[4];
-				xyz[1] += rgba1[5];
-				xyz[2] += rgba1[6];
+				xyz[0] += rgba1[xoff+0];
+				xyz[1] += rgba1[xoff+1];
+				xyz[2] += rgba1[xoff+2];
 
 				bx::store(dst, bx::normalize(bx::load<bx::Vec3>(xyz) ) );
 			}
@@ -1156,7 +1206,7 @@ namespace bimg
 		const uint8_t* src = (uint8_t*)_src;
 		uint8_t* dst = (uint8_t*)_dst;
 
-		for (uint32_t zz = 0; zz < _depth; ++zz, src += _srcPitch*_height, dst += _dstPitch*_height)
+		for (uint32_t zz = 0; zz < _depth; ++zz, src += uint64_t(_srcPitch)*_height, dst += uint64_t(_dstPitch)*_height)
 		{
 			bx::memCopy(dst, _dstPitch, src, _srcPitch, pitch, _height);
 		}
@@ -1308,9 +1358,9 @@ namespace bimg
 		const uint8_t* src = (uint8_t*)_src;
 		uint8_t* dst = (uint8_t*)_dst;
 
-		const uint32_t size = _size * 8 / _bpp;
+		const uint64_t size = uint64_t(_size) * 8 / _bpp;
 
-		for (uint32_t ii = 0; ii < size; ++ii)
+		for (uint64_t ii = 0; ii < size; ++ii)
 		{
 			float rgba[4] = { 0.0f, 0.0f, 0.0f, 1.0f };
 			_unpack(rgba, &src[ii*_bpp/8]);
@@ -1402,8 +1452,113 @@ namespace bimg
 		return imageConvert(_allocator, _dst, _dstFormat, _src, _srcFormat, _width, _height, _depth, _width*srcBpp/8, dstPitch);
 	}
 
+	static bool isGrayscale(const ImageContainer& _image)
+	{
+		switch (_image.m_parser)
+		{
+		case ImageParser::Dds:
+		case ImageParser::Exr:
+		case ImageParser::Ktx:
+		case ImageParser::Ktx2:
+		case ImageParser::Pvr3:
+		case ImageParser::Count:
+			return false;
+
+		default:
+			break;
+		}
+
+		const ImageBlockInfo& blockInfo = s_imageBlockInfo[_image.m_format];
+		const bx::EncodingType::Enum encoding = bx::EncodingType::Enum(blockInfo.encoding);
+
+		return true
+			&& !isCompressed(_image.m_format)
+			&& bx::EncodingType::Unorm == encoding
+			&& (8 == blockInfo.rBits || 16 == blockInfo.rBits)
+			&& 0 == blockInfo.bBits
+			&& 0 == blockInfo.aBits
+			&& 1 == _image.m_numMips
+			&& 1 == _image.m_numLayers
+			&& 1 >= _image.m_depth
+			&& !_image.m_cubeMap
+			;
+	}
+
+	static ImageContainer* imageGrayToRgba(bx::AllocatorI* _allocator, const ImageContainer& _input)
+	{
+		const ImageBlockInfo& blockInfo = s_imageBlockInfo[_input.m_format];
+		const bool wide  = 16 == blockInfo.rBits;
+		const bool alpha =  0 != blockInfo.gBits;
+
+		ImageContainer* output = imageAlloc(_allocator
+			, wide ? TextureFormat::RGBA16 : TextureFormat::RGBA8
+			, _input.m_width
+			, _input.m_height
+			, 0
+			, 1
+			, false
+			, false
+			);
+
+		if (NULL == output)
+		{
+			return NULL;
+		}
+
+		output->m_orientation = _input.m_orientation;
+		output->m_parser      = _input.m_parser;
+		output->m_hasAlpha    = _input.m_hasAlpha;
+		output->m_srgb        = _input.m_srgb;
+
+		const uint32_t numChannels = alpha ? 2 : 1;
+
+		for (uint32_t ii = 0, num = _input.m_width*_input.m_height; ii < num; ++ii)
+		{
+			if (wide)
+			{
+				const uint16_t* src = (const uint16_t*)_input.m_data + ii*numChannels;
+				      uint16_t* dst = (uint16_t*)output->m_data + ii*4;
+				dst[0] = src[0];
+				dst[1] = src[0];
+				dst[2] = src[0];
+				dst[3] = alpha ? src[1] : UINT16_MAX;
+			}
+			else
+			{
+				const uint8_t* src = (const uint8_t*)_input.m_data + ii*numChannels;
+				      uint8_t* dst = (uint8_t*)output->m_data + ii*4;
+				dst[0] = src[0];
+				dst[1] = src[0];
+				dst[2] = src[0];
+				dst[3] = alpha ? src[1] : UINT8_MAX;
+			}
+		}
+
+		return output;
+	}
+
 	ImageContainer* imageConvert(bx::AllocatorI* _allocator, TextureFormat::Enum _dstFormat, const ImageContainer& _input, bool _convertMips)
 	{
+		const ImageBlockInfo& dstBlockInfo = s_imageBlockInfo[_dstFormat];
+
+		if (_dstFormat != _input.m_format
+		&&  isGrayscale(_input)
+		&&  (0 != dstBlockInfo.bBits || 0 != dstBlockInfo.aBits) )
+		{
+			ImageContainer* rgba = imageGrayToRgba(_allocator, _input);
+
+			if (NULL == rgba
+			||  _dstFormat == rgba->m_format)
+			{
+				return rgba;
+			}
+
+			ImageContainer* output = imageConvert(_allocator, _dstFormat, *rgba, _convertMips);
+			imageFree(rgba);
+
+			return output;
+		}
+
 		ImageContainer* output = imageAlloc(_allocator
 			, _dstFormat
 			, _input.m_width
@@ -1442,9 +1597,9 @@ namespace bimg
 
 					const uint32_t dstBpp       = s_imageBlockInfo[_dstFormat].bitsPerPixel;
 					const uint32_t scratchPitch = mip.m_width * dstBpp / 8;
-					const uint32_t scratchSize  = scratchPitch * mip.m_height * mip.m_depth;
+					const uint64_t scratchSize  = uint64_t(scratchPitch) * mip.m_height * mip.m_depth;
 					uint8_t* scratch = needScratch
-						? (uint8_t*)bx::alloc(_allocator, scratchSize)
+						? (uint8_t*)bx::alloc(_allocator, size_t(scratchSize) )
 						: NULL
 						;
 
@@ -1466,9 +1621,9 @@ namespace bimg
 						for (uint32_t zz = 0; zz < dstMip.m_depth; ++zz)
 						{
 							bx::memCopy(
-								  dstData + zz*dstMip.m_height*dstPitch
+								  dstData + uint64_t(zz)*dstMip.m_height*dstPitch
 								, dstPitch
-								, scratch + zz*mip.m_height*scratchPitch
+								, scratch + uint64_t(zz)*mip.m_height*scratchPitch
 								, scratchPitch
 								, dstPitch
 								, dstMip.m_height
@@ -3703,14 +3858,8 @@ namespace bimg
 
 	ImageContainer* imageAlloc(bx::AllocatorI* _allocator, TextureFormat::Enum _format, uint32_t _width, uint32_t _height, uint32_t _depth, uint32_t _numLayers, bool _cubeMap, bool _hasMips, const void* _data)
 	{
-		const ImageBlockInfo& blockInfo = getBlockInfo(_format);
-		const uint32_t blockWidth  = blockInfo.blockWidth;
-		const uint32_t blockHeight = blockInfo.blockHeight;
-		const uint32_t minBlockX   = blockInfo.minBlockX;
-		const uint32_t minBlockY   = blockInfo.minBlockY;
-
-		_width     = bx::max<uint32_t>(blockWidth  * minBlockX, ( (_width  + blockWidth  - 1) / blockWidth)*blockWidth);
-		_height    = bx::max<uint32_t>(blockHeight * minBlockY, ( (_height + blockHeight - 1) / blockHeight)*blockHeight);
+		_width     = bx::max<uint32_t>(1, _width);
+		_height    = bx::max<uint32_t>(1, _height);
 		_numLayers = bx::max<uint32_t>(1, _numLayers);
 
 		const uint32_t numSlices = bx::max<uint32_t>(1, _depth);
@@ -5533,15 +5682,13 @@ namespace bimg
 		const ImageBlockInfo& blockInfo = s_imageBlockInfo[_format];
 		const uint32_t blockWidth   = blockInfo.blockWidth;
 		const uint32_t blockHeight  = blockInfo.blockHeight;
-		const uint32_t minBlockX    = blockInfo.minBlockX;
-		const uint32_t minBlockY    = blockInfo.minBlockY;
 		const uint32_t blockSize    = blockInfo.blockSize;
 		const bool     isCompressed = blockWidth > 1 || blockHeight > 1;
 
 		const uint32_t numMips   = bx::max<uint8_t>(_numMips, 1);
 		const uint32_t numLayers = bx::max<uint32_t>(_numLayers, 1);
 		const uint32_t numFaces  = _cubeMap ? 6 : 1;
-		const uint32_t numSides  = numLayers * numFaces;
+		const uint64_t numSides  = uint64_t(numLayers) * numFaces;
 
 		const Ktx2DfdDescriptor dfd = ktx2DfdFromFormat(_format);
 		const uint32_t dfdTotalSize = ktx2DfdTotalSize(dfd);
@@ -5573,9 +5720,6 @@ namespace bimg
 		{
 			uint64_t byteOffset;
 			uint64_t byteLength;
-			uint32_t mipWidth;
-			uint32_t mipHeight;
-			uint32_t mipDepth;
 			uint64_t perFaceSize;
 		};
 
@@ -5583,28 +5727,27 @@ namespace bimg
 		bx::memSet(levels, 0, sizeof(levels) );
 
 		uint64_t curOffset = dfdByteOffset + dfdByteLength;
+		bool tooLarge = BX_COUNTOF(levels) < numMips;
 
-		for (int32_t lod = int32_t(numMips) - 1; lod >= 0; --lod)
+		for (int32_t lod = int32_t(numMips) - 1; lod >= 0 && !tooLarge; --lod)
 		{
-			uint32_t mipWidth  = bx::max<uint32_t>(blockWidth  * minBlockX, ( ( (_width  >> lod) + blockWidth  - 1) / blockWidth  )*blockWidth);
-			uint32_t mipHeight = bx::max<uint32_t>(blockHeight * minBlockY, ( ( (_height >> lod) + blockHeight - 1) / blockHeight )*blockHeight);
-			uint32_t mipDepth  = bx::max<uint32_t>(1, _depth >> lod);
-			mipWidth  = bx::max<uint32_t>(1, mipWidth);
-			mipHeight = bx::max<uint32_t>(1, mipHeight);
-
-			const uint64_t perFaceSize = uint64_t(mipWidth/blockWidth) * (mipHeight/blockHeight) * mipDepth * blockSize;
-			const uint64_t levelSize   = perFaceSize * numSides;
+			const uint64_t perFaceSize = imageGetMipSize(blockInfo, _width >> lod, _height >> lod, _depth >> lod);
+			const uint64_t levelSize   = bx::satMul(perFaceSize, numSides);
 
 			curOffset = ktx2AlignUp(curOffset, uint64_t(mipAlign) );
 
 			levels[lod].byteOffset  = curOffset;
 			levels[lod].byteLength  = levelSize;
-			levels[lod].mipWidth    = mipWidth;
-			levels[lod].mipHeight   = mipHeight;
-			levels[lod].mipDepth    = mipDepth;
 			levels[lod].perFaceSize = perFaceSize;
 
-			curOffset += levelSize;
+			curOffset = bx::satAdd(curOffset, levelSize);
+			tooLarge  = INT32_MAX < curOffset;
+		}
+
+		if (tooLarge)
+		{
+			BX_ERROR_SET(_err, BIMG_ERROR, "KTX2: Image is too large.");
+			return 0;
 		}
 
 		int32_t total = 0;
@@ -5733,28 +5876,31 @@ namespace bimg
 		{
 			uint64_t byteOffset;
 			uint64_t byteLength;
-			uint64_t perFaceSize;
 		};
 
 		LevelInfo levels[16];
 		bx::memSet(levels, 0, sizeof(levels) );
 
-		ImageMip mipInfo[16];
+		uint64_t curOffset = dfdByteOffset + dfdByteLength;
+		bool tooLarge = BX_COUNTOF(levels) < numMips;
 
-		for (uint32_t lod = 0; lod < numMips; ++lod)
+		for (int32_t lod = int32_t(numMips) - 1; lod >= 0 && !tooLarge; --lod)
 		{
-			imageGetRawData(_imageContainer, 0, uint8_t(lod), _data, _size, mipInfo[lod]);
-			levels[lod].perFaceSize = mipInfo[lod].m_size;
+			const uint64_t perFaceSize = imageGetMipSize(blockInfo, _imageContainer.m_width >> lod, _imageContainer.m_height >> lod, _imageContainer.m_depth >> lod);
+
+			curOffset = ktx2AlignUp(curOffset, uint64_t(mipAlign) );
+
+			levels[lod].byteOffset = curOffset;
+			levels[lod].byteLength = bx::satMul<uint64_t>(perFaceSize, numSides);
+
+			curOffset = bx::satAdd(curOffset, levels[lod].byteLength);
+			tooLarge  = INT32_MAX < curOffset;
 		}
 
-		uint64_t curOffset = dfdByteOffset + dfdByteLength;
-
-		for (int32_t lod = int32_t(numMips) - 1; lod >= 0; --lod)
+		if (tooLarge)
 		{
-			curOffset = ktx2AlignUp(curOffset, uint64_t(mipAlign) );
-			levels[lod].byteOffset = curOffset;
-			levels[lod].byteLength = levels[lod].perFaceSize * numSides;
-			curOffset += levels[lod].byteLength;
+			BX_ERROR_SET(_err, BIMG_ERROR, "KTX2: Image is too large.");
+			return 0;
 		}
 
 		int32_t total = 0;
@@ -6059,8 +6205,9 @@ namespace bimg
 
 		const uint32_t srcBpp = s_imageBlockInfo[_srcFormat].bitsPerPixel;
 		const uint32_t srcPitch = _width*srcBpp/8;
+		const uint64_t srcSlice = imageGetSize(NULL, _width, _height, 1, false, false, 1, _srcFormat);
 
-		for (uint32_t zz = 0; zz < _depth; ++zz, src += _height*srcPitch, dst += _height*_dstPitch)
+		for (uint32_t zz = 0; zz < _depth; ++zz, src += srcSlice, dst += uint64_t(_height)*_dstPitch)
 		{
 			if (isCompressed(_srcFormat))
 			{
@@ -6615,7 +6762,7 @@ namespace bimg
 					const uint32_t tightPitch = _width*4;
 					void* imageData = tightPitch == _dstPitch
 						? _dst
-						: bx::alloc(_allocator, tightPitch*_height)
+						: bx::alloc(_allocator, size_t(tightPitch)*_height)
 						;
 
 					//Put image data into an astcenc_image
@@ -6756,9 +6903,9 @@ namespace bimg
 
 		const uint32_t srcBpp   = s_imageBlockInfo[_srcFormat].bitsPerPixel;
 		const uint32_t srcPitch = _width*srcBpp/8;
-		const uint32_t srcSlice = uint32_t(imageGetSize(NULL, _width, _height, 1, false, false, 1, _srcFormat) );
+		const uint64_t srcSlice = imageGetSize(NULL, _width, _height, 1, false, false, 1, _srcFormat);
 
-		for (uint32_t zz = 0; zz < _depth; ++zz, src += srcSlice, dst += _height*_dstPitch)
+		for (uint32_t zz = 0; zz < _depth; ++zz, src += srcSlice, dst += uint64_t(_height)*_dstPitch)
 		{
 			switch (_srcFormat)
 			{
@@ -6831,7 +6978,7 @@ namespace bimg
 					imageDecodeToRgba8(_allocator, temp, src, _width, _height, _width*4, _srcFormat);
 					for (uint32_t yy = 0; yy < _height; ++yy)
 					{
-						imageRgba8ToRgba32f(&dst[yy*_dstPitch], _width, 1, _width*4, (const uint8_t*)temp + yy*_width*4);
+						imageRgba8ToRgba32f(&dst[uint64_t(yy)*_dstPitch], _width, 1, _width*4, (const uint8_t*)temp + uint64_t(yy)*_width*4);
 					}
 					bx::free(_allocator, temp);
 				}
@@ -7049,6 +7196,14 @@ namespace bimg
 		uint8_t type = _grayscale ? 3 :  2;
 		uint8_t bpp  = _grayscale ? 8 : 32;
 
+		if (UINT16_MAX < _width
+		||  UINT16_MAX < _height
+		||  INT32_MAX - 18 < uint64_t(_width)*_height*bpp/8)
+		{
+			BX_ERROR_SET(_err, BIMG_ERROR, "TGA: Image is too large.");
+			return 0;
+		}
+
 		uint8_t header[18] = {};
 		header[ 2] = type;
 		header[12] =  _width     &0xff;
@@ -7064,7 +7219,7 @@ namespace bimg
 		uint32_t dstPitch = _width*bpp/8;
 		if (_yflip)
 		{
-			const uint8_t* data = (const uint8_t*)_src + _srcPitch*_height - _srcPitch;
+			const uint8_t* data = (const uint8_t*)_src + uint64_t(_height-1)*_srcPitch;
 			for (uint32_t yy = 0; yy < _height && _err->isOk(); ++yy)
 			{
 				total += bx::write(_writer, data, dstPitch, _err);
@@ -7186,6 +7341,21 @@ namespace bimg
 			return 0;
 		}
 
+		const bool grayscale = TextureFormat::R8    == _format;
+		const bool bgra      = TextureFormat::BGRA8 == _format;
+
+		constexpr uint32_t kMaxBlockSize = 65532;
+		const uint32_t texelSize     = grayscale ? 1 : 4;
+		const uint32_t blockTexels   = kMaxBlockSize/texelSize;
+		const uint64_t numRowBlocks  = bx::max<uint64_t>(1, (uint64_t(_width) + blockTexels - 1)/blockTexels);
+		const uint64_t idatSize      = bx::satAdd<uint64_t>(2 + 4, bx::satMul<uint64_t>(_height, 1 + uint64_t(_width)*texelSize + numRowBlocks*5) );
+
+		if (INT32_MAX - 64 < idatSize)
+		{
+			BX_ERROR_SET(_err, BIMG_ERROR, "PNG: Image is too large.");
+			return 0;
+		}
+
 		const int32_t written = imageEncodeWic(_writer, WicContainer::Png, _width, _height, _srcPitch, _src, _format, _yflip, _err);
 
 		if (0 != written
@@ -7193,9 +7363,6 @@ namespace bimg
 		{
 			return written;
 		}
-
-		const bool grayscale = TextureFormat::R8    == _format;
-		const bool bgra      = TextureFormat::BGRA8 == _format;
 
 		int32_t total = 0;
 		total += bx::write(_writer, "\x89PNG\r\n\x1a\n", _err);
@@ -7210,12 +7377,7 @@ namespace bimg
 		total += bx::writeRep(&writerC, 0, 3, _err);
 		total += bx::write(_writer, bx::toBigEndian(writerC.end() ), _err);
 
-		const uint32_t bpp    = grayscale ? 8 : 32;
-		const uint32_t stride = _width*bpp/8;
-		const uint16_t zlen   = bx::toLittleEndian<uint16_t>(uint16_t(stride + 1) );
-		const uint16_t zlenC  = bx::toLittleEndian<uint16_t>(~zlen);
-
-		total += bx::write(_writer, bx::toBigEndian<uint32_t>(_height*(stride+6)+6), _err);
+		total += bx::write(_writer, bx::toBigEndian<uint32_t>(uint32_t(idatSize) ), _err);
 
 		writerC.begin();
 		total += bx::write(&writerC, "IDAT", _err);
@@ -7225,31 +7387,50 @@ namespace bimg
 		int32_t step = int32_t(_srcPitch);
 		if (_yflip)
 		{
-			data += _srcPitch*_height - _srcPitch;
+			data += uint64_t(_height-1)*_srcPitch;
 			step = -step;
 		}
 
 		HashWriter<bx::HashAdler32> writerA(&writerC);
 
-		for (uint32_t ii = 0; ii < _height && _err->isOk(); ++ii)
+		for (uint32_t yy = 0; yy < _height && _err->isOk(); ++yy, data += step)
 		{
-			total += bx::write(&writerC, uint8_t(ii == _height-1 ? 1 : 0), _err);
-			total += bx::write(&writerC, zlen,  _err);
-			total += bx::write(&writerC, zlenC, _err);
+			const uint8_t* texels = data;
+			uint32_t xx = 0;
 
-			total += bx::write(&writerA, uint8_t(0), _err);
-
-			if (bgra)
+			do
 			{
-				total += writeTexels(&writerA, data, _width, format->m_bytes, format->m_rgba, 4, _err);
-			}
-			else
-			{
-				total += bx::write(&writerA, data, stride, _err);
-			}
+				const bool     first = 0 == xx;
+				const uint32_t num   = bx::min(_width - xx, blockTexels);
+				xx += num;
+				const bool     last  = yy == _height-1 && xx == _width;
 
-			data += step;
+				const uint16_t len  = bx::toLittleEndian<uint16_t>(uint16_t(num*texelSize + (first ? 1 : 0) ) );
+				const uint16_t lenC = bx::toLittleEndian<uint16_t>(~len);
+
+				total += bx::write(&writerC, uint8_t(last ? 1 : 0), _err);
+				total += bx::write(&writerC, len,  _err);
+				total += bx::write(&writerC, lenC, _err);
+
+				if (first)
+				{
+					total += bx::write(&writerA, uint8_t(0), _err);
+				}
+
+				if (bgra)
+				{
+					total += writeTexels(&writerA, texels, num, format->m_bytes, format->m_rgba, 4, _err);
+				}
+				else
+				{
+					total += bx::write(&writerA, texels, int32_t(num*texelSize), _err);
+				}
+
+				texels += num*format->m_bytes;
+			}
+			while (xx < _width && _err->isOk() );
 		}
+
 		total += bx::write(&writerC, bx::toBigEndian(writerA.end() ), _err);
 		total += bx::write(_writer,  bx::toBigEndian(writerC.end() ), _err);
 
@@ -7273,6 +7454,16 @@ namespace bimg
 			return 0;
 		}
 
+		const uint64_t row  = uint64_t(_width)*3;
+		const uint64_t pad  = bx::alignUp<uint64_t>(row, 4) - row;
+		const uint64_t size = bx::satMul<uint64_t>(row + pad, _height);
+
+		if (INT32_MAX - 54 < size)
+		{
+			BX_ERROR_SET(_err, BIMG_ERROR, "BMP: Image is too large.");
+			return 0;
+		}
+
 		const int32_t written = imageEncodeWic(_writer, WicContainer::Bmp, _width, _height, _srcPitch, _src, _format, _yflip, _err);
 
 		if (0 != written
@@ -7281,13 +7472,9 @@ namespace bimg
 			return written;
 		}
 
-		const uint32_t row  = _width*3;
-		const uint32_t pad  = bx::alignUp(row, 4) - row;
-		const uint32_t size = (row + pad)*_height;
-
 		int32_t total = 0;
 		total += bx::write(_writer, "BM", _err);
-		total += bx::write(_writer, bx::toLittleEndian<uint32_t>(54 + size), _err);
+		total += bx::write(_writer, bx::toLittleEndian<uint32_t>(uint32_t(54 + size) ), _err);
 		total += bx::writeRep(_writer, 0, 4, _err);
 		total += bx::write(_writer, bx::toLittleEndian<uint32_t>(54), _err);
 
@@ -7297,7 +7484,7 @@ namespace bimg
 		total += bx::write(_writer, bx::toLittleEndian<uint16_t>(1),  _err);
 		total += bx::write(_writer, bx::toLittleEndian<uint16_t>(24), _err);
 		total += bx::writeRep(_writer, 0, 4, _err);
-		total += bx::write(_writer, bx::toLittleEndian(size), _err);
+		total += bx::write(_writer, bx::toLittleEndian<uint32_t>(uint32_t(size) ), _err);
 		total += bx::writeRep(_writer, 0, 16, _err);
 
 		const uint8_t* data = (const uint8_t*)_src;
@@ -7305,7 +7492,7 @@ namespace bimg
 
 		if (!_yflip)
 		{
-			data += _srcPitch*_height - _srcPitch;
+			data += uint64_t(_height-1)*_srcPitch;
 			step = -step;
 		}
 
@@ -7323,7 +7510,7 @@ namespace bimg
 	{
 		BX_ERROR_SCOPE(_err);
 
-		const uint32_t bpp = getBitsPerPixel(_format);
+		const uint32_t texelSize = getBitsPerPixel(_format)/8;
 		uint32_t bytesPerChannel = 0;
 
 		switch (_format)
@@ -7332,8 +7519,20 @@ namespace bimg
 			bytesPerChannel = 2;
 			break;
 
+		case TextureFormat::RGBA32F:
+			bytesPerChannel = 4;
+			break;
+
 		default:
 			BX_ERROR_SET(_err, BIMG_ERROR, "EXR: Unsupported texture format.");
+			return 0;
+		}
+
+		const uint64_t size = bx::satMul<uint64_t>(_height, 8 /* offset */ + 8 /* y and size */ + uint64_t(_width)*texelSize);
+
+		if (INT32_MAX - 512 < size)
+		{
+			BX_ERROR_SET(_err, BIMG_ERROR, "EXR: Image is too large.");
 			return 0;
 		}
 
@@ -7347,7 +7546,8 @@ namespace bimg
 		total += bx::write(_writer, '\0', _err);
 		total += bx::writeLE(_writer, uint32_t(18*4+1), _err);
 
-		const uint8_t cdata[] = { 0, 1, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0 };
+		const uint8_t pixelType = 4 == bytesPerChannel ? 2 : 1;
+		const uint8_t cdata[] = { 0, pixelType, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0 };
 		// Order is always ABGR order because Photoshop and GIMP ignore these fields and
 		// assume it's in ABGR order.
 		total += bx::write(_writer, 'A', _err);
@@ -7390,7 +7590,7 @@ namespace bimg
 		total += bx::write(_writer, "lineOrder", _err);
 		total += bx::write(_writer, '\0', _err);
 		total += bx::writeLE(_writer, uint32_t(1), _err);
-		total += bx::write(_writer, _yflip, _err);
+		total += bx::write(_writer, '\0', _err); // increasing y
 
 		total += bx::write(_writer, "pixelAspectRatio", _err);
 		total += bx::write(_writer, '\0', _err);
@@ -7415,16 +7615,24 @@ namespace bimg
 
 		total += bx::write(_writer, '\0', _err);
 
-		const uint32_t exrStride = _width*bpp/8;
+		const uint32_t exrStride = _width*texelSize;
 
-		uint64_t offset = 0;
+		uint64_t offset = uint64_t(total) + uint64_t(_height)*sizeof(uint64_t);
 		for (uint32_t yy = 0; yy < _height && _err->isOk(); ++yy)
 		{
 			total += bx::writeLE(_writer, (offset), _err);
-			offset += exrStride + 8 /* offset */;
+			offset += exrStride + 8 /* y and size */;
 		}
 
 		const uint8_t* data = (const uint8_t*)_src;
+		int32_t step = int32_t(_srcPitch);
+
+		if (_yflip)
+		{
+			data += uint64_t(_height-1)*_srcPitch;
+			step = -step;
+		}
+
 		for (uint32_t yy = 0; yy < _height && _err->isOk(); ++yy)
 		{
 			total += bx::writeLE(_writer, yy, _err);
@@ -7432,25 +7640,25 @@ namespace bimg
 
 			for (uint32_t xx = 0; xx < _width && _err->isOk(); ++xx)
 			{
-				total += bx::write(_writer, &data[xx*bpp/8+3*bytesPerChannel], bytesPerChannel, _err);
+				total += bx::write(_writer, &data[xx*texelSize+3*bytesPerChannel], bytesPerChannel, _err);
 			}
 
 			for (uint32_t xx = 0; xx < _width && _err->isOk(); ++xx)
 			{
-				total += bx::write(_writer, &data[xx*bpp/8+2*bytesPerChannel], bytesPerChannel, _err);
+				total += bx::write(_writer, &data[xx*texelSize+2*bytesPerChannel], bytesPerChannel, _err);
 			}
 
 			for (uint32_t xx = 0; xx < _width && _err->isOk(); ++xx)
 			{
-				total += bx::write(_writer, &data[xx*bpp/8+1*bytesPerChannel], bytesPerChannel, _err);
+				total += bx::write(_writer, &data[xx*texelSize+1*bytesPerChannel], bytesPerChannel, _err);
 			}
 
 			for (uint32_t xx = 0; xx < _width && _err->isOk(); ++xx)
 			{
-				total += bx::write(_writer, &data[xx*bpp/8+0*bytesPerChannel], bytesPerChannel, _err);
+				total += bx::write(_writer, &data[xx*texelSize+0*bytesPerChannel], bytesPerChannel, _err);
 			}
 
-			data += _srcPitch;
+			data += step;
 		}
 
 		return total;
@@ -7460,23 +7668,44 @@ namespace bimg
 	{
 		BX_ERROR_SCOPE(_err);
 
+		UnpackFn unpack = getUnpack(_format);
+
+		if (NULL == unpack)
+		{
+			BX_ERROR_SET(_err, BIMG_ERROR, "HDR: Unsupported texture format.");
+			return 0;
+		}
+
+		if ( (INT32_MAX - 64)/4 < uint64_t(_width)*_height)
+		{
+			BX_ERROR_SET(_err, BIMG_ERROR, "HDR: Image is too large.");
+			return 0;
+		}
+
 		int32_t total = 0;
 		total += bx::write(_writer, "#?RADIANCE\n" , _err);
 		total += bx::write(_writer, "FORMAT=32-bit_rle_rgbe\n" , _err);
 		total += bx::write(_writer, '\n' , _err);
 
-		total += bx::write(_writer, _err, "%cY %d +X %d\n", _yflip ? '+' : '-', _height, _width);
+		total += bx::write(_writer, _err, "-Y %d +X %d\n", _height, _width);
 
-		UnpackFn unpack = getUnpack(_format);
 		const uint32_t bpp  = getBitsPerPixel(_format);
 
 		const uint8_t* data = (const uint8_t*)_src;
+		int32_t step = int32_t(_srcPitch);
+
+		if (_yflip)
+		{
+			data += uint64_t(_height-1)*_srcPitch;
+			step = -step;
+		}
+
 		for (uint32_t yy = 0; yy < _height && _err->isOk(); ++yy)
 		{
 			for (uint32_t xx = 0; xx < _width && _err->isOk(); ++xx)
 			{
-				float rgba[4];
-				unpack(rgba, &data[xx*bpp/8]);
+				float rgba[4] = { 0.0f, 0.0f, 0.0f, 1.0f };
+				unpack(rgba, &data[uint64_t(xx)*bpp/8]);
 
 				const float maxVal = bx::max(rgba[0], rgba[1], rgba[2]);
 				const float exp    = bx::ceil(bx::log2(maxVal) );
@@ -7491,7 +7720,7 @@ namespace bimg
 				total += bx::write(_writer, rgbe, 4, _err);
 			}
 
-			data += _srcPitch;
+			data += step;
 		}
 
 		return total;
@@ -7564,10 +7793,10 @@ namespace bimg
 			)
 			, _err
 			);
-		const uint32_t pitchOrLinearSize = isCompressed(_format)
-			? _width*_height*bpp/8
-			: _width*bpp/8
-			;
+		const uint32_t pitchOrLinearSize = uint32_t(bx::min<uint64_t>(UINT32_MAX, isCompressed(_format)
+			? uint64_t(_width)*_height*bpp/8
+			: uint64_t(_width)*bpp/8
+			) );
 
 		total += bx::write(_writer, _height, _err);
 		total += bx::write(_writer, _width, _err);
@@ -7641,9 +7870,72 @@ namespace bimg
 		return total;
 	}
 
+	int32_t imageWritePfm(bx::WriterI* _writer, uint32_t _width, uint32_t _height, uint32_t _srcPitch, const void* _src, TextureFormat::Enum _format, bool _yflip, bx::Error* _err)
+	{
+		BX_ERROR_SCOPE(_err);
+
+		UnpackFn unpack = getUnpack(_format);
+
+		if (NULL == unpack)
+		{
+			BX_ERROR_SET(_err, BIMG_ERROR, "PFM: Unsupported texture format.");
+			return 0;
+		}
+
+		const ImageBlockInfo& blockInfo = getBlockInfo(_format);
+		const uint32_t numChannels = 0 == blockInfo.gBits && 0 == blockInfo.bBits ? 1 : 3;
+
+		if ( (INT32_MAX - 64)/(numChannels*4) < uint64_t(_width)*_height)
+		{
+			BX_ERROR_SET(_err, BIMG_ERROR, "PFM: Image is too large.");
+			return 0;
+		}
+
+		int32_t total = 0;
+		total += bx::write(_writer, _err, "%s\n%d %d\n-1.0\n", 1 == numChannels ? "Pf" : "PF", _width, _height);
+
+		const uint32_t bpp = getBitsPerPixel(_format);
+
+		const uint8_t* data = (const uint8_t*)_src;
+		int32_t step = -int32_t(_srcPitch);
+
+		if (!_yflip)
+		{
+			data += uint64_t(_height-1)*_srcPitch;
+		}
+		else
+		{
+			step = -step;
+		}
+
+		for (uint32_t yy = 0; yy < _height && _err->isOk(); ++yy)
+		{
+			for (uint32_t xx = 0; xx < _width && _err->isOk(); ++xx)
+			{
+				float rgba[4] = { 0.0f, 0.0f, 0.0f, 1.0f };
+				unpack(rgba, &data[uint64_t(xx)*bpp/8]);
+
+				for (uint32_t ii = 0; ii < numChannels; ++ii)
+				{
+					total += bx::writeLE(_writer, rgba[ii], _err);
+				}
+			}
+
+			data += step;
+		}
+
+		return total;
+	}
+
 	int32_t imageWriteDds(bx::WriterI* _writer, ImageContainer& _imageContainer, const void* _data, uint32_t _size, bx::Error* _err)
 	{
 		BX_ERROR_SCOPE(_err);
+
+		if (INT32_MAX - 148 < imageGetRawDataSize(_imageContainer) )
+		{
+			BX_ERROR_SET(_err, BIMG_ERROR, "DDS: Image is too large.");
+			return 0;
+		}
 
 		int32_t total = 0;
 		total += imageWriteDdsHeader(_writer
@@ -7662,12 +7954,12 @@ namespace bimg
 			return total;
 		}
 
-		for (uint8_t side = 0, numSides = uint8_t(_imageContainer.m_numLayers * (_imageContainer.m_cubeMap ? 6 : 1) ); side < numSides && _err->isOk(); ++side)
+		for (uint32_t side = 0, numSides = _imageContainer.m_numLayers * (_imageContainer.m_cubeMap ? 6 : 1); side < numSides && _err->isOk(); ++side)
 		{
 			for (uint8_t lod = 0, num = _imageContainer.m_numMips; lod < num && _err->isOk(); ++lod)
 			{
 				ImageMip mip;
-				if (imageGetRawData(_imageContainer, side, lod, _data, _size, mip) )
+				if (imageGetRawData(_imageContainer, uint16_t(side), lod, _data, _size, mip) )
 				{
 					total += bx::write(_writer, mip.m_data, mip.m_size, _err);
 				}
@@ -7712,6 +8004,32 @@ namespace bimg
 	{
 		BX_ERROR_SCOPE(_err);
 
+		const ImageBlockInfo& blockInfo = s_imageBlockInfo[_format];
+
+		const uint32_t numLayers = bx::max<uint32_t>(_numLayers, 1);
+		const uint32_t numSides = _cubeMap ? 6 : 1;
+
+		uint32_t width  = _width;
+		uint32_t height = _height;
+		uint32_t depth  = _depth;
+		uint64_t fileSize = 64;
+
+		for (uint8_t lod = 0; lod < _numMips && INT32_MAX >= fileSize; ++lod)
+		{
+			const uint64_t mipSize = imageGetMipSize(blockInfo, width, height, depth);
+			fileSize = bx::satAdd(fileSize + 4, bx::satMul(mipSize, uint64_t(numSides)*numLayers) );
+
+			width  >>= 1;
+			height >>= 1;
+			depth  >>= 1;
+		}
+
+		if (INT32_MAX < fileSize)
+		{
+			BX_ERROR_SET(_err, BIMG_ERROR, "KTX: Image is too large.");
+			return 0;
+		}
+
 		int32_t total = 0;
 		total += imageWriteKtxHeader(_writer, _format, _cubeMap, _width, _height, _depth, _numMips, _numLayers, _srgb, _err);
 
@@ -7720,29 +8038,15 @@ namespace bimg
 			return total;
 		}
 
-		const ImageBlockInfo& blockInfo = s_imageBlockInfo[_format];
-		const uint32_t blockWidth  = blockInfo.blockWidth;
-		const uint32_t blockHeight = blockInfo.blockHeight;
-		const uint32_t minBlockX   = blockInfo.minBlockX;
-		const uint32_t minBlockY   = blockInfo.minBlockY;
-		const uint8_t  blockSize   = blockInfo.blockSize;
-
 		const uint8_t* src = (const uint8_t*)_src;
 
-		const uint32_t numLayers = bx::max<uint32_t>(_numLayers, 1);
-		const uint32_t numSides = _cubeMap ? 6 : 1;
-
-		uint32_t width  = _width;
-		uint32_t height = _height;
-		uint32_t depth  = _depth;
+		width  = _width;
+		height = _height;
+		depth  = _depth;
 
 		for (uint8_t lod = 0; lod < _numMips && _err->isOk(); ++lod)
 		{
-			uint32_t mipWidth  = bx::max<uint32_t>(blockWidth  * minBlockX, ( (width  + blockWidth  - 1) / blockWidth )*blockWidth);
-			uint32_t mipHeight = bx::max<uint32_t>(blockHeight * minBlockY, ( (height + blockHeight - 1) / blockHeight)*blockHeight);
-			depth  = bx::max<uint32_t>(1, depth);
-
-			const uint32_t mipSize = mipWidth/blockWidth * mipHeight/blockHeight * depth * blockSize;
+			const uint32_t mipSize = uint32_t(imageGetMipSize(blockInfo, width, height, depth) );
 			const uint32_t size = numSides == 6 && numLayers == 1 ? mipSize : mipSize * numSides * numLayers;
 			total += bx::write(_writer, size, _err);
 
@@ -7766,6 +8070,12 @@ namespace bimg
 	int32_t imageWriteKtx(bx::WriterI* _writer, ImageContainer& _imageContainer, const void* _data, uint32_t _size, bx::Error* _err)
 	{
 		BX_ERROR_SCOPE(_err);
+
+		if (INT32_MAX - 64 < bx::satAdd<uint64_t>(4*_imageContainer.m_numMips, imageGetRawDataSize(_imageContainer) ) )
+		{
+			BX_ERROR_SET(_err, BIMG_ERROR, "KTX: Image is too large.");
+			return 0;
+		}
 
 		int32_t total = 0;
 		total += imageWriteKtxHeader(_writer

@@ -46,7 +46,7 @@ namespace bgfx
 		void* nwh;
 		void* ndt;
 		bool windowed;
-		ColorSpace::Enum colorSpace;
+		bool hdr10;
 	};
 
 	struct DxgiSwapChain
@@ -103,7 +103,7 @@ namespace bgfx
 		HRESULT removeSwapChain(const DxgiSwapChainDesc& _scd);
 
 		///
-		void updateColorSpace(SwapChainI* _swapChain, const DxgiSwapChainDesc& _scd);
+		void updateHdr10(SwapChainI* _swapChain, const DxgiSwapChainDesc& _scd);
 
 		///
 		HRESULT resizeBuffers(SwapChainI* _swapChain, const DxgiSwapChainDesc& _scd, const uint32_t* _nodeMask = NULL, IUnknown* const* _presentQueue = NULL);
