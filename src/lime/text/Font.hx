@@ -1,7 +1,5 @@
 package lime.text;
 
-import haxe.io.Bytes;
-
 import lime._internal.backend.native.NativeCFFI;
 import lime.app.Future;
 import lime.app.Promise;
@@ -10,6 +8,7 @@ import lime.graphics.ImageBuffer;
 import lime.math.Vector2;
 import lime.net.HTTPRequest;
 import lime.utils.Assets;
+import lime.utils.Bytes;
 import lime.utils.UInt8Array;
 
 #if (lime_cffi && !macro)
@@ -191,7 +190,7 @@ class Font
 		if (bytes == null)
 			return cast Future.withError("Could not load font from empty data");
 
-		return Future.withValue(fromBytes(bytes));
+		return Future.ofWork(fromBytes.bind(bytes));
 	}
 
 	/**
@@ -202,6 +201,7 @@ class Font
 	 */
 	public static function loadFromFile(path:String):Future<Font>
 	{
+		#if emscripten
 		var request = new HTTPRequest<Font>();
 		return request.load(path).then(function(font)
 		{
@@ -214,6 +214,9 @@ class Font
 				return cast Future.withError("");
 			}
 		});
+		#else
+		return Future.ofWork(fromFile.bind(path));
+		#end
 	}
 
 	/**

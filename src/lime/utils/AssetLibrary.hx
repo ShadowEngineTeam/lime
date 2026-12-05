@@ -1,7 +1,5 @@
 package lime.utils;
 
-import haxe.io.Path;
-
 import lime.app.Event;
 import lime.app.Future;
 import lime.app.Promise;
@@ -624,8 +622,17 @@ class AssetLibrary
 		}
 		else
 		{
+			#if emscripten
 			var request = new HTTPRequest<String>();
 			return request.load(getPath(id));
+			#else
+			return Bytes.loadFromFile(getPath(id)).then(function(bytes)
+			{
+				var text = bytes.getString(0, bytes.length);
+				cachedText.set(id, text);
+				return Future.withValue(text);
+			});
+			#end
 		}
 	}
 

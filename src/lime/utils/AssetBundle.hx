@@ -43,12 +43,16 @@ class AssetBundle
 
 	public static function loadFromBytes(bytes:Bytes):Future<AssetBundle>
 	{
-		return Future.withValue(fromBytes(bytes));
+		return Future.ofWork(fromBytes.bind(bytes));
 	}
 
 	public static function loadFromFile(path:String):Future<AssetBundle>
 	{
+		#if emscripten
 		return LimeBytes.loadFromFile(path).then(loadFromBytes);
+		#else
+		return Future.ofWork(fromFile.bind(path));
+		#end
 	}
 
 	@:noCompletion private static function __extractBundle(input:Input):AssetBundle
