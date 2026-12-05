@@ -111,6 +111,10 @@ namespace bgfx
 		///
 		void trim();
 
+		/// Dedicated video memory size and this process's local video memory usage, in bytes.
+		/// Sets both to -INT64_MAX when the query is not available.
+		void getMemoryInfo(int64_t& _gpuMemoryUsed, int64_t& _gpuMemoryMax);
+
 		///
 		bool tearingSupported() const;
 

@@ -1028,6 +1028,33 @@ namespace bgfx
 #endif // BX_PLATFORM_WINDOWS || BX_PLATFORM_WINRT
 	}
 
+	void Dxgi::getMemoryInfo(int64_t& _gpuMemoryUsed, int64_t& _gpuMemoryMax)
+	{
+		_gpuMemoryUsed = -INT64_MAX;
+		_gpuMemoryMax  = -INT64_MAX;
+
+#if BX_PLATFORM_WINDOWS || BX_PLATFORM_WINRT
+		if (NULL == m_adapter)
+		{
+			return;
+		}
+
+		IDXGIAdapter3* adapter;
+		HRESULT hr = m_adapter->QueryInterface(IID_IDXGIAdapter3, (void**)&adapter);
+		if (SUCCEEDED(hr) )
+		{
+			DXGI_QUERY_VIDEO_MEMORY_INFO info;
+			if (SUCCEEDED(adapter->QueryVideoMemoryInfo(0, DXGI_MEMORY_SEGMENT_GROUP_LOCAL, &info) ) )
+			{
+				_gpuMemoryMax  = int64_t(m_adapterDesc.DedicatedVideoMemory);
+				_gpuMemoryUsed = int64_t(info.CurrentUsage);
+			}
+
+			DX_RELEASE_I(adapter);
+		}
+#endif // BX_PLATFORM_WINDOWS || BX_PLATFORM_WINRT
+	}
+
 	bool Dxgi::tearingSupported() const
 	{
 		return m_tearingSupported;
