@@ -1104,6 +1104,99 @@ namespace lime
 		return alloc_null();
 	}
 
+	void lime_bgfx_destroy_vertex_buffer(value handle)
+	{
+		bgfx::VertexBufferHandle *val = (bgfx::VertexBufferHandle *)val_data(handle);
+
+		if (val && bgfx::isValid(*val))
+		{
+			bgfx::destroy(*val);
+			val->idx = bgfx::kInvalidHandle;
+		}
+	}
+
+	template<typename HandleType>
+	static void destroyBGFXHandle(value handle)
+	{
+		if (val_is_null(handle))
+		{
+			return;
+		}
+
+		// CFFIPointer uses the pointer kind from CFFIPrime.h. A cleared abstract no longer has that kind.
+		const vkind pointerKind = (vkind)(0x100 + 2);
+		HandleType *val = static_cast<HandleType *>(val_to_kind(handle, pointerKind));
+
+		if (!val)
+		{
+			return;
+		}
+
+		if (bgfx::isValid(*val))
+		{
+			bgfx::destroy(*val);
+		}
+
+		// The abstract only owns its finalizer, so explicitly delete the handle after detaching it.
+		free_abstract(handle);
+		delete val;
+	}
+
+	void lime_bgfx_destroy_index_buffer(value handle)
+	{
+		destroyBGFXHandle<bgfx::IndexBufferHandle>(handle);
+	}
+
+	void lime_bgfx_destroy_dynamic_vertex_buffer(value handle)
+	{
+		destroyBGFXHandle<bgfx::DynamicVertexBufferHandle>(handle);
+	}
+
+	void lime_bgfx_destroy_dynamic_index_buffer(value handle)
+	{
+		destroyBGFXHandle<bgfx::DynamicIndexBufferHandle>(handle);
+	}
+
+	void lime_bgfx_destroy_shader(value handle)
+	{
+		destroyBGFXHandle<bgfx::ShaderHandle>(handle);
+	}
+
+	void lime_bgfx_destroy_program(value handle)
+	{
+		destroyBGFXHandle<bgfx::ProgramHandle>(handle);
+	}
+
+	void lime_bgfx_destroy_texture(value handle)
+	{
+		destroyBGFXHandle<bgfx::TextureHandle>(handle);
+	}
+
+	void lime_bgfx_destroy_frame_buffer(value handle)
+	{
+		destroyBGFXHandle<bgfx::FrameBufferHandle>(handle);
+	}
+
+	void lime_bgfx_destroy_uniform(value handle)
+	{
+		destroyBGFXHandle<bgfx::UniformHandle>(handle);
+	}
+
+	void lime_bgfx_destroy_vertex_layout(value handle)
+	{
+		destroyBGFXHandle<bgfx::VertexLayoutHandle>(handle);
+	}
+
+	void lime_bgfx_destroy_occlusion_query(value handle)
+	{
+		destroyBGFXHandle<bgfx::OcclusionQueryHandle>(handle);
+	}
+
+	void lime_bgfx_destroy_indirect_buffer(value handle)
+	{
+		destroyBGFXHandle<bgfx::IndirectBufferHandle>(handle);
+	}
+
 	static bool shaderReadFile(const char *path, std::string &out, void *)
 	{
 		size_t size = 0;
@@ -2182,6 +2275,18 @@ namespace lime
 	DEFINE_PRIME7v(lime_bgfx_submit_indirect_buffer);
 	DEFINE_PRIME8v(lime_bgfx_submit_indirect_index_buffer);
 	DEFINE_PRIME0(lime_bgfx_get_caps);
+	DEFINE_PRIME1v(lime_bgfx_destroy_vertex_buffer);
+	DEFINE_PRIME1v(lime_bgfx_destroy_index_buffer);
+	DEFINE_PRIME1v(lime_bgfx_destroy_dynamic_vertex_buffer);
+	DEFINE_PRIME1v(lime_bgfx_destroy_dynamic_index_buffer);
+	DEFINE_PRIME1v(lime_bgfx_destroy_shader);
+	DEFINE_PRIME1v(lime_bgfx_destroy_program);
+	DEFINE_PRIME1v(lime_bgfx_destroy_texture);
+	DEFINE_PRIME1v(lime_bgfx_destroy_frame_buffer);
+	DEFINE_PRIME1v(lime_bgfx_destroy_uniform);
+	DEFINE_PRIME1v(lime_bgfx_destroy_vertex_layout);
+	DEFINE_PRIME1v(lime_bgfx_destroy_occlusion_query);
+	DEFINE_PRIME1v(lime_bgfx_destroy_indirect_buffer);
 	DEFINE_PRIME0(lime_bgfx_create_occlusion_query);
 	DEFINE_PRIME1(lime_bgfx_get_occlusion_query_result);
 	DEFINE_PRIME1(lime_bgfx_create_indirect_buffer);
@@ -2285,33 +2390,6 @@ namespace lime
 	DEFINE_PRIME6(lime_bgfx_topology_convert);
 	DEFINE_PRIME10v(lime_bgfx_topology_sort_tri_list);
 	DEFINE_PRIME4v(lime_bgfx_request_screen_shot);
-
-#define DEFINE_BGFX_DESTROY(name, HandleType)                                                                                                                                                                                                                                                                                                                                                                                                                                                                      \
-	void lime_bgfx_destroy_##name(value handle)                                                                                                                                                                                                                                                                                                                                                                                                                                                                    \
-	{                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              \
-		bgfx::HandleType *val = (bgfx::HandleType *)val_data(handle);                                                                                                                                                                                                                                                                                                                                                                                                                                              \
-		if (bgfx::isValid(*val))                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   \
-		{                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          \
-			bgfx::destroy(*val);                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   \
-			val->idx = bgfx::kInvalidHandle;                                                                                                                                                                                                                                                                                                                                                                                                                                                                       \
-		}                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          \
-	}                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              \
-	DEFINE_PRIME1v(lime_bgfx_destroy_##name);
-
-	DEFINE_BGFX_DESTROY(vertex_buffer, VertexBufferHandle)
-	DEFINE_BGFX_DESTROY(index_buffer, IndexBufferHandle)
-	DEFINE_BGFX_DESTROY(dynamic_vertex_buffer, DynamicVertexBufferHandle)
-	DEFINE_BGFX_DESTROY(dynamic_index_buffer, DynamicIndexBufferHandle)
-	DEFINE_BGFX_DESTROY(shader, ShaderHandle)
-	DEFINE_BGFX_DESTROY(program, ProgramHandle)
-	DEFINE_BGFX_DESTROY(texture, TextureHandle)
-	DEFINE_BGFX_DESTROY(frame_buffer, FrameBufferHandle)
-	DEFINE_BGFX_DESTROY(uniform, UniformHandle)
-	DEFINE_BGFX_DESTROY(vertex_layout, VertexLayoutHandle)
-	DEFINE_BGFX_DESTROY(occlusion_query, OcclusionQueryHandle)
-	DEFINE_BGFX_DESTROY(indirect_buffer, IndirectBufferHandle)
-
-#undef DEFINE_BGFX_DESTROY
 
 	int BGFXBindings::GetRendererType(const char *name)
 	{
