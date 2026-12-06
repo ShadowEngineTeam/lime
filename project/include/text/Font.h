@@ -2,6 +2,7 @@
 
 #include <ft2build.h>
 #include <graphics/ImageBuffer.h>
+#include <mutex>
 #include <system/CFFI.h>
 #include <system/System.h>
 #include <utils/Bytes.h>
@@ -73,6 +74,9 @@ namespace lime
 
 	  private:
 		static FT_Library sharedLibrary;
+		// FreeType allows one thread per FT_Face, but creating or destroying a face on a
+		// shared FT_Library must not overlap any other FreeType call.
+		static std::recursive_mutex sharedMutex;
 		FT_Library library;
 		bool ownedLibrary;
 	};

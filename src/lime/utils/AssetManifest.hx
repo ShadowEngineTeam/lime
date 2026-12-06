@@ -62,10 +62,17 @@ class AssetManifest
 		rootPath = __resolveRootPath(rootPath, path);
 
 		if (path == null)
-			return null;
+		{
+			return cast Future.withError("Cannot load asset manifest: path is null");
+		}
 
 		return Bytes.loadFromFile(path).then(function(bytes)
 		{
+			if (bytes == null)
+			{
+				return cast Future.withError("Cannot load asset manifest: " + path);
+			}
+
 			return Future.withValue(fromBytes(bytes, rootPath));
 		});
 		#else

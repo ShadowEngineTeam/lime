@@ -201,13 +201,21 @@ class AudioBuffer
 	{
 		if (bytes == null)
 		{
-			return Future.withValue(null);
+			return cast Future.withError("Cannot load audio buffer from null data");
 		}
 
 		#if (lime_cffi && lime_miniaudio && !macro)
-		return Future.ofWork(fromBytes.bind(bytes, false));
+		return Future.ofWork(fromBytes.bind(bytes, false)).then(function(buffer)
+		{
+			if (buffer == null)
+			{
+				return cast Future.withError("Cannot decode audio data");
+			}
+
+			return Future.withValue(buffer);
+		});
 		#else
-		return Future.withValue(null);
+		return cast Future.withError("Audio decoding is not available on this target");
 		#end
 	}
 
@@ -221,13 +229,31 @@ class AudioBuffer
 	{
 		if (path == null)
 		{
-			return Future.withValue(null);
+			return cast Future.withError("Cannot load audio buffer from a null path");
 		}
 
-		#if (lime_cffi && lime_miniaudio && !macro)
-		return Future.ofWork(fromFile.bind(path, false));
+		#if emscripten
+		return lime.utils.Bytes.loadFromFile(path).then(function(bytes)
+		{
+			if (bytes == null)
+			{
+				return cast Future.withError("Cannot load audio file: " + path);
+			}
+
+			return loadFromBytes(bytes);
+		});
+		#elseif (lime_cffi && lime_miniaudio && !macro)
+		return Future.ofWork(fromFile.bind(path, false)).then(function(buffer)
+		{
+			if (buffer == null)
+			{
+				return cast Future.withError("Cannot load audio file: " + path);
+			}
+
+			return Future.withValue(buffer);
+		});
 		#else
-		return Future.withValue(null);
+		return cast Future.withError("Audio decoding is not available on this target");
 		#end
 	}
 
