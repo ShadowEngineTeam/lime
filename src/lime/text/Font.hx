@@ -190,7 +190,8 @@ class Font
 		if (bytes == null)
 			return cast Future.withError("Could not load font from empty data");
 
-		return Future.ofWork(fromBytes.bind(bytes));
+		// Font faces are created through FreeType, which has to stay on the main thread
+		return Future.withValue(fromBytes(bytes));
 	}
 
 	/**
@@ -215,7 +216,8 @@ class Font
 			}
 		});
 		#else
-		return Future.ofWork(fromFile.bind(path));
+		// Font faces are created through FreeType, which has to stay on the main thread
+		return Future.withValue(fromFile(path));
 		#end
 	}
 
