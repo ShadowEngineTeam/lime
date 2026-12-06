@@ -46,39 +46,22 @@
 		Module.canvas = document.getElementById ("canvas");
 		Module.setStatus = function (msg) { console.log (msg); };
 
-		// The game lock. While the game is open the browser leaves the keys it uses to the game. F1 to F10 do not open help,
-		// find, reload or a menu any more, and the game still gets them. F11 turns fullscreen on and off for the page, as
-		// the canvas takes the key and nothing in the game does anything with it. A click or tap puts the keyboard in the
-		// game, and in fullscreen the keyboard is locked to it, so Escape reaches the game and does not leave fullscreen
-		// (the Keyboard Lock API, which Chromium has and the others do not). F12 and anything held with Ctrl, Alt or
-		// Meta is left to the browser, for the developer tools and for reloading on purpose.
+		// The game lock. While the game is open the browser leaves the keys it uses to the game. F1 to F11 do not open help,
+		// find, reload, a menu or the browser's fullscreen any more, and the game still gets them. F11 is left to the game,
+		// which toggles fullscreen itself. A click or tap puts the keyboard in the game, and in fullscreen the keyboard is
+		// locked to it, so Escape reaches the game and does not leave fullscreen (the Keyboard Lock API, which Chromium has
+		// and the others do not). F12 and anything held with Ctrl, Alt or Meta is left to the browser, for the developer
+		// tools and for reloading on purpose.
 		// Module.limeGameLock = false before this turns it off.
 		(function ()
 		{
 			if (Module.limeGameLock === false) return;
 
-			var root = document.documentElement;
 			var keyboard = navigator.keyboard;
 
 			function fullscreenElement ()
 			{
 				return document.fullscreenElement || document.webkitFullscreenElement;
-			}
-
-			function toggleFullscreen ()
-			{
-				if (fullscreenElement ())
-				{
-					var exit = document.exitFullscreen || document.webkitExitFullscreen;
-					if (exit) exit.call (document);
-					return;
-				}
-
-				var request = root.requestFullscreen || root.webkitRequestFullscreen;
-				if (!request) return;
-
-				var result = request.call (root, { navigationUI: "hide" });
-				if (result && result.catch) result.catch (function (error) { console.warn (error); });
 			}
 
 			function lockKeyboard (lock)
@@ -102,13 +85,7 @@
 				var target = event.target;
 				if (target && (target.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test (target.tagName))) return;
 
-				if (event.code === "F11")
-				{
-					// Once for a press, not again for a held key
-					event.preventDefault ();
-					if (event.type === "keydown" && !event.repeat) toggleFullscreen ();
-				}
-				else if (/^F([1-9]|10)$/.test (event.code))
+				if (/^F([1-9]|1[01])$/.test (event.code))
 				{
 					// Not stopped, so the game gets it
 					event.preventDefault ();
