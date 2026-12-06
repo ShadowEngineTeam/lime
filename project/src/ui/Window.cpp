@@ -343,10 +343,19 @@ namespace lime
 	bool Window::SetVSyncMode(int mode)
 	{
 		// bgfx has no adaptive vsync
+		bool result = false;
 		if (bgfxRenderer)
-			return BGFXBindings::SetVSync(mode != WINDOW_VSYNC_OFF);
+			result = BGFXBindings::SetVSync(mode != WINDOW_VSYNC_OFF);
 
-		return false;
+		#ifdef __EMSCRIPTEN__
+		if (currentApplication)
+		{
+			currentApplication->SetVSync(mode != WINDOW_VSYNC_OFF);
+			return true;
+		}
+		#endif
+
+		return result;
 	}
 
 	void Window::Close()

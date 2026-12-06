@@ -59,6 +59,8 @@ namespace lime
 #ifdef __EMSCRIPTEN__
 	// Browsers stop animation frames in a hidden tab, so a timer runs the loop until it is shown again
 	bool pageHidden = false;
+	bool vsyncEnabled = false;
+	bool mainLoopStarted = false;
 #endif
 
 	SDL_SensorID accelerometerSensorID = -1;
@@ -214,6 +216,8 @@ namespace lime
 
 		// The browser owns the loop, so update on every animation frame and return
 		emscripten_set_main_loop(HandleMainLoop, 0, false);
+		mainLoopStarted = true;
+		UpdateMainLoopTiming();
 
 		return 0;
 
@@ -886,8 +890,7 @@ namespace lime
 		frameTime.target = frameRate < 1 ? 0 : (Uint64)std::llround(1e9 / frameRate);
 
 #ifdef __EMSCRIPTEN__
-		if (pageHidden)
-			UpdateMainLoopTiming();
+		UpdateMainLoopTiming();
 #endif
 
 #ifdef IPHONE
@@ -897,6 +900,14 @@ namespace lime
 		}
 #endif
 	}
+
+#ifdef __EMSCRIPTEN__
+	void Application::SetVSync(bool enabled)
+	{
+		vsyncEnabled = enabled;
+		UpdateMainLoopTiming();
+	}
+#endif
 
 	void Application::RenderFrame()
 	{
@@ -1108,9 +1119,12 @@ namespace lime
 
 	void Application::UpdateMainLoopTiming()
 	{
-		if (pageHidden)
+		if (!mainLoopStarted)
+			return;
+
+		if (pageHidden || !vsyncEnabled || frameTime.target == 0)
 		{
-			// Runs at the target frame rate, or as often as the browser's timers allow without one
+			// Timers let the frame cap work without VSync, or when unlocked. Browsers still throttle hidden tabs.
 			emscripten_set_main_loop_timing(EM_TIMING_SETTIMEOUT, (int)std::llround((double)frameTime.target / 1e6));
 		}
 		else
