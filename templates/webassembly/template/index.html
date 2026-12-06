@@ -183,14 +183,17 @@
 		}];
 
 		// The files are put back before main runs, and kept in IndexedDB from then on
-		var runtimeInitialized = Module.onRuntimeInitialized;
-
-		Module.onRuntimeInitialized = function ()
+		(function ()
 		{
-			if (runtimeInitialized) runtimeInitialized.apply (this, arguments);
-			if (Module.limeIDB) keepFiles (Module.FS, Module.limeSavedFiles, Module.limePersistPaths);
-			Module.limeSavedFiles = null;
-		};
+			var onRuntimeInitialized = Module.onRuntimeInitialized;
+
+			Module.onRuntimeInitialized = function ()
+			{
+				if (typeof onRuntimeInitialized === "function") onRuntimeInitialized.apply (this, arguments);
+				if (Module.limeIDB) keepFiles (Module.FS, Module.limeSavedFiles, Module.limePersistPaths);
+				Module.limeSavedFiles = null;
+			};
+		}) ();
 
 		// IndexedDB keeps one database per kept folder, with a FILE_DATA store holding a record for each file and folder
 		// under its path. It is the format emscripten's IDBFS used, so the files earlier builds kept are read back as they are.
