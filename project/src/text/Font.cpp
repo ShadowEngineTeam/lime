@@ -11,9 +11,12 @@ namespace lime
 {
 
 	FT_Library Font::sharedLibrary = 0;
+	std::recursive_mutex Font::sharedMutex;
 
 	void Font::InitializeLibrary()
 	{
+		std::lock_guard<std::recursive_mutex> lock (sharedMutex);
+
 		if (!sharedLibrary)
 		{
 			FT_Init_FreeType(&sharedLibrary);
@@ -22,6 +25,8 @@ namespace lime
 
 	void Font::ShutdownLibrary()
 	{
+		std::lock_guard<std::recursive_mutex> lock (sharedMutex);
+
 		if (sharedLibrary)
 		{
 			FT_Done_FreeType(sharedLibrary);
@@ -52,6 +57,8 @@ namespace lime
 
 	Font::Font(File *file, int faceIndex)
 	{
+		std::lock_guard<std::recursive_mutex> lock (sharedMutex);
+
 		this->face = 0;
 		this->library = 0;
 		this->ownedLibrary = !sharedLibrary;
@@ -123,6 +130,8 @@ namespace lime
 
 	Font::~Font()
 	{
+		std::lock_guard<std::recursive_mutex> lock (sharedMutex);
+
 		if (face)
 		{
 			FT_Done_Face(face);
@@ -149,6 +158,8 @@ namespace lime
 
 	wchar_t *Font::GetFamilyName()
 	{
+		std::lock_guard<std::recursive_mutex> lock (sharedMutex);
+
 		wchar_t *family_name = NULL;
 		FT_SfntName sfnt_name;
 		FT_UInt num_sfnt_names, sfnt_name_index;
@@ -193,6 +204,8 @@ namespace lime
 
 	int Font::GetGlyphIndex(const char *character)
 	{
+		std::lock_guard<std::recursive_mutex> lock (sharedMutex);
+
 		Uint32 charCode = SDL_StepUTF8(&character, NULL);
 
 		if (charCode == 0)
@@ -205,6 +218,8 @@ namespace lime
 
 	void *Font::GetGlyphIndices(const char *characters)
 	{
+		std::lock_guard<std::recursive_mutex> lock (sharedMutex);
+
 		value indices = alloc_array(0);
 
 		while (*characters != '\0')
@@ -222,6 +237,8 @@ namespace lime
 
 	void *Font::GetGlyphMetrics(int index)
 	{
+		std::lock_guard<std::recursive_mutex> lock (sharedMutex);
+
 		if (FT_Load_Glyph(face, index, FT_LOAD_NO_BITMAP | FT_LOAD_FORCE_AUTOHINT | FT_LOAD_DEFAULT) == 0)
 		{
 			value metrics = alloc_empty_object();
@@ -242,6 +259,8 @@ namespace lime
 
 	void *Font::GetKerning(int leftIndex, int rightIndex)
 	{
+		std::lock_guard<std::recursive_mutex> lock (sharedMutex);
+
 		FT_Vector kerning;
 
 		if (FT_Get_Kerning(face, leftIndex, rightIndex, FT_KERNING_DEFAULT, &kerning) == 0)
@@ -279,6 +298,8 @@ namespace lime
 
 	int Font::GetStrikethroughPosition()
 	{
+		std::lock_guard<std::recursive_mutex> lock (sharedMutex);
+
 		TT_OS2 *os2 = (TT_OS2 *)FT_Get_Sfnt_Table(face, ft_sfnt_os2);
 
 		if (os2 && os2->version != 0xFFFFU)
@@ -291,6 +312,8 @@ namespace lime
 
 	int Font::GetStrikethroughThickness()
 	{
+		std::lock_guard<std::recursive_mutex> lock (sharedMutex);
+
 		TT_OS2 *os2 = (TT_OS2 *)FT_Get_Sfnt_Table(face, ft_sfnt_os2);
 
 		if (os2 && os2->version != 0xFFFFU)
@@ -308,6 +331,8 @@ namespace lime
 
 	int Font::RenderGlyph(int index, Bytes *bytes, int offset, int flags)
 	{
+		std::lock_guard<std::recursive_mutex> lock (sharedMutex);
+
 		int loadFlags = FT_LOAD_FORCE_AUTOHINT | FT_LOAD_DEFAULT;
 
 		if (flags)
@@ -406,6 +431,8 @@ namespace lime
 
 	void Font::SetSize(size_t size)
 	{
+		std::lock_guard<std::recursive_mutex> lock (sharedMutex);
+
 		FT_Set_Char_Size(face, 0, static_cast<int>(size * 64), 0, 0);
 	}
 

@@ -628,6 +628,11 @@ class AssetLibrary
 			#else
 			return Bytes.loadFromFile(getPath(id)).then(function(bytes)
 			{
+				if (bytes == null)
+				{
+					return cast Future.withError("Cannot load text asset: " + getPath(id));
+				}
+
 				var text = bytes.getString(0, bytes.length);
 				cachedText.set(id, text);
 				return Future.withValue(text);
