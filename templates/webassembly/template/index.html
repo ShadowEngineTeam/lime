@@ -145,6 +145,9 @@
 			if (Module.IDBFS)
 			{
 				var FS = Module.FS, IDBFS = Module.IDBFS;
+				Module.limeStorageMode = "IndexedDB";
+				Module.limeStorageReason = "Emscripten IDBFS is available";
+				console.info ("Storage mode: " + Module.limeStorageMode + " (" + Module.limeStorageReason + ")");
 
 				paths.forEach (function (path)
 				{
@@ -155,7 +158,11 @@
 				Module.addRunDependency ("lime-persist");
 				FS.syncfs (true, function (error)
 				{
-					if (error) console.warn ("Could not read saved files", error);
+					if (error)
+					{
+						console.warn ("Could not read saved files", error);
+						Module.limeStorageReason += "; saved files could not be read: " + String (error);
+					}
 					Module.removeRunDependency ("lime-persist");
 				});
 
@@ -166,18 +173,37 @@
 			prepareStorage (paths).then (function (opfs)
 			{
 				Module.limeOPFS = opfs;
-				if (opfs || !window.indexedDB) return;
+				if (opfs)
+				{
+					Module.limeStorageMode = "OPFS";
+					Module.limeStorageReason = "shared synchronous OPFS access is supported";
+					return;
+				}
+
+				if (!window.indexedDB)
+				{
+					Module.limeStorageMode = "memory only";
+					Module.limeStorageReason = Module.limeStorageReason || "IndexedDB is unavailable";
+					return;
+				}
 
 				return readFiles (paths).then (function (files)
 				{
 					Module.limeSavedFiles = files;
 					Module.limeIDB = true;
+					Module.limeStorageMode = "IndexedDB";
+					Module.limeStorageReason = "shared synchronous OPFS access is unavailable" + (Module.limeStorageReason ? ": " + Module.limeStorageReason : "");
 				});
 			}).catch (function (error)
 			{
 				console.warn ("Could not read saved files", error);
+				Module.limeStorageMode = "memory only";
+				Module.limeStorageReason = "saved files could not be loaded: " + String (error);
 			}).then (function ()
 			{
+				Module.limeStorageMode = Module.limeStorageMode || "memory only";
+				Module.limeStorageReason = Module.limeStorageReason || "storage initialization did not complete";
+				console.info ("Storage mode: " + Module.limeStorageMode + " (" + Module.limeStorageReason + ")");
 				Module.removeRunDependency ("lime-persist");
 			});
 		}];
@@ -518,6 +544,81 @@
 					await request (indexedDB.deleteDatabase (name));
 				}
 
+				async function openSavedFiles (name)
+				{
+					var opening = indexedDB.open (name, 21);
+					opening.onupgradeneeded = function ()
+					{
+						var database = opening.result;
+						var store = database.objectStoreNames.contains ("FILE_DATA") ? opening.transaction.objectStore ("FILE_DATA") : database.createObjectStore ("FILE_DATA");
+						if (!store.indexNames.contains ("timestamp")) store.createIndex ("timestamp", "timestamp", { unique: false });
+					};
+
+					try { return await request (opening); }
+					catch (error)
+					{
+						if (!opening.error || opening.error.name !== "VersionError") throw error;
+						return request (indexedDB.open (name));
+					}
+				}
+
+				async function saveRecord (database, path, record)
+				{
+					await new Promise (function (resolve, reject)
+					{
+						var transaction = database.transaction ("FILE_DATA", "readwrite");
+						transaction.objectStore ("FILE_DATA").put (record, path);
+						transaction.oncomplete = resolve;
+						transaction.onerror = transaction.onabort = function () { reject (transaction.error); };
+					});
+				}
+
+				async function recoverDirectory (directory, path, database)
+				{
+					for await (var entry of directory.entries ())
+					{
+						var name = entry[0], handle = entry[1], entryPath = path + "/" + name;
+
+						if (handle.kind === "directory")
+						{
+							await saveRecord (database, entryPath, { timestamp: new Date (), mode: 16877 });
+							await recoverDirectory (handle, entryPath, database);
+						}
+						else
+						{
+							var file = await handle.getFile ();
+							await saveRecord (database, entryPath, { contents: new Uint8Array (await file.arrayBuffer ()), timestamp: new Date (file.lastModified), mode: 33188 });
+						}
+					}
+				}
+
+				async function recoverOpfs (root, paths)
+				{
+					for (var i = 0; i < paths.length; i++)
+					{
+						var parts = String (paths[i]).split ("/").filter (Boolean), directoryHandle = root;
+						if (parts.length === 0) continue;
+
+						try
+						{
+							for (var j = 0; j < parts.length; j++) directoryHandle = await directoryHandle.getDirectoryHandle (parts[j]);
+						}
+						catch (error)
+						{
+							if (error && error.name === "NotFoundError") continue;
+							throw error;
+						}
+
+						var database = await openSavedFiles (paths[i]);
+						try
+						{
+							await saveRecord (database, paths[i], { timestamp: new Date (), mode: 16877 });
+							await recoverDirectory (directoryHandle, paths[i], database);
+						}
+						finally { database.close (); }
+					}
+				}
+
 				onmessage = async function (event)
 				{
 					var root;
@@ -539,7 +640,16 @@
 					}
 					catch (error)
 					{
-						postMessage ({ opfs: false, error: String (error) });
+						var reason = String (error);
+						var recovered = false;
+						try
+						{
+							await recoverOpfs (root, event.data);
+							recovered = true;
+							reason += "; existing OPFS files were recovered into IndexedDB";
+						}
+						catch (recoveryError) { reason += "; OPFS recovery failed: " + String (recoveryError); }
+						postMessage ({ opfs: false, error: reason, recovered: recovered });
 						return;
 					}
 
@@ -569,6 +679,7 @@
 				}
 				catch (error)
 				{
+					Module.limeStorageReason = "OPFS worker could not start: " + String (error);
 					console.warn ("Saved files are not kept between visits", error);
 					resolve (false);
 					return;
@@ -582,13 +693,19 @@
 						return;
 					}
 
-					if (event.data.error) console.warn ("Saved files are not kept between visits", event.data.error);
+					if (event.data.error)
+					{
+						Module.limeStorageReason = event.data.error;
+						if (event.data.recovered) console.info ("Recovered saved files from OPFS into IndexedDB");
+						else console.warn ("Saved files are not kept between visits", event.data.error);
+					}
 					worker.terminate ();
 					resolve (event.data.opfs);
 				};
 
 				worker.onerror = function (event)
 				{
+					Module.limeStorageReason = "OPFS worker failed: " + event.message;
 					console.warn ("Saved files are not kept between visits", event.message);
 					worker.terminate ();
 					resolve (false);
