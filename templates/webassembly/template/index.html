@@ -236,6 +236,16 @@
 					{
 						root = await navigator.storage.getDirectory ();
 						if (typeof FileSystemSyncAccessHandle === "undefined") throw new Error ("No OPFS sync access");
+
+						// WasmFS keeps a sync access handle open per file. Without the "readwrite-unsafe" mode (Firefox, Safari) a file
+						// has one handle at a time, and the main thread then waits on the OPFS worker for good when one is still held.
+						var shared = false;
+						var probe = await root.getFileHandle (".lime-probe", { create: true });
+
+						try { (await probe.createSyncAccessHandle ({ get mode () { shared = true; return "readwrite-unsafe"; } })).close (); } catch (error) {}
+						try { await root.removeEntry (".lime-probe"); } catch (error) {}
+
+						if (!shared) throw new Error ("No shared OPFS sync access");
 					}
 					catch (error)
 					{
