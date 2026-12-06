@@ -14,10 +14,11 @@
 
 	<script>
 		window.addEventListener ("touchmove", function (event) { event.preventDefault (); }, { passive: false });
+		window.addEventListener ("gesturestart", function (event) { event.preventDefault (); });
 	</script>
 
 	<style>
-		html,body { margin: 0; padding: 0; height: 100%; overflow: hidden; background: #000000; }
+		html,body { margin: 0; padding: 0; height: 100%; overflow: hidden; overscroll-behavior: none; background: #000000; }
 		html,body { -webkit-tap-highlight-color: transparent; -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; touch-action: none; }
 		#content { background: #000000; width: 100%; height: 100%; color: #ffffff; font: 20px sans-serif; display: flex; align-items: center; justify-content: center; text-align: center; }
 		#canvas { position: absolute; top: 0; left: 0; outline: none; }
@@ -44,6 +45,87 @@
 		var Module = {};
 		Module.canvas = document.getElementById ("canvas");
 		Module.setStatus = function (msg) { console.log (msg); };
+
+		// The game lock. While the game is open the browser leaves the keys it uses to the game. F1 to F10 do not open help,
+		// find, reload or a menu any more, and the game still gets them. F11 turns fullscreen on and off for the page, as
+		// the canvas takes the key and nothing in the game does anything with it. A click or tap puts the keyboard in the
+		// game, and in fullscreen the keyboard is locked to it, so Escape reaches the game and does not leave fullscreen
+		// (the Keyboard Lock API, which Chromium has and the others do not). F12 and anything held with Ctrl, Alt or
+		// Meta is left to the browser, for the developer tools and for reloading on purpose.
+		// Module.limeGameLock = false before this turns it off.
+		(function ()
+		{
+			if (Module.limeGameLock === false) return;
+
+			var root = document.documentElement;
+			var keyboard = navigator.keyboard;
+
+			function fullscreenElement ()
+			{
+				return document.fullscreenElement || document.webkitFullscreenElement;
+			}
+
+			function toggleFullscreen ()
+			{
+				if (fullscreenElement ())
+				{
+					var exit = document.exitFullscreen || document.webkitExitFullscreen;
+					if (exit) exit.call (document);
+					return;
+				}
+
+				var request = root.requestFullscreen || root.webkitRequestFullscreen;
+				if (!request) return;
+
+				var result = request.call (root, { navigationUI: "hide" });
+				if (result && result.catch) result.catch (function (error) { console.warn (error); });
+			}
+
+			function lockKeyboard (lock)
+			{
+				if (!keyboard) return;
+
+				try
+				{
+					if (!lock) { keyboard.unlock (); return; }
+
+					var result = keyboard.lock ();
+					if (result && result.catch) result.catch (function () {});
+				}
+				catch (error) {}
+			}
+
+			function onKey (event)
+			{
+				if (event.ctrlKey || event.altKey || event.metaKey) return;
+
+				var target = event.target;
+				if (target && (target.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test (target.tagName))) return;
+
+				if (event.code === "F11")
+				{
+					// Once for a press, not again for a held key
+					event.preventDefault ();
+					if (event.type === "keydown" && !event.repeat) toggleFullscreen ();
+				}
+				else if (/^F([1-9]|10)$/.test (event.code))
+				{
+					// Not stopped, so the game gets it
+					event.preventDefault ();
+				}
+			}
+
+			// Before the game's own listeners, which are on the window as well
+			window.addEventListener ("keydown", onKey, true);
+			window.addEventListener ("keyup", onKey, true);
+
+			document.addEventListener ("fullscreenchange", function () { lockKeyboard (!!fullscreenElement ()); });
+			document.addEventListener ("webkitfullscreenchange", function () { lockKeyboard (!!fullscreenElement ()); });
+
+			function focusGame () { Module.canvas.focus ({ preventScroll: true }); }
+			window.addEventListener ("pointerdown", focusGame, true);
+			window.addEventListener ("focus", focusGame);
+		})();
 
 		// Crashes the game cannot report itself, like a WebAssembly trap or an abort on one of its threads, are shown
 		// in an alert. They are held back a moment, so the errors of a page that is about to reload are not shown.
