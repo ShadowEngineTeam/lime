@@ -36,6 +36,7 @@ struct Storage {
 
 	char *paths;
 	bool opfs;
+	bool idb;
 
 };
 
@@ -58,7 +59,8 @@ static void *mountStorage (void *data) {
 	Storage *storage = (Storage *)data;
 	bool mounted = storage->opfs && wasmfs_create_directory (PERSIST_ROOT, 0777, wasmfs_create_opfs_backend ()) == 0;
 
-	if (!mounted) {
+	// Without OPFS the page keeps the folders in IndexedDB, and puts them back before main runs
+	if (!mounted && !storage->idb) {
 
 		printf ("Saved files are not kept between visits: this browser has no private file storage.\n");
 
@@ -109,6 +111,7 @@ int main (int argc, char *argv[]) {
 	Storage *storage = new Storage ();
 	storage->paths = (char *)EM_ASM_PTR ({ return stringToNewUTF8 ((Module["limePersistPaths"] || []).join ("\n")); });
 	storage->opfs = EM_ASM_INT ({ return Module["limeOPFS"] ? 1 : 0; });
+	storage->idb = EM_ASM_INT ({ return Module["limeIDB"] ? 1 : 0; });
 
 	// The OPFS backend can only be made off the main thread, which has to get back to the browser for it to start
 	pthread_t thread;

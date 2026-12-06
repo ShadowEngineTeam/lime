@@ -131,8 +131,10 @@
 		window.addEventListener ("unhandledrejection", function (event) { crash (describe (event.reason)); });
 
 		// SDL's save folder and the folders in -D lime-web-persist (comma separated) are kept between visits.
-		// With threads they are in the browser's private storage (OPFS), read from disk as they are used.
-		// Without them they are in IndexedDB, read into memory before main runs, and every change is written back on its own.
+		// With threads they are in the browser's private storage (OPFS), read from disk as they are used, where the browser
+		// can open a file's sync access handle more than once. Where it cannot (Firefox, Safari) they are in IndexedDB,
+		// read into memory before main runs, and the changes are written back every few seconds and when the page is left.
+		// Without threads they are in IndexedDB too, read into memory before main runs, and every change is written back on its own.
 		Module.preRun = [function ()
 		{
 			var paths = ["/libsdl"].concat ("::if SET_LIME_WEB_PERSIST::::SET_LIME_WEB_PERSIST::::end::".split (/[,;]/).map (function (path) { return path.trim (); }).filter (Boolean));
@@ -164,9 +166,294 @@
 			prepareStorage (paths).then (function (opfs)
 			{
 				Module.limeOPFS = opfs;
+				if (opfs || !window.indexedDB) return;
+
+				return readFiles (paths).then (function (files)
+				{
+					Module.limeSavedFiles = files;
+					Module.limeIDB = true;
+				});
+			}).catch (function (error)
+			{
+				console.warn ("Could not read saved files", error);
+			}).then (function ()
+			{
 				Module.removeRunDependency ("lime-persist");
 			});
 		}];
+
+		// The files are put back before main runs, and kept in IndexedDB from then on
+		var runtimeInitialized = Module.onRuntimeInitialized;
+
+		Module.onRuntimeInitialized = function ()
+		{
+			if (runtimeInitialized) runtimeInitialized.apply (this, arguments);
+			if (Module.limeIDB) keepFiles (Module.FS, Module.limeSavedFiles, Module.limePersistPaths);
+			Module.limeSavedFiles = null;
+		};
+
+		// IndexedDB keeps one database per kept folder, with a FILE_DATA store holding a record for each file and folder
+		// under its path. It is the format emscripten's IDBFS used, so the files earlier builds kept are read back as they are.
+		var DB_VERSION = 21, STORE = "FILE_DATA";
+		var databases = {};
+
+		function openDatabase (name)
+		{
+			return new Promise (function (resolve, reject)
+			{
+				function open (version)
+				{
+					var opening = version ? indexedDB.open (name, version) : indexedDB.open (name);
+
+					opening.onupgradeneeded = function ()
+					{
+						var database = opening.result;
+						var store = database.objectStoreNames.contains (STORE) ? opening.transaction.objectStore (STORE) : database.createObjectStore (STORE);
+						if (!store.indexNames.contains ("timestamp")) store.createIndex ("timestamp", "timestamp", { unique: false });
+					};
+
+					opening.onsuccess = function () { resolve (opening.result); };
+					opening.onblocked = function () { console.warn ("Saved files are waiting for another tab of this page to let go of them"); };
+
+					opening.onerror = function (event)
+					{
+						// A database a newer version made is used as it is
+						if (version && opening.error && opening.error.name === "VersionError")
+						{
+							event.preventDefault ();
+							open (0);
+							return;
+						}
+
+						reject (opening.error);
+					};
+				}
+
+				open (DB_VERSION);
+			});
+		}
+
+		// Every file and folder kept under the folders, as { path, entry }
+		function readFiles (paths)
+		{
+			var files = [];
+
+			return Promise.all (paths.map (function (root)
+			{
+				return openDatabase (root).then (function (database)
+				{
+					databases[root] = database;
+
+					return new Promise (function (resolve, reject)
+					{
+						var cursor = database.transaction (STORE).objectStore (STORE).openCursor ();
+
+						cursor.onsuccess = function ()
+						{
+							var item = cursor.result;
+
+							if (!item)
+							{
+								resolve ();
+								return;
+							}
+
+							files.push ({ path: String (item.key), entry: item.value });
+							item.continue ();
+						};
+
+						cursor.onerror = function () { reject (cursor.error); };
+					});
+				});
+			})).then (function () { return files; });
+		}
+
+		// Puts the files back into the folders, then writes what changes in them back to IndexedDB.
+		// WasmFS has no way to tell a file was written, so the folders are looked at every few seconds, and when the page is left.
+		function keepFiles (FS, files, paths)
+		{
+			var S_IFMT = 61440, S_IFDIR = 16384, S_IFREG = 32768;
+			var known = {}; // path -> null for a folder, { mtime, size, hash } for a file, as last written to IndexedDB
+			var lastScan = Date.now (), saving = false, warned = false;
+
+			function hash (bytes)
+			{
+				var value = 2166136261;
+				for (var i = 0; i < bytes.length; i++) value = Math.imul (value ^ bytes[i], 16777619);
+				return value >>> 0;
+			}
+
+			files.forEach (function (file)
+			{
+				var path = file.path, entry = file.entry;
+				if (!entry) return;
+
+				try
+				{
+					if (!entry.contents)
+					{
+						FS.mkdirTree (path);
+						known[path] = null;
+						return;
+					}
+
+					var data = entry.contents instanceof Uint8Array ? entry.contents : new Uint8Array (entry.contents);
+					var time = entry.timestamp ? new Date (entry.timestamp).getTime () : Date.now ();
+
+					FS.mkdirTree (path.substring (0, path.lastIndexOf ("/")) || "/");
+					FS.writeFile (path, data);
+
+					// Back to the time it was kept at, so it is not looked at again as a change
+					try { FS.utime (path, time, time); } catch (error) {}
+
+					var stat = FS.lstat (path);
+					known[path] = { mtime: stat.mtime, size: stat.size, hash: hash (data) };
+				}
+				catch (error)
+				{
+					console.warn ("Could not restore " + path, error);
+				}
+			});
+
+			function rootOf (path)
+			{
+				for (var i = 0; i < paths.length; i++)
+					if (path === paths[i] || path.indexOf (paths[i] + "/") === 0) return paths[i];
+				return null;
+			}
+
+			// Looks through the folders for what is not in IndexedDB yet or is not there any more
+			function scan ()
+			{
+				var seen = {}, changes = [], walked = {};
+				// A file written in the same second as the last look has the same time and, if it is the same size, shows no change
+				var recent = Math.floor (lastScan / 1000) - 1;
+
+				function walk (directory)
+				{
+					var names = FS.readdir (directory);
+
+					for (var i = 0; i < names.length; i++)
+					{
+						if (names[i] === "." || names[i] === "..") continue;
+
+						var path = directory + "/" + names[i], stat;
+
+						try { stat = FS.lstat (path); } catch (error) { continue; }
+
+						var type = stat.mode & S_IFMT, old = known[path];
+
+						if (type === S_IFDIR)
+						{
+							seen[path] = true;
+							if (old !== null) changes.push ({ path: path, stat: stat, folder: true });
+							walk (path);
+						}
+						else if (type === S_IFREG)
+						{
+							seen[path] = true;
+
+							if (!old || old.mtime !== stat.mtime || old.size !== stat.size) changes.push ({ path: path, stat: stat });
+							else if (stat.mtime >= recent) changes.push ({ path: path, stat: stat, same: old.hash });
+						}
+					}
+				}
+
+				paths.forEach (function (root)
+				{
+					try
+					{
+						FS.lstat (root);
+						walk (root);
+						walked[root] = true;
+					}
+					catch (error) {}
+				});
+
+				var writes = [], removals = [];
+
+				changes.forEach (function (change)
+				{
+					var record = { timestamp: new Date (change.stat.mtime * 1000), mode: change.stat.mode };
+					var bytes = null, value = null;
+
+					if (!change.folder)
+					{
+						try { bytes = FS.readFile (change.path); } catch (error) { return; }
+
+						value = hash (bytes);
+						if (value === change.same) return;
+						record.contents = bytes;
+					}
+
+					writes.push ({ path: change.path, record: record, known: change.folder ? null : { mtime: change.stat.mtime, size: change.stat.size, hash: value } });
+				});
+
+				for (var path in known)
+					if (!seen[path] && walked[rootOf (path)]) removals.push (path);
+
+				return { writes: writes, removals: removals };
+			}
+
+			function save ()
+			{
+				if (saving) return;
+
+				var started = Date.now (), work;
+
+				try { work = scan (); }
+				catch (error)
+				{
+					if (!warned) console.warn ("Could not look for changed files", error);
+					warned = true;
+					return;
+				}
+
+				lastScan = started;
+				if (work.writes.length == 0 && work.removals.length == 0) return;
+
+				saving = true;
+
+				var byRoot = {};
+				work.writes.forEach (function (item) { var root = rootOf (item.path); if (root) (byRoot[root] = byRoot[root] || { writes: [], removals: [] }).writes.push (item); });
+				work.removals.forEach (function (path) { var root = rootOf (path); if (root) (byRoot[root] = byRoot[root] || { writes: [], removals: [] }).removals.push (path); });
+
+				Promise.all (Object.keys (byRoot).map (function (root)
+				{
+					return new Promise (function (resolve, reject)
+					{
+						var group = byRoot[root], transaction = databases[root].transaction (STORE, "readwrite"), store = transaction.objectStore (STORE);
+
+						group.writes.forEach (function (item) { store.put (item.record, item.path); });
+						group.removals.forEach (function (path) { store.delete (path); });
+
+						transaction.oncomplete = function ()
+						{
+							// Only what is in IndexedDB is taken as kept, so a failed write is tried again
+							group.writes.forEach (function (item) { known[item.path] = item.known; });
+							group.removals.forEach (function (path) { delete known[path]; });
+							resolve ();
+						};
+
+						transaction.onerror = transaction.onabort = function () { reject (transaction.error); };
+					});
+				})).catch (function (error)
+				{
+					if (!warned) console.warn ("Could not keep saved files", error);
+					warned = true;
+				}).then (function ()
+				{
+					saving = false;
+				});
+			}
+
+			setInterval (save, 4000);
+			window.addEventListener ("pagehide", save);
+			document.addEventListener ("visibilitychange", function () { if (document.visibilityState === "hidden") save (); });
+
+			// For the game to keep what it has just written, such as a mod it has installed, without waiting
+			Module.limeSaveFiles = save;
+		}
 
 		// Checks OPFS can be used, and moves the files earlier builds kept in IndexedDB into it, a file at a time.
 		// It runs in a worker, as only workers can write OPFS files without a copy of them in memory.
