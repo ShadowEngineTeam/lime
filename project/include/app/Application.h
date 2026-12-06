@@ -20,6 +20,9 @@ namespace lime
 		void Init();
 		int Quit();
 		void SetFrameRate(double frameRate);
+		#ifdef __EMSCRIPTEN__
+		void SetVSync(bool enabled);
+		#endif
 		bool Update();
 		void RegisterWindow(Window *window);
 
