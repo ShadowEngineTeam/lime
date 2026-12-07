@@ -54,7 +54,11 @@ class NativeBGFXRenderContext
 	public var STATE_WRITE_A:Int64 = Int64.make(0x00000000, 0x00000008);
 	public var STATE_WRITE_Z:Int64 = Int64.make(0x00000040, 0x00000000);
 	public var STATE_WRITE_RGB:Int64 = Int64.make(0x00000000, 0x00000007);
+	#if lime_2d_only
+	public var STATE_WRITE_MASK:Int64 = Int64.make(0x00000000, 0x0000000F);
+	#else
 	public var STATE_WRITE_MASK:Int64 = Int64.make(0x00000040, 0x0000000F);
+	#end
 	public var STATE_DEPTH_TEST_LESS:Int64 = Int64.make(0x00000000, 0x00000010);
 	public var STATE_DEPTH_TEST_LEQUAL:Int64 = Int64.make(0x00000000, 0x00000020);
 	public var STATE_DEPTH_TEST_EQUAL:Int64 = Int64.make(0x00000000, 0x00000030);
@@ -101,7 +105,11 @@ class NativeBGFXRenderContext
 	public var STATE_MSAA:Int64 = Int64.make(0x01000000, 0x00000000);
 	public var STATE_LINEAA:Int64 = Int64.make(0x02000000, 0x00000000);
 	public var STATE_CONSERVATIVE_RASTER:Int64 = Int64.make(0x04000000, 0x00000000);
+	#if lime_2d_only
+	public var STATE_DEFAULT:Int64 = Int64.make(0x01000010, 0x0000000F);
+	#else
 	public var STATE_DEFAULT:Int64 = Int64.make(0x01000050, 0x0000001F);
+	#end
 
 	public var STENCIL_NONE = 0x0000ff00;
 	public var STENCIL_TEST_LESS = 0x00010000;
@@ -320,6 +328,9 @@ class NativeBGFXRenderContext
 	public function setViewClear(id:Int, flags:Int, rgba:Int, depth:Float, stencil:Int):Void
 	{
 		#if (lime_cffi && lime_bgfx && !macro)
+		#if lime_2d_only
+		flags &= ~(CLEAR_DEPTH | CLEAR_DISCARD_DEPTH);
+		#end
 		NativeCFFI.lime_bgfx_set_view_clear(id, flags, rgba, depth, stencil);
 		#end
 	}
@@ -327,6 +338,9 @@ class NativeBGFXRenderContext
 	public function setViewClearDepth(id:Int, flags:Int, depth:Float, stencil:Int):Void
 	{
 		#if (lime_cffi && lime_bgfx && !macro)
+		#if lime_2d_only
+		flags &= ~(CLEAR_DEPTH | CLEAR_DISCARD_DEPTH);
+		#end
 		NativeCFFI.lime_bgfx_set_view_clear_depth(id, flags, depth, stencil);
 		#end
 	}
@@ -686,10 +700,14 @@ class NativeBGFXRenderContext
 	public function setState(state:Int64, rgba:Int):Void
 	{
 		#if (lime_cffi && lime_bgfx && !macro)
+		#if lime_2d_only
+		state &= ~Int64.make(0x00000040, 0x000000F0);
+		#end
 		NativeCFFI.lime_bgfx_set_state({high: state.high, low: state.low}, rgba);
 		#end
 	}
 
+	#if !lime_2d_only
 	public function setViewTransform(id:Int, view:Matrix4, proj:Matrix4):Void
 	{
 		#if (lime_cffi && lime_bgfx && !macro)
@@ -706,6 +724,7 @@ class NativeBGFXRenderContext
 		return 0;
 		#end
 	}
+	#end
 
 	public function submit(id:Int, program:BGFXProgram, depth:Int, flags:Int):Void
 	{
@@ -899,6 +918,7 @@ class NativeBGFXRenderContext
 		#end
 	}
 
+	#if !lime_2d_only
 	public function createTexture(mem:BGFXMemoryRef, flags:Int64, skip:Int = 0):BGFXTexture
 	{
 		#if (lime_cffi && lime_bgfx && !macro)
@@ -907,6 +927,7 @@ class NativeBGFXRenderContext
 		return null;
 		#end
 	}
+	#end
 
 	public function createTexture2D(width:Int, height:Int, hasMips:Bool, numLayers:Int, format:BGFXTextureFormat, flags:Int64, ?mem:BGFXMemoryRef):BGFXTexture
 	{
@@ -926,6 +947,7 @@ class NativeBGFXRenderContext
 		#end
 	}
 
+	#if !lime_2d_only
 	public function createTexture3D(width:Int, height:Int, depth:Int, hasMips:Bool, format:BGFXTextureFormat, flags:Int64, ?mem:BGFXMemoryRef):BGFXTexture
 	{
 		#if (lime_cffi && lime_bgfx && !macro)
@@ -943,6 +965,7 @@ class NativeBGFXRenderContext
 		return null;
 		#end
 	}
+	#end
 
 	public function updateTexture2D(handle:BGFXTexture, layer:Int, mip:Int, x:Int, y:Int, width:Int, height:Int, mem:BGFXMemoryRef, pitch:Int = 0xFFFF):Void
 	{
@@ -951,6 +974,7 @@ class NativeBGFXRenderContext
 		#end
 	}
 
+	#if !lime_2d_only
 	public function updateTexture3D(handle:BGFXTexture, mip:Int, x:Int, y:Int, z:Int, width:Int, height:Int, depth:Int, mem:BGFXMemoryRef):Void
 	{
 		#if (lime_cffi && lime_bgfx && !macro)
@@ -965,6 +989,7 @@ class NativeBGFXRenderContext
 		NativeCFFI.lime_bgfx_update_texture_cube(handle, layer, side, mip, x, y, width, height, mem, pitch);
 		#end
 	}
+	#end
 
 	public function decodeToRGBA8(src:ArrayBufferView, width:Int, height:Int, format:BGFXTextureFormat, dst:ArrayBufferView):Bool
 	{
@@ -1245,6 +1270,9 @@ class NativeBGFXRenderContext
 			c5:Int = 0xFF, c6:Int = 0xFF, c7:Int = 0xFF):Void
 	{
 		#if (lime_cffi && lime_bgfx && !macro)
+		#if lime_2d_only
+		flags &= ~(CLEAR_DEPTH | CLEAR_DISCARD_DEPTH);
+		#end
 		NativeCFFI.lime_bgfx_set_view_clear_mrt(id, flags, depth, stencil, c0, c1, c2, c3, c4, c5, c6, c7);
 		#end
 	}
@@ -1277,6 +1305,7 @@ class NativeBGFXRenderContext
 		#end
 	}
 
+	#if !lime_2d_only
 	public function allocTransform(data:ArrayBufferView, num:Int):Int
 	{
 		#if (lime_cffi && lime_bgfx && !macro)
@@ -1292,6 +1321,7 @@ class NativeBGFXRenderContext
 		NativeCFFI.lime_bgfx_set_transform_cached(cache, num);
 		#end
 	}
+	#end
 
 	public function setCondition(handle:BGFXOcclusionQuery, visible:Bool):Void
 	{

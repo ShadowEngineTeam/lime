@@ -659,8 +659,10 @@ class NativeCFFI
 	private static final lime_bgfx_set_transient_index_buffer = Prime.load("lime", "lime_bgfx_set_transient_index_buffer", "ov");
 	private static final lime_bgfx_set_transient_index_buffer_indices = Prime.load("lime", "lime_bgfx_set_transient_index_buffer_indices", "oiiv");
 	private static final lime_bgfx_set_state = Prime.load("lime", "lime_bgfx_set_state", "oiv");
+	#if !lime_2d_only
 	private static final lime_bgfx_set_view_transform = Prime.load("lime", "lime_bgfx_set_view_transform", "iddv");
 	private static final lime_bgfx_set_transform = Prime.load("lime", "lime_bgfx_set_transform", "dii");
+	#end
 	private static final lime_bgfx_submit = Prime.load("lime", "lime_bgfx_submit", "ioiiv");
 	private static final lime_bgfx_submit_occlusion_query = Prime.load("lime", "lime_bgfx_submit_occlusion_query", "iooiiv");
 	private static final lime_bgfx_submit_indirect_buffer = Prime.load("lime", "lime_bgfx_submit_indirect_buffer", "iooiiiiv");
@@ -707,14 +709,20 @@ class NativeCFFI
 	private static final lime_bgfx_set_frame_uniform = Prime.load("lime", "lime_bgfx_set_frame_uniform", "odiv");
 	private static final lime_bgfx_get_uniform_info = Prime.load("lime", "lime_bgfx_get_uniform_info", "oo");
 	private static final lime_bgfx_get_shader_uniforms = Prime.load("lime", "lime_bgfx_get_shader_uniforms", "oo");
+	#if !lime_2d_only
 	private static final lime_bgfx_create_texture = Prime.load("lime", "lime_bgfx_create_texture", "ooio");
+	#end
 	private static final lime_bgfx_create_texture_2d = Prime.load("lime", "lime_bgfx_create_texture_2d", "iibiiooo");
 	private static final lime_bgfx_create_texture_2d_scaled = Prime.load("lime", "lime_bgfx_create_texture_2d_scaled", "ibiioo");
+	#if !lime_2d_only
 	private static final lime_bgfx_create_texture_3d = Prime.load("lime", "lime_bgfx_create_texture_3d", "iiibiooo");
 	private static final lime_bgfx_create_texture_cube = Prime.load("lime", "lime_bgfx_create_texture_cube", "ibiiooo");
+	#end
 	private static final lime_bgfx_update_texture_2d = Prime.load("lime", "lime_bgfx_update_texture_2d", "oiiiiiioiv");
+	#if !lime_2d_only
 	private static final lime_bgfx_update_texture_3d = Prime.load("lime", "lime_bgfx_update_texture_3d", "oiiiiiiiov");
 	private static final lime_bgfx_update_texture_cube = Prime.load("lime", "lime_bgfx_update_texture_cube", "oiiiiiiioiv");
+	#end
 	private static final lime_bgfx_read_texture = Prime.load("lime", "lime_bgfx_read_texture", "odi");
 	private static final lime_bgfx_decode_to_rgba8 = Prime.load("lime", "lime_bgfx_decode_to_rgba8", "diiidb");
 	private static final lime_bgfx_is_texture_valid = Prime.load("lime", "lime_bgfx_is_texture_valid", "ibiiob");
@@ -756,8 +764,10 @@ class NativeCFFI
 	private static final lime_bgfx_set_view_name = Prime.load("lime", "lime_bgfx_set_view_name", "isv");
 	private static final lime_bgfx_set_view_order = Prime.load("lime", "lime_bgfx_set_view_order", "iiov");
 	private static final lime_bgfx_set_view_scissor = Prime.load("lime", "lime_bgfx_set_view_scissor", "iiiiiv");
+	#if !lime_2d_only
 	private static final lime_bgfx_alloc_transform = Prime.load("lime", "lime_bgfx_alloc_transform", "diii");
 	private static final lime_bgfx_set_transform_cached = Prime.load("lime", "lime_bgfx_set_transform_cached", "iiv");
+	#end
 	private static final lime_bgfx_set_condition = Prime.load("lime", "lime_bgfx_set_condition", "obv");
 	private static final lime_bgfx_set_marker = Prime.load("lime", "lime_bgfx_set_marker", "sv");
 	private static final lime_bgfx_set_palette_color = Prime.load("lime", "lime_bgfx_set_palette_color", "iddddv");
@@ -827,8 +837,10 @@ class NativeCFFI
 	private static final lime_bgfx_set_transient_index_buffer = CFFI.load("lime", "lime_bgfx_set_transient_index_buffer", 1);
 	private static final lime_bgfx_set_transient_index_buffer_indices = CFFI.load("lime", "lime_bgfx_set_transient_index_buffer_indices", 3);
 	private static final lime_bgfx_set_state = CFFI.load("lime", "lime_bgfx_set_state", 2);
+	#if !lime_2d_only
 	private static final lime_bgfx_set_view_transform = CFFI.load("lime", "lime_bgfx_set_view_transform", 3);
 	private static final lime_bgfx_set_transform = CFFI.load("lime", "lime_bgfx_set_transform", 2);
+	#end
 	private static final lime_bgfx_submit = CFFI.load("lime", "lime_bgfx_submit", 4);
 	private static final lime_bgfx_submit_occlusion_query = CFFI.load("lime", "lime_bgfx_submit_occlusion_query", 5);
 	private static final lime_bgfx_submit_indirect_buffer = CFFI.load("lime", "lime_bgfx_submit_indirect_buffer", -1);
@@ -875,14 +887,20 @@ class NativeCFFI
 	private static final lime_bgfx_set_frame_uniform = CFFI.load("lime", "lime_bgfx_set_frame_uniform", 3);
 	private static final lime_bgfx_get_uniform_info = CFFI.load("lime", "lime_bgfx_get_uniform_info", 1);
 	private static final lime_bgfx_get_shader_uniforms = CFFI.load("lime", "lime_bgfx_get_shader_uniforms", 1);
+	#if !lime_2d_only
 	private static final lime_bgfx_create_texture = CFFI.load("lime", "lime_bgfx_create_texture", 3);
+	#end
 	private static final lime_bgfx_create_texture_2d = CFFI.load("lime", "lime_bgfx_create_texture_2d", -1);
 	private static final lime_bgfx_create_texture_2d_scaled = CFFI.load("lime", "lime_bgfx_create_texture_2d_scaled", 5);
+	#if !lime_2d_only
 	private static final lime_bgfx_create_texture_3d = CFFI.load("lime", "lime_bgfx_create_texture_3d", -1);
 	private static final lime_bgfx_create_texture_cube = CFFI.load("lime", "lime_bgfx_create_texture_cube", -1);
+	#end
 	private static final lime_bgfx_update_texture_2d = CFFI.load("lime", "lime_bgfx_update_texture_2d", -1);
+	#if !lime_2d_only
 	private static final lime_bgfx_update_texture_3d = CFFI.load("lime", "lime_bgfx_update_texture_3d", -1);
 	private static final lime_bgfx_update_texture_cube = CFFI.load("lime", "lime_bgfx_update_texture_cube", -1);
+	#end
 	private static final lime_bgfx_read_texture = CFFI.load("lime", "lime_bgfx_read_texture", 2);
 	private static final lime_bgfx_decode_to_rgba8 = CFFI.load("lime", "lime_bgfx_decode_to_rgba8", 5);
 	private static final lime_bgfx_is_texture_valid = CFFI.load("lime", "lime_bgfx_is_texture_valid", -1);
@@ -924,8 +942,10 @@ class NativeCFFI
 	private static final lime_bgfx_set_view_name = CFFI.load("lime", "lime_bgfx_set_view_name", 2);
 	private static final lime_bgfx_set_view_order = CFFI.load("lime", "lime_bgfx_set_view_order", 3);
 	private static final lime_bgfx_set_view_scissor = CFFI.load("lime", "lime_bgfx_set_view_scissor", 5);
+	#if !lime_2d_only
 	private static final lime_bgfx_alloc_transform = CFFI.load("lime", "lime_bgfx_alloc_transform", 3);
 	private static final lime_bgfx_set_transform_cached = CFFI.load("lime", "lime_bgfx_set_transform_cached", 2);
+	#end
 	private static final lime_bgfx_set_condition = CFFI.load("lime", "lime_bgfx_set_condition", 2);
 	private static final lime_bgfx_set_marker = CFFI.load("lime", "lime_bgfx_set_marker", 1);
 	private static final lime_bgfx_set_palette_color = CFFI.load("lime", "lime_bgfx_set_palette_color", 5);
