@@ -227,7 +227,7 @@ namespace lime
 
 			if (sdlWindow)
 			{
-				if (BGFXBindings::Init(sdlWindow, choice.rendererType, choice.software))
+				if (BGFXBindings::Init(sdlWindow, choice.rendererType, choice.software, (flags & WINDOW_FLAG_2D) != 0))
 				{
 					bgfxRenderer = true;
 

@@ -2646,7 +2646,7 @@ namespace lime
 
 	static bgfx::TextureFormat::Enum defaultBackbufferFormat = bgfx::TextureFormat::BGRA8;
 
-	bool BGFXBindings::Init(SDL_Window *sdlWindow, int rendererType, bool software)
+	bool BGFXBindings::Init(SDL_Window *sdlWindow, int rendererType, bool software, bool display2D)
 	{
 		if (rendererType < 0 || rendererType >= bgfx::RendererType::Count)
 		{
@@ -2723,6 +2723,10 @@ namespace lime
 		SDL_GetWindowSizeInPixels(sdlWindow, (int *)&init.swapChain.width, (int *)&init.swapChain.height);
 
 		init.swapChain.formatColor = defaultBackbufferFormat;
+		// These swap chains support an independent stencil aspect. Vulkan negotiates
+		// a packed fallback if the device cannot render to a stencil-only image.
+		if (display2D && (init.type == bgfx::RendererType::WebGPU || init.type == bgfx::RendererType::Vulkan))
+			init.swapChain.formatDepthStencil = bgfx::TextureFormat::D0S8;
 		init.reset = __resetFlags;
 		// init.swapChain.maxFrameLatency = 3;
 
