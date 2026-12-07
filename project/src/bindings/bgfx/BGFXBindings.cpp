@@ -419,14 +419,22 @@ namespace lime
 		bgfx::setDebug((uint32_t)debug, fbh, (uint8_t)scale);
 	}
 
+	static uint16_t viewClearFlags(int flags)
+	{
+		#ifdef LIME_2D_ONLY
+		flags &= ~(BGFX_CLEAR_DEPTH | BGFX_CLEAR_DISCARD_DEPTH);
+		#endif
+		return (uint16_t)flags;
+	}
+
 	void lime_bgfx_set_view_clear(int id, int flags, int rgba, double depth, int stencil)
 	{
-		bgfx::setViewClear((bgfx::ViewId)id, (uint16_t)flags, (uint32_t)rgba, (float)depth, (uint8_t)stencil);
+		bgfx::setViewClear((bgfx::ViewId)id, viewClearFlags(flags), (uint32_t)rgba, (float)depth, (uint8_t)stencil);
 	}
 
 	void lime_bgfx_set_view_clear_depth(int id, int flags, double depth, int stencil)
 	{
-		bgfx::setViewClear((bgfx::ViewId)id, (uint16_t)flags, (float)depth, (uint8_t)stencil);
+		bgfx::setViewClear((bgfx::ViewId)id, viewClearFlags(flags), (float)depth, (uint8_t)stencil);
 	}
 
 	void lime_bgfx_set_view_rect(int id, int x, int y, int width, int height)
@@ -808,9 +816,14 @@ namespace lime
 
 	void lime_bgfx_set_state(value state, int rgba)
 	{
-		bgfx::setState((uint64_t)val_int64(state), (uint32_t)rgba);
+		uint64_t flags = (uint64_t)val_int64(state);
+		#ifdef LIME_2D_ONLY
+		flags &= ~(BGFX_STATE_WRITE_Z | BGFX_STATE_DEPTH_TEST_MASK);
+		#endif
+		bgfx::setState(flags, (uint32_t)rgba);
 	}
 
+	#ifndef LIME_2D_ONLY
 	void lime_bgfx_set_view_transform(int id, double view, double proj)
 	{
 		bgfx::setViewTransform((bgfx::ViewId)id, (const void *)(uintptr_t)view, (const void *)(uintptr_t)proj);
@@ -820,6 +833,7 @@ namespace lime
 	{
 		return (int)bgfx::setTransform((const void *)(uintptr_t)mtx, (uint16_t)num);
 	}
+	#endif
 
 	void lime_bgfx_submit(int id, value handle, int depth, int flags)
 	{
@@ -1642,11 +1656,13 @@ namespace lime
 		return CFFIPointer(new bgfx::FrameBufferHandle(handle), gc_bgfx_frame_buffer);
 	}
 
+#ifndef LIME_2D_ONLY
 	value lime_bgfx_create_texture(value _mem, value flags, int skip)
 	{
 		const bgfx::Memory *mem = (const bgfx::Memory *)val_data(_mem);
 		return textureHandleToVal(bgfx::createTexture(mem, val_int64(flags), (uint8_t)skip));
 	}
+#endif
 
 	value lime_bgfx_create_texture_2d(int width, int height, bool hasMips, int numLayers, int format, value flags, value _mem)
 	{
@@ -1659,6 +1675,7 @@ namespace lime
 		return textureHandleToVal(bgfx::createTexture2D((bgfx::BackbufferRatio::Enum)ratio, hasMips, (uint16_t)numLayers, (bgfx::TextureFormat::Enum)format, val_int64(flags)));
 	}
 
+#ifndef LIME_2D_ONLY
 	value lime_bgfx_create_texture_3d(int width, int height, int depth, bool hasMips, int format, value flags, value _mem)
 	{
 		const bgfx::Memory *mem = val_is_null(_mem) ? NULL : (const bgfx::Memory *)val_data(_mem);
@@ -1670,6 +1687,7 @@ namespace lime
 		const bgfx::Memory *mem = val_is_null(_mem) ? NULL : (const bgfx::Memory *)val_data(_mem);
 		return textureHandleToVal(bgfx::createTextureCube((uint16_t)size, hasMips, (uint16_t)numLayers, (bgfx::TextureFormat::Enum)format, val_int64(flags), mem));
 	}
+#endif
 
 	void lime_bgfx_update_texture_2d(value handle, int layer, int mip, int x, int y, int width, int height, value _mem, int pitch)
 	{
@@ -1678,6 +1696,7 @@ namespace lime
 		bgfx::updateTexture2D(*th, (uint16_t)layer, (uint8_t)mip, (uint16_t)x, (uint16_t)y, (uint16_t)width, (uint16_t)height, mem, (uint16_t)pitch);
 	}
 
+#ifndef LIME_2D_ONLY
 	void lime_bgfx_update_texture_3d(value handle, int mip, int x, int y, int z, int width, int height, int depth, value _mem)
 	{
 		bgfx::TextureHandle *th = (bgfx::TextureHandle *)val_data(handle);
@@ -1691,6 +1710,7 @@ namespace lime
 		const bgfx::Memory *mem = (const bgfx::Memory *)val_data(_mem);
 		bgfx::updateTextureCube(*th, (uint16_t)layer, (uint8_t)side, (uint8_t)mip, (uint16_t)x, (uint16_t)y, (uint16_t)width, (uint16_t)height, mem, (uint16_t)pitch);
 	}
+#endif
 
 	int lime_bgfx_read_texture(value src, double data)
 	{
@@ -1988,7 +2008,7 @@ namespace lime
 
 	void lime_bgfx_set_view_clear_mrt(int id, int flags, double depth, int stencil, int c0, int c1, int c2, int c3, int c4, int c5, int c6, int c7)
 	{
-		bgfx::setViewClear((bgfx::ViewId)id, (uint16_t)flags, (float)depth, (uint8_t)stencil, (uint8_t)c0, (uint8_t)c1, (uint8_t)c2, (uint8_t)c3, (uint8_t)c4, (uint8_t)c5, (uint8_t)c6, (uint8_t)c7);
+		bgfx::setViewClear((bgfx::ViewId)id, viewClearFlags(flags), (float)depth, (uint8_t)stencil, (uint8_t)c0, (uint8_t)c1, (uint8_t)c2, (uint8_t)c3, (uint8_t)c4, (uint8_t)c5, (uint8_t)c6, (uint8_t)c7);
 	}
 
 	void lime_bgfx_set_view_mode(int id, int mode)
@@ -2026,6 +2046,7 @@ namespace lime
 		bgfx::setViewScissor((bgfx::ViewId)id, (uint16_t)x, (uint16_t)y, (uint16_t)width, (uint16_t)height);
 	}
 
+	#ifndef LIME_2D_ONLY
 	int lime_bgfx_alloc_transform(double data, int dataSize, int num)
 	{
 		bgfx::Transform transform;
@@ -2048,6 +2069,7 @@ namespace lime
 	{
 		bgfx::setTransform((uint32_t)cache, (uint16_t)num);
 	}
+	#endif
 
 	void lime_bgfx_set_condition(value handle, bool visible)
 	{
@@ -2258,8 +2280,10 @@ namespace lime
 	DEFINE_PRIME1v(lime_bgfx_set_transient_index_buffer);
 	DEFINE_PRIME3v(lime_bgfx_set_transient_index_buffer_indices);
 	DEFINE_PRIME2v(lime_bgfx_set_state);
+	#ifndef LIME_2D_ONLY
 	DEFINE_PRIME3v(lime_bgfx_set_view_transform);
 	DEFINE_PRIME2(lime_bgfx_set_transform);
+	#endif
 	DEFINE_PRIME4v(lime_bgfx_submit);
 	DEFINE_PRIME5v(lime_bgfx_submit_occlusion_query);
 	DEFINE_PRIME7v(lime_bgfx_submit_indirect_buffer);
@@ -2306,14 +2330,20 @@ namespace lime
 	DEFINE_PRIME3v(lime_bgfx_set_frame_uniform);
 	DEFINE_PRIME1(lime_bgfx_get_uniform_info);
 	DEFINE_PRIME1(lime_bgfx_get_shader_uniforms);
+#ifndef LIME_2D_ONLY
 	DEFINE_PRIME3(lime_bgfx_create_texture);
+#endif
 	DEFINE_PRIME7(lime_bgfx_create_texture_2d);
 	DEFINE_PRIME5(lime_bgfx_create_texture_2d_scaled);
+#ifndef LIME_2D_ONLY
 	DEFINE_PRIME7(lime_bgfx_create_texture_3d);
 	DEFINE_PRIME6(lime_bgfx_create_texture_cube);
+#endif
 	DEFINE_PRIME9v(lime_bgfx_update_texture_2d);
+#ifndef LIME_2D_ONLY
 	DEFINE_PRIME9v(lime_bgfx_update_texture_3d);
 	DEFINE_PRIME10v(lime_bgfx_update_texture_cube);
+#endif
 	DEFINE_PRIME2(lime_bgfx_read_texture);
 	DEFINE_PRIME5(lime_bgfx_decode_to_rgba8);
 	DEFINE_PRIME5(lime_bgfx_is_texture_valid);
@@ -2354,8 +2384,10 @@ namespace lime
 	DEFINE_PRIME2v(lime_bgfx_set_view_name);
 	DEFINE_PRIME3v(lime_bgfx_set_view_order);
 	DEFINE_PRIME5v(lime_bgfx_set_view_scissor);
+	#ifndef LIME_2D_ONLY
 	DEFINE_PRIME3(lime_bgfx_alloc_transform);
 	DEFINE_PRIME2v(lime_bgfx_set_transform_cached);
+	#endif
 	DEFINE_PRIME2v(lime_bgfx_set_condition);
 	DEFINE_PRIME1v(lime_bgfx_set_marker);
 	DEFINE_PRIME5v(lime_bgfx_set_palette_color);
