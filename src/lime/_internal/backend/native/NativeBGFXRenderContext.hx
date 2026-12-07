@@ -1003,19 +1003,19 @@ class NativeBGFXRenderContext
 		#end
 	}
 
-	public function createFrameBuffer(width:Int, height:Int, format:BGFXTextureFormat, flags:Int64):BGFXFrameBuffer
+	public function createFrameBuffer(width:Int, height:Int, format:BGFXTextureFormat, textureFlags:Int64):BGFXFrameBuffer
 	{
 		#if (lime_cffi && lime_bgfx && !macro)
-		return NativeCFFI.lime_bgfx_create_frame_buffer(width, height, format, {high: flags.high, low: flags.low});
+		return NativeCFFI.lime_bgfx_create_frame_buffer(width, height, format, {high: textureFlags.high, low: textureFlags.low});
 		#else
 		return null;
 		#end
 	}
 
-	public function createFrameBufferScaled(ratio:BGFXBackbufferRatio, format:BGFXTextureFormat, flags:Int64):BGFXFrameBuffer
+	public function createFrameBufferScaled(ratio:BGFXBackbufferRatio, format:BGFXTextureFormat, textureFlags:Int64):BGFXFrameBuffer
 	{
 		#if (lime_cffi && lime_bgfx && !macro)
-		return NativeCFFI.lime_bgfx_create_frame_buffer_scaled(ratio, format, {high: flags.high, low: flags.low});
+		return NativeCFFI.lime_bgfx_create_frame_buffer_scaled(ratio, format, {high: textureFlags.high, low: textureFlags.low});
 		#else
 		return null;
 		#end
@@ -1538,7 +1538,7 @@ class NativeBGFXRenderContext
 		#if (lime_cffi && lime_bgfx && !macro)
 		return NativeCFFI.lime_bgfx_get_last_shader_message();
 		#else
-		return null;
+		return "";
 		#end
 	}
 
