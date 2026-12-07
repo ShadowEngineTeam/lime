@@ -7,6 +7,8 @@
 
 #if SHADERC_CONFIG_HAS_TINT && SHADERC_CONFIG_HAS_GLSLANG
 
+#include <memory>
+
 BX_PRAGMA_DIAGNOSTIC_PUSH()
 BX_PRAGMA_DIAGNOSTIC_IGNORED_MSVC(4100) // error C4100: 'inclusionDepth' : unreferenced formal parameter
 BX_PRAGMA_DIAGNOSTIC_IGNORED_MSVC(4265) // error C4265: 'spv::spirvbin_t': class has virtual functions, but destructor is not virtual
@@ -446,8 +448,6 @@ namespace bgfx { namespace wgsl
 
 		bx::ErrorAssert messageErr;
 
-		glslang::InitializeProcess();
-
 		EShLanguage stage = getLang(_options.shaderType);
 		if (EShLangCount == stage)
 		{
@@ -455,8 +455,8 @@ namespace bgfx { namespace wgsl
 			return false;
 		}
 
-		glslang::TProgram* program = new glslang::TProgram;
-		glslang::TShader* shader   = new glslang::TShader(stage);
+		auto shader  = std::make_unique<glslang::TShader>(stage);
+		auto program = std::make_unique<glslang::TProgram>();
 
 		EShMessages messages = EShMessages(0
 			| EShMsgDefault
@@ -532,7 +532,7 @@ namespace bgfx { namespace wgsl
 		}
 		else
 		{
-			program->addShader(shader);
+			program->addShader(shader.get() );
 			linked = true
 				&& program->link(messages)
 				&& program->mapIO()
@@ -645,8 +645,8 @@ namespace bgfx { namespace wgsl
 					uniformBlock.add(output.getView() );
 
 					// recompile with the unused uniforms converted to statics
-					delete program;
-					delete shader;
+					program.reset();
+					shader.reset();
 					return compile(_options, _version, uniformBlock.getView(), _shaderWriter, _messageWriter, false);
 				}
 
@@ -726,8 +726,16 @@ namespace bgfx { namespace wgsl
 					program->dumpReflection();
 				}
 
-				glslang::TIntermediate* intermediate = program->getIntermediate(stage);
-				bx::ArrayT<uint32_t> spirv;
+				const uint8_t numAttr = (uint8_t)program->getNumLiveAttributes();
+				uint16_t attributeIds[UINT8_MAX];
+				for (uint8_t ii = 0; ii < numAttr; ++ii)
+				{
+					const bx::StringView name(program->getAttributeName(ii) );
+					const bgfx::Attrib::Enum attr = toAttribEnum(name);
+					attributeIds[ii] = bgfx::Attrib::Count != attr ? bgfx::attribToId(attr) : toInstanceDataId(name);
+				}
+
+				std::vector<uint32_t> spirv;
 
 				glslang::SpvOptions options;
 				options.disableOptimizer = _options.debugInformation;
@@ -735,44 +743,44 @@ namespace bgfx { namespace wgsl
 				options.emitNonSemanticShaderDebugInfo = _options.debugInformation;
 				options.emitNonSemanticShaderDebugSource = _options.debugInformation;
 
-				{
-					std::vector<uint32_t> generated;
-					glslang::GlslangToSpv(*intermediate, generated, &options);
-					spirv.set(bx::ArrayViewT<uint32_t>(generated.data(), uint32_t(generated.size() ) ) );
-				}
+				glslang::GlslangToSpv(*program->getIntermediate(stage), spirv, &options);
 
-				spvtools::Optimizer opt(getSpirvTargetVersion(_version, _messageWriter));
-
-				auto print_msg_to_stderr = [_messageWriter, &messageErr](
-					  spv_message_level_t
-					, const char*
-					, const spv_position_t&
-					, const char* m
-					)
-				{
-					bx::write(_messageWriter, &messageErr, "Error: %s\n", m);
-				};
-
-				opt.SetMessageConsumer(print_msg_to_stderr);
-				opt.RegisterLegalizationPasses();
-				opt.RegisterPerformancePasses();
-
-				spvtools::ValidatorOptions validatorOptions;
-				validatorOptions.SetBeforeHlslLegalization(true);
+				// Only the generated SPIR-V and copied reflection data are needed from here on.
+				program.reset();
+				shader.reset();
 
 				bool optimized = !invalidUniform;
 
 				if (optimized)
 				{
+					spvtools::Optimizer opt(getSpirvTargetVersion(_version, _messageWriter));
+
+					auto print_msg_to_stderr = [_messageWriter, &messageErr](
+						  spv_message_level_t
+						, const char*
+						, const spv_position_t&
+						, const char* m
+						)
+					{
+						bx::write(_messageWriter, &messageErr, "Error: %s\n", m);
+					};
+
+					opt.SetMessageConsumer(print_msg_to_stderr);
+					opt.RegisterLegalizationPasses();
+					opt.RegisterPerformancePasses();
+
+					spvtools::ValidatorOptions validatorOptions;
+					validatorOptions.SetBeforeHlslLegalization(true);
+
 					std::vector<uint32_t> optimizedSpirv;
 					optimized = opt.Run(
-						  spirv.getPtr()
-						, spirv.getCount()
+						  spirv.data()
+						, spirv.size()
 						, &optimizedSpirv
 						, validatorOptions
 						, false
 						);
-					spirv.set(bx::ArrayViewT<uint32_t>(optimizedSpirv.data(), uint32_t(optimizedSpirv.size() ) ) );
+					spirv.swap(optimizedSpirv);
 				}
 
 				if (!optimized)
@@ -786,7 +794,7 @@ namespace bgfx { namespace wgsl
 
 					{
 						tint::Result<std::string> result = tint::SpirvToWgsl(
-							  std::vector<uint32_t>(spirv.getPtr(), spirv.getTerm() )
+							  spirv
 							, {
 								.allow_non_uniform_derivatives = true,
 								.allow_non_uniform_subgroup_operations = true,
@@ -822,7 +830,7 @@ namespace bgfx { namespace wgsl
 							bx::printf("%s", code.getPtr() );
 						}
 
-						spirv_cross::CompilerReflection refl(spirv.getPtr(), spirv.getCount() );
+						spirv_cross::CompilerReflection refl(spirv.data(), spirv.size() );
 						spirv_cross::ShaderResources shaderRes = refl.get_shader_resources();
 
 						// Loop through the separate_images, and extract the uniform names:
@@ -936,20 +944,11 @@ namespace bgfx { namespace wgsl
 						const uint8_t nul = 0;
 						bx::write(_shaderWriter, nul, &err);
 
-						const uint8_t numAttr = (uint8_t)program->getNumLiveAttributes();
 						bx::write(_shaderWriter, numAttr, &err);
 
 						for (uint8_t ii = 0; ii < numAttr; ++ii)
 						{
-							bgfx::Attrib::Enum attr = toAttribEnum(program->getAttributeName(ii) );
-							if (bgfx::Attrib::Count != attr)
-							{
-								bx::write(_shaderWriter, bgfx::attribToId(attr), &err);
-							}
-							else
-							{
-								bx::write(_shaderWriter, toInstanceDataId(program->getAttributeName(ii) ), &err);
-							}
+							bx::write(_shaderWriter, attributeIds[ii], &err);
 						}
 
 						bx::write(_shaderWriter, size, &err);
@@ -963,11 +962,6 @@ namespace bgfx { namespace wgsl
 			}
 		}
 
-		delete program;
-		delete shader;
-
-		glslang::FinalizeProcess();
-
 		return compiled && linked && validated && translated;
 	}
 
@@ -975,6 +969,13 @@ namespace bgfx { namespace wgsl
 
 	bool compileWgslShader(const Options& _options, uint32_t _version, const bx::StringView& _code, bx::WriterI* _shaderWriter, bx::WriterI* _messageWriter)
 	{
+		// Both passes use the same glslang process initialization.
+		struct GlslangScope
+		{
+			GlslangScope() { glslang::InitializeProcess(); }
+			~GlslangScope() { glslang::FinalizeProcess(); }
+		} glslangScope;
+
 		return wgsl::compile(_options, _version, _code, _shaderWriter, _messageWriter, true);
 	}
 
