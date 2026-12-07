@@ -38,6 +38,11 @@
 #include <utility>
 #include <vector>
 
+#if defined(__EMSCRIPTEN__)
+#include <coroutine>
+#include <exception>
+#endif
+
 #define SPV_ENABLE_UTILITY_CODE
 #include "spirv/unified1/spirv.hpp11"
 
@@ -76,6 +81,76 @@ using namespace tint::core::fluent_types;     // NOLINT
 namespace tint::spirv::reader {
 
 namespace {
+
+#if defined(__EMSCRIPTEN__)
+// Keep the depth-first walk and its scopes on heap-backed coroutine frames. Each
+// resume returns to Run() before the next resume, so shader control flow cannot
+// grow the browser's Wasm call stack during block emission.
+class BlockEmission {
+  public:
+    struct promise_type;
+    using Handle = std::coroutine_handle<promise_type>;
+
+    struct promise_type {
+        Handle parent{};
+        Handle next{};
+        std::exception_ptr error;
+
+        BlockEmission get_return_object() { return BlockEmission(Handle::from_promise(*this)); }
+        std::suspend_always initial_suspend() const noexcept { return {}; }
+        std::suspend_always final_suspend() noexcept {
+            next = parent;
+            return {};
+        }
+        void return_void() const noexcept {}
+        void unhandled_exception() noexcept { error = std::current_exception(); }
+
+        void RethrowIfFailed() const {
+            if (error) {
+                std::rethrow_exception(error);
+            }
+        }
+    };
+
+    BlockEmission(const BlockEmission&) = delete;
+    BlockEmission& operator=(const BlockEmission&) = delete;
+    ~BlockEmission() { coroutine_.destroy(); }
+
+    struct Awaiter {
+        Handle child;
+
+        bool await_ready() const noexcept { return false; }
+        void await_suspend(Handle parent) const noexcept {
+            child.promise().parent = parent;
+            parent.promise().next = child;
+        }
+        void await_resume() const { child.promise().RethrowIfFailed(); }
+    };
+
+    Awaiter operator co_await() const noexcept { return {coroutine_}; }
+
+    void Run() const {
+        auto current = coroutine_;
+        while (current) {
+            current.resume();
+            current = current.promise().next;
+        }
+        coroutine_.promise().RethrowIfFailed();
+    }
+
+  private:
+    explicit BlockEmission(Handle coroutine) : coroutine_(coroutine) {}
+
+    Handle coroutine_;
+};
+
+#define TINT_BLOCK_AWAIT co_await
+#define TINT_BLOCK_RETURN co_return
+#else
+using BlockEmission = void;
+#define TINT_BLOCK_AWAIT
+#define TINT_BLOCK_RETURN return
+#endif
 
 // Stores information for operands which need to be calculated after a block is complete. Because
 // a phi can store values which come after it, we can't calculate the value when the `OpPhi` is
@@ -1699,7 +1774,11 @@ class Parser {
             current_spirv_function_ = &func;
 
             current_function_ = Function(func.result_id());
+#if defined(__EMSCRIPTEN__)
+            EmitBlockParent(current_function_->Block(), *func.entry()).Run();
+#else
             EmitBlockParent(current_function_->Block(), *func.entry());
+#endif
 
             // No terminator was emitted, that means then end of block is
             // unreachable. Mark as such.
@@ -1810,13 +1889,13 @@ class Parser {
 
     // A block parent is a container for a scope, like a `{}`d section in code. It controls the
     // block addition to the current blocks and the ID stack entry for the block.
-    void EmitBlockParent(core::ir::Block* dst, spvtools::opt::BasicBlock& src) {
+    BlockEmission EmitBlockParent(core::ir::Block* dst, spvtools::opt::BasicBlock& src) {
         TINT_ASSERT(!InBlock(dst));
 
         id_stack_.emplace_back();
         current_blocks_.insert(dst);
 
-        EmitBlock(dst, src);
+        TINT_BLOCK_AWAIT EmitBlock(dst, src);
 
         current_blocks_.erase(dst);
         id_stack_.pop_back();
@@ -1825,7 +1904,7 @@ class Parser {
     /// Emit the contents of SPIR-V block @p src into Tint IR block @p dst.
     /// @param dst the Tint IR block to append to
     /// @param src the SPIR-V block to emit
-    void EmitBlock(core::ir::Block* dst, spvtools::opt::BasicBlock& src) {
+    BlockEmission EmitBlock(core::ir::Block* dst, spvtools::opt::BasicBlock& src) {
         TINT_SCOPED_ASSIGNMENT(current_block_, dst);
 
         // Register the merge if this is a header block
@@ -1862,6 +1941,22 @@ class Parser {
 
         ProcessInstructions(src);
 
+        // Branch terminators are the only instructions that walk to other blocks.
+        auto& terminator = *src.terminator();
+        switch (terminator.opcode()) {
+            case spv::Op::OpBranch:
+                TINT_BLOCK_AWAIT EmitBranch(terminator);
+                break;
+            case spv::Op::OpBranchConditional:
+                TINT_BLOCK_AWAIT EmitBranchConditional(src, terminator);
+                break;
+            case spv::Op::OpSwitch:
+                TINT_BLOCK_AWAIT EmitSwitch(src, terminator);
+                break;
+            default:
+                break;
+        }
+
         // Add the body terminator if necessary
         if (loop && !loop->Body()->Terminator()) {
             loop->Body()->Append(b_.Unreachable());
@@ -1880,7 +1975,7 @@ class Parser {
         values_to_replace_.pop_back();
 
         if (!loop) {
-            return;
+            TINT_BLOCK_RETURN;
         }
 
         // Emit the continuing block. The continue block is within the scope of the body block,
@@ -1901,7 +1996,7 @@ class Parser {
             }
         }
 
-        EmitContinueBlock(src.id(), continue_id, loop);
+        TINT_BLOCK_AWAIT EmitContinueBlock(src.id(), continue_id, loop);
 
         // Remove the body block id stack before emitting the merge block.
         current_blocks_.erase(loop->Body());
@@ -1951,10 +2046,10 @@ class Parser {
         // Emit the merge block
         auto merge_id = loop_merge_inst->GetSingleWordInOperand(0);
         const auto& merge_bb = current_spirv_function_->FindBlock(merge_id);
-        EmitBlock(dst, *merge_bb);
+        TINT_BLOCK_AWAIT EmitBlock(dst, *merge_bb);
     }
 
-    void EmitContinueBlock(uint32_t src_id, uint32_t continue_id, core::ir::Loop* loop) {
+    BlockEmission EmitContinueBlock(uint32_t src_id, uint32_t continue_id, core::ir::Loop* loop) {
         // We're emitting the continue block, so remove it from the continue targets as it can no
         // longer be a target for this loop. This will allow it to be _reused_ as the continue
         // target for a single block loop if needed (which may have this same block as the
@@ -1977,7 +2072,7 @@ class Parser {
             const auto& bb_continue = current_spirv_function_->FindBlock(continue_id);
 
             current_blocks_.insert(loop->Continuing());
-            EmitBlock(loop->Continuing(), *bb_continue);
+            TINT_BLOCK_AWAIT EmitBlock(loop->Continuing(), *bb_continue);
             current_blocks_.erase(loop->Continuing());
         }
 
@@ -2023,13 +2118,9 @@ class Parser {
                     AddValue(inst.result_id(), b_.Zero(Type(inst.type_id())));
                     break;
                 case spv::Op::OpBranch:
-                    EmitBranch(inst);
-                    break;
                 case spv::Op::OpBranchConditional:
-                    EmitBranchConditional(src, inst);
-                    break;
                 case spv::Op::OpSwitch:
-                    EmitSwitch(src, inst);
+                    // EmitBlock handles these after processing the other instructions.
                     break;
                 case spv::Op::OpLoopMerge:
                     EmitLoopMerge(src, inst);
@@ -3459,7 +3550,7 @@ class Parser {
         return nullptr;
     }
 
-    void EmitBranch(spvtools::opt::Instruction& inst) {
+    BlockEmission EmitBranch(spvtools::opt::Instruction& inst) {
         auto dest_id = inst.GetSingleWordInOperand(0);
 
         // Disallow fallthrough
@@ -3474,7 +3565,7 @@ class Parser {
             auto id = spirv_context_->get_instr_block(&inst)->id();
             inst_to_spirv_block_[new_inst] = id;
             EmitWithoutResult(new_inst);
-            return;
+            TINT_BLOCK_RETURN;
         }
         // If this is branching to a previous merge block then we're done. It can be a previous
         // merge block in the case of an `if` breaking out of a `switch` or `loop`.
@@ -3488,13 +3579,13 @@ class Parser {
             } else if (ctrl_inst->Is<core::ir::Switch>()) {
                 EmitWithoutResult(b_.Exit(ctrl_inst));
             }
-            return;
+            TINT_BLOCK_RETURN;
         }
 
         TINT_ASSERT(current_spirv_function_);
         const auto& bb = current_spirv_function_->FindBlock(dest_id);
 
-        EmitBlock(current_block_, *bb);
+        TINT_BLOCK_AWAIT EmitBlock(current_block_, *bb);
     }
 
     // Given a true and false branch find if there is a common convergence point before the merge
@@ -3652,9 +3743,9 @@ class Parser {
         return false;
     }
 
-    void EmitPremergeBlock(uint32_t merge_id,
-                           uint32_t premerge_start_id,
-                           core::ir::If* premerge_if_) {
+    BlockEmission EmitPremergeBlock(uint32_t merge_id,
+                                    uint32_t premerge_start_id,
+                                    core::ir::If* premerge_if_) {
         auto iter = merge_to_premerge_.find(merge_id);
         TINT_ASSERT(iter != merge_to_premerge_.end());
 
@@ -3671,7 +3762,7 @@ class Parser {
         EmitWithoutResult(premerge_if_);
 
         const auto& bb_premerge = current_spirv_function_->FindBlock(premerge_start_id);
-        EmitBlockParent(premerge_if_->True(), *bb_premerge);
+        TINT_BLOCK_AWAIT EmitBlockParent(premerge_if_->True(), *bb_premerge);
         if (!premerge_if_->True()->Terminator()) {
             premerge_if_->True()->Append(b_.Exit(premerge_if_));
         }
@@ -3679,22 +3770,22 @@ class Parser {
         premerge_if_->False()->Append(b_.Unreachable());
     }
 
-    void EmitIfBranch(uint32_t id, core::ir::If* if_, core::ir::Block* blk) {
+    BlockEmission EmitIfBranch(uint32_t id, core::ir::If* if_, core::ir::Block* blk) {
         const auto& bb = current_spirv_function_->FindBlock(id);
-        EmitBlockParent(blk, *bb);
+        TINT_BLOCK_AWAIT EmitBlockParent(blk, *bb);
         if (!blk->Terminator()) {
             blk->Append(b_.Exit(if_));
         }
     }
 
-    void EmitBranchConditional(const spvtools::opt::BasicBlock& bb,
-                               const spvtools::opt::Instruction& inst) {
+    BlockEmission EmitBranchConditional(const spvtools::opt::BasicBlock& bb,
+                                        const spvtools::opt::Instruction& inst) {
         auto cond = Value(inst.GetSingleWordInOperand(0));
         auto true_id = inst.GetSingleWordInOperand(1);
         auto false_id = inst.GetSingleWordInOperand(2);
 
         if (ProcessBranchAsLoopHeader(cond, true_id, false_id)) {
-            return;
+            TINT_BLOCK_RETURN;
         }
 
         // If the true and false block are the same, then we change the condition into
@@ -3741,7 +3832,7 @@ class Parser {
             auto* new_inst = EmitBranchStopBlock(ctrl, if_, if_->True(), true_id);
             inst_to_spirv_block_[new_inst] = bb.id();
         } else {
-            EmitIfBranch(true_id, if_, if_->True());
+            TINT_BLOCK_AWAIT EmitIfBranch(true_id, if_, if_->True());
         }
 
         // Pre-SPIRV 1.6 the true and false blocks could be the same. If that's the case then we
@@ -3752,20 +3843,21 @@ class Parser {
             auto* new_inst = EmitBranchStopBlock(ctrl, if_, if_->False(), false_id);
             inst_to_spirv_block_[new_inst] = bb.id();
         } else {
-            EmitIfBranch(false_id, if_, if_->False());
+            TINT_BLOCK_AWAIT EmitIfBranch(false_id, if_, if_->False());
         }
 
         // There was a premerge, remove it from the merge stack and then emit the premerge into an
         // `if true` block in order to maintain re-convergence guarantees. The premerge will contain
         // all the blocks up to the merge block.
         if (premerge_start_id.has_value()) {
-            EmitPremergeBlock(merge_id.value(), premerge_start_id.value(), premerge_if_);
+            TINT_BLOCK_AWAIT EmitPremergeBlock(merge_id.value(), premerge_start_id.value(),
+                                              premerge_if_);
         }
 
         // Emit the merge block if it exists.
         if (merge_id.has_value()) {
             const auto& bb_merge = current_spirv_function_->FindBlock(merge_id.value());
-            EmitBlock(current_block_, *bb_merge);
+            TINT_BLOCK_AWAIT EmitBlock(current_block_, *bb_merge);
         }
     }
 
@@ -3812,7 +3904,8 @@ class Parser {
         // instructions in the loop header are emitted.
     }
 
-    void EmitSwitch(const spvtools::opt::BasicBlock& bb, const spvtools::opt::Instruction& inst) {
+    BlockEmission EmitSwitch(const spvtools::opt::BasicBlock& bb,
+                             const spvtools::opt::Instruction& inst) {
         auto* selector = Value(inst.GetSingleWordInOperand(0));
         auto default_id = inst.GetSingleWordInOperand(1);
 
@@ -3833,7 +3926,7 @@ class Parser {
             current_switch_blocks_[switch_blocks_id].emplace(default_id);
 
             const auto& bb_default = current_spirv_function_->FindBlock(default_id);
-            EmitBlockParent(default_blk, *bb_default);
+            TINT_BLOCK_AWAIT EmitBlockParent(default_blk, *bb_default);
         }
         if (!default_blk->Terminator()) {
             default_blk->Append(b_.ExitSwitch(switch_));
@@ -3873,7 +3966,7 @@ class Parser {
             core::ir::Block* blk = b_.Case(switch_, Vector{sel});
             if (blk_id != merge_id) {
                 const auto& basic_block = current_spirv_function_->FindBlock(blk_id);
-                EmitBlockParent(blk, *basic_block);
+                TINT_BLOCK_AWAIT EmitBlockParent(blk, *basic_block);
             }
             if (!blk->Terminator()) {
                 blk->Append(b_.ExitSwitch(switch_));
@@ -3884,7 +3977,7 @@ class Parser {
         current_switch_blocks_.pop_back();
 
         const auto& bb_merge = current_spirv_function_->FindBlock(merge_id);
-        EmitBlock(current_block_, *bb_merge);
+        TINT_BLOCK_AWAIT EmitBlock(current_block_, *bb_merge);
     }
 
     Vector<core::ir::Value*, 4> Args(const spvtools::opt::Instruction& inst, uint32_t start) {
@@ -4683,6 +4776,9 @@ class Parser {
     // Map of spir-v branch conditional instructions to the related IR if instruction.
     std::unordered_map<const spvtools::opt::Instruction*, core::ir::If*> branch_conditional_to_if_;
 };
+
+#undef TINT_BLOCK_AWAIT
+#undef TINT_BLOCK_RETURN
 
 }  // namespace
 
