@@ -393,6 +393,7 @@
 					try
 					{
 						FS.lstat (root);
+						seen[root] = true;
 						walk (root);
 						walked[root] = true;
 					}
@@ -562,18 +563,37 @@
 					}
 				}
 
-				async function saveRecord (database, path, record)
+				async function saveRecoveredRecord (database, path, record, rootPath)
 				{
 					await new Promise (function (resolve, reject)
 					{
 						var transaction = database.transaction ("FILE_DATA", "readwrite");
-						transaction.objectStore ("FILE_DATA").put (record, path);
+						var store = transaction.objectStore ("FILE_DATA");
+						var rootRecord = store.get (rootPath);
+						rootRecord.onsuccess = function ()
+						{
+							// Another tab may have already finished migrating this directory.
+							if (rootRecord.result && rootRecord.result.limeOpfsRecovered) return;
+							if (path === rootPath)
+							{
+								store.put (record, path);
+								return;
+							}
+
+							var existing = store.get (path);
+							existing.onsuccess = function ()
+							{
+								// The browser may already have a more recent save from an earlier session.
+								if (!existing.result || (record.contents && existing.result.timestamp < record.timestamp))
+									store.put (record, path);
+							};
+						};
 						transaction.oncomplete = resolve;
 						transaction.onerror = transaction.onabort = function () { reject (transaction.error); };
 					});
 				}
 
-				async function recoverDirectory (directory, path, database)
+				async function recoverDirectory (directory, path, database, rootPath)
 				{
 					for await (var entry of directory.entries ())
 					{
@@ -581,19 +601,21 @@
 
 						if (handle.kind === "directory")
 						{
-							await saveRecord (database, entryPath, { timestamp: new Date (), mode: 16877 });
-							await recoverDirectory (handle, entryPath, database);
+							await saveRecoveredRecord (database, entryPath, { timestamp: new Date (), mode: 16877 }, rootPath);
+							await recoverDirectory (handle, entryPath, database, rootPath);
 						}
 						else
 						{
 							var file = await handle.getFile ();
-							await saveRecord (database, entryPath, { contents: new Uint8Array (await file.arrayBuffer ()), timestamp: new Date (file.lastModified), mode: 33188 });
+							await saveRecoveredRecord (database, entryPath, { contents: new Uint8Array (await file.arrayBuffer ()), timestamp: new Date (file.lastModified), mode: 33188 }, rootPath);
 						}
 					}
 				}
 
 				async function recoverOpfs (root, paths)
 				{
+					if (!root) return false;
+					var recovered = false;
 					for (var i = 0; i < paths.length; i++)
 					{
 						var parts = String (paths[i]).split ("/").filter (Boolean), directoryHandle = root;
@@ -612,11 +634,16 @@
 						var database = await openSavedFiles (paths[i]);
 						try
 						{
-							await saveRecord (database, paths[i], { timestamp: new Date (), mode: 16877 });
-							await recoverDirectory (directoryHandle, paths[i], database);
+							var existing = await request (database.transaction ("FILE_DATA").objectStore ("FILE_DATA").get (paths[i]));
+							if (existing && existing.limeOpfsRecovered) continue;
+
+							await recoverDirectory (directoryHandle, paths[i], database, paths[i]);
+							await saveRecoveredRecord (database, paths[i], { timestamp: new Date (), mode: 16877, limeOpfsRecovered: true }, paths[i]);
+							recovered = true;
 						}
 						finally { database.close (); }
 					}
+					return recovered;
 				}
 
 				onmessage = async function (event)
@@ -633,7 +660,8 @@
 						var shared = false;
 						var probe = await root.getFileHandle (".lime-probe", { create: true });
 
-						try { (await probe.createSyncAccessHandle ({ get mode () { shared = true; return "readwrite-unsafe"; } })).close (); } catch (error) {}
+						try { (await probe.createSyncAccessHandle ({ get mode () { shared = true; return "readwrite-unsafe"; } })).close (); }
+						catch (error) { shared = false; }
 						try { await root.removeEntry (".lime-probe"); } catch (error) {}
 
 						if (!shared) throw new Error ("No shared OPFS sync access");
@@ -644,9 +672,8 @@
 						var recovered = false;
 						try
 						{
-							await recoverOpfs (root, event.data);
-							recovered = true;
-							reason += "; existing OPFS files were recovered into IndexedDB";
+							recovered = await recoverOpfs (root, event.data);
+							if (recovered) reason += "; existing OPFS files were recovered into IndexedDB";
 						}
 						catch (recoveryError) { reason += "; OPFS recovery failed: " + String (recoveryError); }
 						postMessage ({ opfs: false, error: reason, recovered: recovered });
@@ -751,7 +778,7 @@
 		Module.instantiateWasm = function (imports, onInstance)
 		{
 			var url = "./::APP_FILE::.wasm";
-			var loaded = 0, total = 0, showing = false, finished = false;
+			var loaded = 0, total = 0, showing = false;
 
 			function update ()
 			{
@@ -764,53 +791,85 @@
 
 			var timer = setTimeout (function ()
 			{
-				if (finished) return;
 				showing = true;
 				update ();
 			}, SHOW_AFTER);
 
-			fetch (url).then (function (response)
+			async function download (attempt)
 			{
-				if (!response.ok) throw new Error ("HTTP " + response.status);
-
-				if (!response.body)
+				loaded = total = 0;
+				update ();
+				var reader = null, streamComplete = null, finished = false;
+				try
 				{
-					return response.arrayBuffer ().then (function (bytes) { return WebAssembly.instantiate (bytes, imports); });
+					// A retry uses the network even when the service worker kept a copy.
+					var response = await fetch (url, { cache: attempt === 1 ? "default" : "reload" });
+					if (!response.ok)
+					{
+						var failure = new Error ("HTTP " + response.status);
+						failure.retryable = response.status >= 500 || response.status === 429;
+						throw failure;
+					}
+
+					if (!response.body)
+						return await WebAssembly.instantiate (await response.arrayBuffer (), imports);
+
+					if (!response.headers.get ("Content-Encoding")) total = +response.headers.get ("Content-Length") || 0;
+
+					// Keep the original response for the browser's compiled code cache.
+					reader = response.clone ().body.getReader ();
+					streamComplete = new Promise (function (resolve)
+					{
+						function count ()
+						{
+							reader.read ().then (function (result)
+							{
+								if (finished) return resolve (false);
+								if (result.done)
+								{
+									if (showing) setLoading ("Compiling WASM...", null);
+									return resolve (true);
+								}
+
+								loaded += result.value.length;
+								update ();
+								count ();
+							}, function () { resolve (false); });
+						}
+						count ();
+					});
+
+					return await WebAssembly.instantiateStreaming (response, imports);
+				}
+				catch (error)
+				{
+					var retryable = error.retryable === true || error.name === "AbortError" || error instanceof TypeError;
+					// A short response can reach the compiler and look like invalid bytecode.
+					if (!retryable && attempt < 3 && streamComplete && error instanceof WebAssembly.CompileError)
+						retryable = !(await streamComplete) || (total > 0 && loaded < total);
+					if (!retryable || attempt >= 3) throw error;
+					console.warn ("WASM download attempt " + attempt + " failed. Retrying.", error);
+				}
+				finally
+				{
+					finished = true;
+					if (reader) reader.cancel ().catch (function () {});
 				}
 
-				if (!response.headers.get ("Content-Encoding")) total = +response.headers.get ("Content-Length") || 0;
+				await new Promise (function (resolve) { setTimeout (resolve, attempt * 500); });
+				return download (attempt + 1);
+			}
 
-				// The progress is counted on a copy, as the browser keeps the compiled code only for the response itself
-				var reader = response.clone ().body.getReader ();
-				(function count ()
-				{
-					reader.read ().then (function (result)
-					{
-						if (result.done)
-						{
-							if (showing && !finished) setLoading ("Compiling WASM...", null);
-							return;
-						}
-
-						loaded += result.value.length;
-						if (!finished) update ();
-						count ();
-					}, function () {});
-				}) ();
-
-				return WebAssembly.instantiateStreaming (response, imports);
-			}).then (function (result)
+			download (1).then (function (result)
 			{
-				finished = true;
 				clearTimeout (timer);
 				setLoading ("");
 				onInstance (result.instance, result.module);
-			}).catch (function (error)
+			}, function (error)
 			{
-				finished = true;
 				clearTimeout (timer);
 				console.error (error);
-				unsupported ("Could not download " + url.substr (2) + " (" + error.message + ").");
+				unsupported ("Could not start " + url.substr (2) + " (" + error.message + ").");
 			});
 
 			return {};

@@ -623,8 +623,10 @@ class AssetLibrary
 		else
 		{
 			#if emscripten
-			var request = new HTTPRequest<String>();
-			return request.load(getPath(id));
+			return __download(getPath(id)).then(function(bytes)
+			{
+				return Future.withValue(bytes.getString(0, bytes.length));
+			});
 			#else
 			return Bytes.loadFromFile(getPath(id)).then(function(bytes)
 			{

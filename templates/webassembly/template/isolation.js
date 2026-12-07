@@ -17,10 +17,10 @@ function isolate (response)
 	return new Response (response.body, { status: response.status, statusText: response.statusText, headers: headers });
 }
 
-// Same-origin files, but not the page itself, this worker or parts of a file (videos are read in ranges)
+// Same-origin files other than the page, this worker, range requests, and explicit network retries.
 function keeps (request)
 {
-	if (request.method !== "GET" || request.mode === "navigate" || request.headers.has ("Range")) return false;
+	if (request.method !== "GET" || request.mode === "navigate" || request.cache === "reload" || request.headers.has ("Range")) return false;
 
 	var url = new URL (request.url);
 	return url.origin === self.location.origin && url.pathname !== new URL (self.location.href).pathname;
