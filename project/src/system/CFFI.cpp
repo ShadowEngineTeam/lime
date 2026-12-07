@@ -26,5 +26,5 @@ int64_t val_int64(value inValue)
 		return 0;
 	}
 
-	return (((int64_t)val_int(highVal)) << 32) | (uint32_t)val_int(lowVal);
+	return (int64_t)val_int(highVal) * 4294967296LL + (uint32_t)val_int(lowVal);
 }
