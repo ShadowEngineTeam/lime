@@ -40,6 +40,8 @@ Local changes on top of that commit (keep them when re-vendoring):
 - 3rdparty/dawn/src/tint/lang/spirv/reader/parser/parser.cc: for Emscripten, Tint emits SPIR-V blocks
   through a loop over coroutine frames to avoid exhausting the browser's Wasm call stack while
   translating shader control flow.
+- tools/shaderc/shaderc_wgsl.cpp: share one glslang initialization across both compilation passes,
+  release the glslang and optimizer objects before Tint runs, and reuse the SPIR-V buffer.
 - include/bgfx/bgfx.h, src/bgfx.cpp: bgfx::getInternalTexture returns the renderer's own object for a texture
   (the WGPUTexture, the OpenGL texture name...). The web build uses it to copy video frames into a texture on
   the GPU. bgfx only offers overrideInternal, which replaces the object instead of reading it.
