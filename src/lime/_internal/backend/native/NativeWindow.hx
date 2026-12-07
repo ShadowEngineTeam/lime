@@ -111,6 +111,9 @@ class NativeWindow
 			flags |= cast WindowFlags.WINDOW_FLAG_DEPTH_BUFFER;
 		if (contextAttributes.stencil)
 			flags |= cast WindowFlags.WINDOW_FLAG_STENCIL_BUFFER;
+		#if lime_2d_only
+		flags |= cast WindowFlags.WINDOW_FLAG_2D;
+		#end
 		if (contextAttributes.vsync)
 			flags |= cast WindowFlags.WINDOW_FLAG_VSYNC;
 
@@ -768,4 +771,5 @@ private enum abstract WindowFlags(Int)
 	var WINDOW_FLAG_MAXIMIZED = 0x00008000;
 	var WINDOW_FLAG_ALWAYS_ON_TOP = 0x00010000;
 	var WINDOW_FLAG_COLOR_DEPTH_32_BIT = 0x00020000;
+	var WINDOW_FLAG_2D = 0x00040000;
 }
