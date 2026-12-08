@@ -1141,13 +1141,18 @@ namespace lime
 		if (!mainLoopStarted)
 			return;
 
-		if (pageHidden || !vsyncEnabled || frameTime.target == 0)
+		if (pageHidden)
 		{
-			// Timers let the frame cap work without VSync, or when unlocked. Browsers still throttle hidden tabs.
+			// Animation frames stop in a hidden tab, so a timer keeps the loop going. Browsers throttle it.
 			emscripten_set_main_loop_timing(EM_TIMING_SETTIMEOUT, (int)std::llround((double)frameTime.target / 1e6));
 		}
 		else
 		{
+			// A page shows one frame per display refresh at most, with or without VSync, so frames drawn between
+			// refreshes are never seen. Timers do not line up with the display either: when their period is not
+			// the GPU's frame time, frames land on every tick or every other one, and the gaps swing between short
+			// and double. Animation frames come with the display, and HandleMainLoop picks the ones that fit the
+			// frame cap.
 			emscripten_set_main_loop_timing(EM_TIMING_RAF, 1);
 		}
 	}
