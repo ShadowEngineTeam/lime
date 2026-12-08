@@ -50,6 +50,12 @@ Local changes on top of that commit (keep them when re-vendoring):
   execution" with the details private, which tells nothing from a device log. Encoders are labelled with
   their view name in every build, so that error says which pass failed. Command buffers made through a
   descriptor retain the resources they use, while the GPU page faults on A11 iPhones are looked into.
+- include/bgfx/bgfx.h, src/bgfx.cpp, src/bgfx_p.h, src/renderer_webgpu.h, src/renderer_webgpu.cpp: bgfx::getFramesInFlight()
+  says how many submitted frames the GPU has not finished (0 for renderers that cannot tell, and where bgfx has its own
+  render thread). The WebGPU command queue counts its submits and their completions, and notes the submit count each
+  frame ended on. Emscripten's WebGPU never blocks a submit, so without a limit a loop that runs faster than the GPU
+  queues up frames forever; Lime's web main loop skips a tick while two are still queued. The query processes events
+  itself, as completions are only reported then.
 
 No longer a local change: ShaderGL::create patching the shader source in heap memory. ed522cb has the same fix
 upstream (b0dfc53a6, with bx::allocPtr), so the local version was dropped when re-vendoring.

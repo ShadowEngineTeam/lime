@@ -2610,6 +2610,11 @@ namespace bgfx
 	///
 	const char* getDeviceName();
 
+	/// Returns how many submitted frames the GPU has not finished yet, or 0 if the renderer cannot tell. WebGPU never
+	/// blocks a submit, so a caller that wants to stay a few frames ahead of the GPU at most checks this before it
+	/// starts a frame. Only available where bgfx runs on the calling thread (Emscripten), 0 elsewhere.
+	uint32_t getFramesInFlight();
+
 	/// Fill bgfx::Init struct with default values, before using it to initialize the library.
 	///
 	/// @param[in] _init Pointer to structure to be initialized. See: `bgfx::Init` for more info.
