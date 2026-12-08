@@ -799,7 +799,11 @@ namespace wgpu {
 			, m_commandEncoder(NULL)
 			, m_counter(0)
 			, m_numPasses(0)
+			, m_submitted(0)
+			, m_completed(0)
+			, m_frameSeq(0)
 		{
+			bx::memSet(m_frameEnd, 0, sizeof(m_frameEnd) );
 		}
 
 		void init(WGPUDevice _device);
@@ -810,6 +814,9 @@ namespace wgpu {
 		void wait();
 		void flush();
 		void frame();
+
+		// How many frames have been submitted that the GPU has not finished
+		uint32_t framesInFlight();
 
 		void writeBuffer(WGPUBuffer _buffer, uint64_t _bufferOffset, const void* _data, size_t _size) const;
 		void writeTexture(const WGPUTexelCopyTextureInfo& _destination, const void* _data, size_t _size, const WGPUTexelCopyBufferLayout& _source, const WGPUExtent3D& _writeSize) const;
@@ -824,6 +831,15 @@ namespace wgpu {
 		uint32_t m_currentFrameInFlight;
 		uint32_t m_counter;
 		uint32_t m_numPasses;
+
+		// Submits and completions only ever count up, so a frame is done once the completions reach the submit count
+		// it ended on. The queue finishes work in the order it was submitted.
+		uint32_t m_submitted;
+		uint32_t m_completed;
+		uint32_t m_frameSeq;
+
+		static constexpr uint32_t kTrackedFrames = 16;
+		uint32_t m_frameEnd[kTrackedFrames];
 
 		static constexpr uint32_t kPassesPerKick = 64;
 	};

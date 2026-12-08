@@ -20,6 +20,7 @@
 
 #ifdef LIME_BGFX
 #include <bindings/bgfx/BGFXBindings.h>
+#include <bgfx/bgfx.h>
 #endif
 
 #ifdef HX_MACOS
@@ -1097,6 +1098,7 @@ namespace lime
 		// a running deadline so displays faster than the target still average out to it.
 		static Uint64 lastCallback = 0;
 		static Uint64 nextFrame = 0;
+		static Uint64 lastUpdate = 0;
 
 		Uint64 now = SDL_GetTicksNS();
 		Uint64 interval = lastCallback > 0 ? now - lastCallback : 0;
@@ -1106,7 +1108,24 @@ namespace lime
 		{
 			if (now + interval / 2 < nextFrame)
 				return;
+		}
 
+#ifdef LIME_BGFX
+		// WebGPU never blocks a submit, so a loop that runs faster than the GPU (a frame rate above what it can draw,
+		// or no VSync) queues up frames: input falls further and further behind and the machine slows down. Only a
+		// couple of frames are let into the GPU's queue, and a tick is skipped while it is full. If the GPU never
+		// reports back (a lost device) the game runs anyway after a short wait.
+		static const uint32_t MAX_FRAMES_IN_FLIGHT = 2;
+		static const Uint64 MAX_HOLD_BACK = 250000000;
+
+		if (!pageHidden && now - lastUpdate < MAX_HOLD_BACK && bgfx::getFramesInFlight() >= MAX_FRAMES_IN_FLIGHT)
+			return;
+#endif
+
+		lastUpdate = now;
+
+		if (frameTime.target > 0 && !pageHidden)
+		{
 			nextFrame = now > nextFrame + frameTime.target ? now + frameTime.target : nextFrame + frameTime.target;
 		}
 

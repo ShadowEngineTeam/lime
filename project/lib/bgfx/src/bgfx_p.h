@@ -5991,6 +5991,12 @@ namespace bgfx
 		{
 		}
 
+		// How many submitted frames the GPU has not finished yet. Renderers that cannot tell leave it at 0.
+		virtual uint32_t getFramesInFlight()
+		{
+			return 0;
+		}
+
 		virtual void setLatencyMarker(LatencyMarker::Enum _marker, uint64_t _frameId)
 		{
 			BX_UNUSED(_marker, _frameId);

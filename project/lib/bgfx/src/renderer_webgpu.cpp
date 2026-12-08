@@ -1781,6 +1781,11 @@ WGPU_IMPORT
 			return 0 != m_lost;
 		}
 
+		uint32_t getFramesInFlight() override
+		{
+			return m_cmd.framesInFlight();
+		}
+
 		void flip() override
 		{
 			if (0 != m_lost)
@@ -7213,6 +7218,7 @@ WGPU_IMPORT
 		if (NULL != s_renderWGPU)
 		{
 			s_renderWGPU->m_cmd.m_counter--;
+			s_renderWGPU->m_cmd.m_completed++;
 		}
 	}
 
@@ -7250,6 +7256,7 @@ WGPU_IMPORT
 		wgpuRelease(commandBuffer);
 		wgpuRelease(m_commandEncoder);
 		++m_counter;
+		++m_submitted;
 
 	#if !BX_PLATFORM_EMSCRIPTEN
 		WGPU_CHECK(wgpuInstanceProcessEvents(s_renderWGPU->m_instance) );
@@ -7319,7 +7326,29 @@ WGPU_IMPORT
 	{
 		kick();
 
+		m_frameEnd[m_frameSeq++ % kTrackedFrames] = m_submitted;
+
 		m_currentFrameInFlight = (m_currentFrameInFlight + 1) % s_renderWGPU->m_maxFrameLatency;
+	}
+
+	uint32_t CommandQueueWGPU::framesInFlight()
+	{
+		// Completions are only reported while events are processed, which a caller that is holding frames back
+		// does not do by rendering
+		wgpuInstanceProcessEvents(s_renderWGPU->m_instance);
+
+		const uint32_t tracked = bx::min(m_frameSeq, kTrackedFrames);
+		uint32_t pending = 0;
+
+		for (uint32_t ii = 0; ii < tracked; ++ii)
+		{
+			if (0 < int32_t(m_frameEnd[ii] - m_completed) )
+			{
+				++pending;
+			}
+		}
+
+		return pending;
 	}
 
 	void CommandQueueWGPU::writeBuffer(WGPUBuffer _buffer, uint64_t _bufferOffset, const void* _data, size_t _size) const
