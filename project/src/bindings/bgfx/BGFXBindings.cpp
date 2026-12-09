@@ -445,6 +445,7 @@ namespace lime
 	}
 
 #if defined(ANDROID)
+	static bool androidNativeWindowValid(SDL_Window *sdlWindow);
 	static bool updateNativeWindow();
 	static void releaseDestroyedNativeWindows(uint32_t frame);
 #endif
@@ -1540,13 +1541,20 @@ namespace lime
 	{
 		__resetFlags = (uint32_t)flags;
 
+		if (!val_is_null(swapChain))
+			__swapChain = valToSwapChain(swapChain, window);
+
+#if defined(ANDROID)
+		if (!androidNativeWindowValid(BGFXBindings::defaultWindow))
+			return;
+#endif
+
 		if (val_is_null(swapChain))
 		{
 			bgfx::reset(__resetFlags);
 		}
 		else
 		{
-			__swapChain = valToSwapChain(swapChain, window);
 			bgfx::SwapChain forcedSwapChain = getSwapChain();
 			bgfx::reset(__resetFlags, &forcedSwapChain);
 		}
@@ -2530,6 +2538,14 @@ namespace lime
 		return changed;
 	}
 
+	static bool androidNativeWindowValid(SDL_Window *sdlWindow)
+	{
+		if (!sdlWindow)
+			return true;
+
+		return SDL_GetPointerProperty(SDL_GetWindowProperties(sdlWindow), SDL_PROP_WINDOW_ANDROID_WINDOW_POINTER, NULL) != NULL;
+	}
+
 	static bool updateNativeWindow()
 	{
 		if (!__initialized)
@@ -2807,6 +2823,9 @@ namespace lime
 #if defined(ANDROID)
 		acquireNativeWindow(defaultWindow);
 		__swapChain.nwh = __nativeWindow;
+
+		if (!androidNativeWindowValid(defaultWindow))
+			return;
 #endif
 
 		bgfx::SwapChain forcedSwapChain = getSwapChain();
