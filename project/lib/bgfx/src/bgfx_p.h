@@ -5093,9 +5093,10 @@ namespace bgfx
 
 		void setIndexBuffer(IndexBufferHandle _handle, const IndexBuffer& _ib, uint32_t _firstIndex, uint32_t _numIndices)
 		{
+			const uint32_t indexSize = 0 == (_ib.m_flags & BGFX_BUFFER_INDEX32) ? 2 : 4;
 			m_dynamicMask &= ~kDynamicIndexBit;
 			m_draw.m_startIndex  = _firstIndex;
-			m_draw.m_numIndices  = _numIndices;
+			m_draw.m_numIndices  = bx::min(_numIndices, bx::satSub(_ib.m_size/indexSize, _firstIndex) );
 			m_draw.m_indexBuffer = _handle;
 			m_draw.m_submitFlags |= 0 == (_ib.m_flags & BGFX_BUFFER_INDEX32) ? BGFX_SUBMIT_INTERNAL_NONE : BGFX_SUBMIT_INTERNAL_INDEX32;
 		}
@@ -5117,7 +5118,7 @@ namespace bgfx
 		void setIndexBuffer(const TransientIndexBuffer* _tib, uint32_t _firstIndex, uint32_t _numIndices)
 		{
 			const uint32_t indexSize  = _tib->isIndex16 ? 2 : 4;
-			const uint32_t numIndices = bx::min(_numIndices, _tib->size/indexSize);
+			const uint32_t numIndices = bx::min(_numIndices, bx::satSub(_tib->size/indexSize, _firstIndex) );
 			m_dynamicMask &= ~kDynamicIndexBit;
 			m_draw.m_indexBuffer = _tib->handle;
 			m_draw.m_startIndex  = _tib->startIndex + _firstIndex;
