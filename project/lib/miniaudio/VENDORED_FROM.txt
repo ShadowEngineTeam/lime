@@ -1,5 +1,5 @@
-36ba553e2bcfbb8f1915bcb61fe0dc7765ea4c3f (FunkinCrew/miniaudio, vendored: miniaudio.h + extras/decoders/{libopus,libvorbis}
-                                          + extras/nodes/{ltrim,reverb,vocoder} without the examples)
+616a271125f93ba58eb38c351c5a4713e7bf6273 (FunkinCrew/miniaudio, vendored: miniaudio.h + extras/decoders/{libopus,libvorbis}
+                                          + extras/nodes/{bridge,reverb} + extras/backends/sdl3 without the examples)
 
 Local additions (NOT part of upstream miniaudio):
   extras/resamplers/bsinc/  OpenAL Soft `bsinc24` resampler backport, LGPL-2.0+ (see COPYING there).
