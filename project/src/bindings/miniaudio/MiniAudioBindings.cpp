@@ -11,6 +11,10 @@
 #endif
 
 // MiniAudio Implementation
+#ifdef LIME_MINIAUDIO_WITH_SDL3
+#define MA_ENABLE_ONLY_SPECIFIC_BACKENDS
+#define MA_ENABLE_SDL3
+#endif
 #define MA_NO_ENCODING
 #define MA_NO_RESOURCE_MANAGER
 #define MA_NO_GENERATION
@@ -41,6 +45,11 @@
 // Bridge and Reverb nodes
 #include <extras/nodes/bridge/miniaudio_bridge_node.c>
 #include <extras/nodes/reverb/miniaudio_reverb_node.c>
+
+// Additional backends
+#ifdef LIME_MINIAUDIO_WITH_SDL3
+#include <extras/backends/sdl3/miniaudio_sdl3.c>
+#endif
 
 namespace lime
 {
@@ -1776,6 +1785,10 @@ namespace lime
 		if (backendCount == 0)
 		{
 			ma_device_backend_vtable *order[] = {
+#ifdef LIME_MINIAUDIO_WITH_SDL3
+				// only SDL3 is compiled in with it, the others below are NULL and skipped
+				ma_device_backend_sdl3,
+#endif
 #if defined(_WIN32)
 				// "wasapi,dsound,winmm"
 				ma_device_backend_wasapi,
