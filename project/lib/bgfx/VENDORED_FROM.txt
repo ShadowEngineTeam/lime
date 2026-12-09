@@ -56,6 +56,9 @@ Local changes on top of that commit (keep them when re-vendoring):
   frame ended on. Emscripten's WebGPU never blocks a submit, so without a limit a loop that runs faster than the GPU
   queues up frames forever; Lime's web main loop skips a tick while two are still queued. The query processes events
   itself, as completions are only reported then.
+- src/bgfx_p.h: Encoder::setIndexBuffer clamps the index range to the buffer for static index buffers, and takes
+  _firstIndex into account when clamping transient ones, as it already does for dynamic ones. Past the end the GPU reads
+  indices from whatever memory follows the buffer; on A11 iPhones Metal page faults on that.
 
 No longer a local change: ShaderGL::create patching the shader source in heap memory. ed522cb has the same fix
 upstream (b0dfc53a6, with bx::allocPtr), so the local version was dropped when re-vendoring.
