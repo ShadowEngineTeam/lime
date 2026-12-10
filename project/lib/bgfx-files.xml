@@ -103,8 +103,6 @@
 			<compilerflag value="-DBGFX_CONFIG_MAX_FRAME_BUFFERS=8192" />
 			<compilerflag value="-DBGFX_CONFIG_MAX_UNIFORMS=2048" />
 
-			<compilerflag value="-DBGFX_CONFIG_VIDEO=0" />
-
 			<section if="emscripten">
 
 				<!-- Naming a renderer turns bgfx's per-platform defaults off, so both are named: WebGPU (from the
