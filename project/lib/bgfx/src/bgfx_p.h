@@ -5968,6 +5968,7 @@ namespace bgfx
 		virtual void readBuffer(Handle _handle, void* _data, uint32_t _offset, uint32_t _size) = 0;
 		virtual void resizeTexture(TextureHandle _handle, uint16_t _width, uint16_t _height, uint8_t _numMips, uint16_t _numLayers) = 0;
 		virtual uintptr_t getInternal(TextureHandle _handle) = 0;
+		virtual bool getVideoDecoderStatus(TextureHandle _handle, VideoDecoderStatus& _status) { BX_UNUSED(_handle, _status); return false; }
 		virtual void destroyTexture(TextureHandle _handle) = 0;
 		virtual void createFrameBuffer(FrameBufferHandle _handle, uint8_t _num, const Attachment* _attachment) = 0;
 		virtual void createFrameBuffer(FrameBufferHandle _handle, const SwapChain& _desc) = 0;

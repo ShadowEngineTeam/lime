@@ -31,6 +31,7 @@ namespace bgfx { namespace vk
 	VideoDecoderVK* videoDecoderCreate(const VideoDecoderInit& _init, RendererContextVK* _renderer, uint16_t _width, uint16_t _height);
 	void videoDecoderDestroy(VideoDecoderVK* _decoder);
 	bool videoDecoderDecode(VideoDecoderVK* _decoder, const VideoDecoderFrame& _frame, TextureVK& _dst);
+	void videoDecoderGetStatus(const VideoDecoderVK* _decoder, VideoDecoderStatus& _status);
 
 } } // namespace bgfx::vk
 

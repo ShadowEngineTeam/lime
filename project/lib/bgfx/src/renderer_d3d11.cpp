@@ -2056,6 +2056,24 @@ namespace bgfx { namespace d3d11
 			release(mem);
 		}
 
+		bool getVideoDecoderStatus(TextureHandle _handle, VideoDecoderStatus& _status) override
+		{
+			const auto& texture = m_textures[_handle.idx];
+
+			if (0 == (texture.m_flags & BGFX_TEXTURE_INTERNAL_VIDEO_DECODE_DST) )
+			{
+				return false;
+			}
+
+			if (NULL != texture.m_videoDecoder)
+			{
+				videoDecoderGetStatus(texture.m_videoDecoder, _status);
+				_status.created = true;
+			}
+
+			return true;
+		}
+
 		uintptr_t getInternal(TextureHandle _handle) override
 		{
 			// Resource ref. counts might be messed up outside of bgfx.

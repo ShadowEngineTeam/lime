@@ -38,6 +38,8 @@ namespace bgfx { namespace d3d11
 
 	struct VideoDecoderD3D11
 	{
+		VideoDecoderStatus m_status = {};
+
 		static constexpr uint32_t kNumDpbSlots = 32;
 
 		struct ReorderedPicture
@@ -531,6 +533,13 @@ namespace bgfx { namespace d3d11
 
 		bool decodeOneAU(const uint8_t* _bitstream, uint32_t _bitstreamSize, int64_t _ptsUs)
 		{
+			const bool decoded = decodeOneAUImpl(_bitstream, _bitstreamSize, _ptsUs);
+			++(decoded ? m_status.decoded : m_status.failed);
+			return decoded;
+		}
+
+		bool decodeOneAUImpl(const uint8_t* _bitstream, uint32_t _bitstreamSize, int64_t _ptsUs)
+		{
 			h264::NALHeader nal = {};
 			h264::SliceHeader sh = {};
 			bool isIdr = false;
@@ -946,6 +955,7 @@ namespace bgfx { namespace d3d11
 				, m_auQueue.empty()
 				, [this, &_dst](uint32_t _slot)
 				{
+					  ++m_status.presented;
 					  dispatchYuvToRgb(_slot, _dst);
 				});
 		}
@@ -1095,6 +1105,11 @@ namespace bgfx { namespace d3d11
 		return _decoder->decode(_frame, _dst);
 	}
 
+	void videoDecoderGetStatus(const VideoDecoderD3D11* _decoder, VideoDecoderStatus& _status)
+	{
+		_status = _decoder->m_status;
+	}
+
 	void initVideoDecoder(const VideoBindingD3D11& _binding)
 	{
 		s_videoD3D11 = _binding;
@@ -1228,6 +1243,12 @@ namespace bgfx { namespace d3d11
 	{
 		BX_UNUSED(_decoder, _frame, _dst);
 		return false;
+	}
+
+	void videoDecoderGetStatus(const VideoDecoderD3D11* _decoder, VideoDecoderStatus& _status)
+	{
+		BX_UNUSED(_decoder);
+		_status = VideoDecoderStatus();
 	}
 } } // namespace bgfx::d3d11
 
