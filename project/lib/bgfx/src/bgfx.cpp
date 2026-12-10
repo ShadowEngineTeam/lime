@@ -4878,6 +4878,13 @@ namespace bgfx
 		return s_ctx->m_renderCtx->getInternal(_handle);
 	}
 
+	bool getVideoDecoderStatus(TextureHandle _handle, VideoDecoderStatus* _status)
+	{
+		BGFX_CHECK_HANDLE("getVideoDecoderStatus", s_ctx->m_textureHandle, _handle);
+		*_status = VideoDecoderStatus();
+		return s_ctx->m_renderCtx->getVideoDecoderStatus(_handle, *_status);
+	}
+
 	PlatformData::PlatformData()
 		: context(NULL)
 		, queue(NULL)

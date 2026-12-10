@@ -1102,6 +1102,17 @@ namespace bgfx
 		uint8_t flags;              //!< Per-frame submission flags. See: `BGFX_VIDEO_DECODE_FRAME_*`.
 	};
 
+	/// State of a video decode destination texture's decoder, so that a caller can move on to
+	/// another decoder when this one fails.
+	///
+	struct VideoDecoderStatus
+	{
+		bool     created;   //!< The renderer created the decoder.
+		uint32_t decoded;   //!< Access units decoded.
+		uint32_t failed;    //!< Access units that could not be decoded.
+		uint32_t presented; //!< Pictures written to the texture.
+	};
+
 	/// Uniform info.
 	///
 	/// @attention C99's equivalent binding is `bgfx_uniform_info_t`.
@@ -4599,6 +4610,16 @@ namespace bgfx
 	/// @warning Must be called only on render thread.
 	///
 	uintptr_t getInternalTexture(TextureHandle _handle);
+
+	/// Get the state of a video decode destination texture's decoder.
+	///
+	/// @param[in] _handle Texture handle.
+	/// @param[out] _status Decoder state.
+	///
+	/// @returns False until a frame has created the texture, and for a texture that is not a
+	///   video decode destination.
+	///
+	bool getVideoDecoderStatus(TextureHandle _handle, VideoDecoderStatus* _status);
 
 	/// Sets a debug marker. This allows you to group graphics calls together for easy browsing in
 	/// graphics debugging tools.

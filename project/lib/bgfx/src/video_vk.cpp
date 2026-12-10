@@ -59,6 +59,8 @@ namespace bgfx { namespace vk
 
 	struct VideoDecoderVK
 	{
+		VideoDecoderStatus m_status = {};
+
 		static constexpr uint32_t kNumDpbSlots           = 32;
 		static constexpr uint32_t kMaxSessionMemory      = 8;
 		static constexpr uint32_t kCopyRingSize          = 16;
@@ -1323,12 +1325,20 @@ namespace bgfx { namespace vk
 				, m_auQueue.empty()
 				, [this, &_dst](uint32_t _slot)
 				  {
+					  ++m_status.presented;
 					  dispatchYuvToRgb(_slot, _dst);
 				  }
 				);
 		}
 
 		bool decodeOneAU(const uint8_t* _bitstream, uint32_t _bitstreamSize, int64_t _ptsUs)
+		{
+			const bool decoded = decodeOneAUImpl(_bitstream, _bitstreamSize, _ptsUs);
+			++(decoded ? m_status.decoded : m_status.failed);
+			return decoded;
+		}
+
+		bool decodeOneAUImpl(const uint8_t* _bitstream, uint32_t _bitstreamSize, int64_t _ptsUs)
 		{
 			if (NULL == _bitstream
 			||     0 == _bitstreamSize)
@@ -2737,6 +2747,11 @@ namespace bgfx { namespace vk
 		return _decoder->decode(_frame, _dst);
 	}
 
+	void videoDecoderGetStatus(const VideoDecoderVK* _decoder, VideoDecoderStatus& _status)
+	{
+		_status = _decoder->m_status;
+	}
+
 	struct ProfileEntry
 	{
 		VideoCodec::Enum                    codec;
@@ -2987,6 +3002,12 @@ namespace bgfx { namespace vk
 	{
 		BX_UNUSED(_decoder, _frame, _dst);
 		return false;
+	}
+
+	void videoDecoderGetStatus(const VideoDecoderVK* _decoder, VideoDecoderStatus& _status)
+	{
+		BX_UNUSED(_decoder);
+		_status = VideoDecoderStatus();
 	}
 
 } } // namespace bgfx::vk

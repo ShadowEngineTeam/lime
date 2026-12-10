@@ -917,6 +917,34 @@ class NativeBGFXRenderContext
 		#end
 	}
 
+	public function createVideoTexture(width:Int, height:Int, format:BGFXTextureFormat, flags:Int64, codec:BGFXVideoCodec, parameterSets:DataPointer,
+			parameterSetsSize:Int, cachedAuBytes:Int, initFlags:Int):BGFXTexture
+	{
+		#if (lime_cffi && lime_bgfx && !macro)
+		return NativeCFFI.lime_bgfx_create_video_texture(width, height, format, {high: flags.high, low: flags.low}, codec, parameterSets,
+			parameterSetsSize, cachedAuBytes, initFlags);
+		#else
+		return null;
+		#end
+	}
+
+	public function updateVideoTexture(handle:BGFXTexture, bitstream:DataPointer, bitstreamSize:Int, aus:DataPointer, numAus:Int,
+			presentationTimeUs:Float, flags:Int):Void
+	{
+		#if (lime_cffi && lime_bgfx && !macro)
+		NativeCFFI.lime_bgfx_update_video_texture(handle, bitstream, bitstreamSize, aus, numAus, presentationTimeUs, flags);
+		#end
+	}
+
+	public function getVideoDecoderStatus(handle:BGFXTexture):Null<BGFXVideoDecoderStatus>
+	{
+		#if (lime_cffi && lime_bgfx && !macro)
+		return NativeCFFI.lime_bgfx_get_video_decoder_status(handle);
+		#else
+		return null;
+		#end
+	}
+
 	public function createTexture2DScaled(ratio:BGFXBackbufferRatio, hasMips:Bool, numLayers:Int, format:BGFXTextureFormat, flags:Int64):BGFXTexture
 	{
 		#if (lime_cffi && lime_bgfx && !macro)

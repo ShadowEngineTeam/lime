@@ -18,6 +18,7 @@ namespace bgfx { namespace mtl
 	VideoDecoderMtl* videoDecoderCreate(const VideoDecoderInit& _init, RendererContextMtl* _renderer, MTL::Device* _device, uint16_t _width, uint16_t _height);
 	void videoDecoderDestroy(VideoDecoderMtl* _decoder);
 	bool videoDecoderDecode(VideoDecoderMtl* _decoder, const VideoDecoderFrame& _frame, MTL::Texture* _dst);
+	void videoDecoderGetStatus(const VideoDecoderMtl* _decoder, VideoDecoderStatus& _status);
 
 } } // namespace bgfx::mtl
 
