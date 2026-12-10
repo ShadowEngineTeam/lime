@@ -12,6 +12,7 @@
 #	endif // BX_PLATFORM_OSX
 #	include <bx/pixelformat.h>
 #	include "renderer_webgpu.h"
+#	include "video_webcodecs.h"
 
 #	if BX_PLATFORM_EMSCRIPTEN
 #		include <emscripten/emscripten.h>
@@ -1627,6 +1628,13 @@ WGPU_IMPORT
 
 						g_caps.formats[TextureFormat::BGRA8] |= BGFX_CAPS_FORMAT_TEXTURE_BACKBUFFER;
 						g_caps.formats[TextureFormat::RGBA8] |= BGFX_CAPS_FORMAT_TEXTURE_BACKBUFFER;
+
+#	if BGFX_CONFIG_VIDEO_WEBCODECS
+						if (_init.videoDecode)
+						{
+							webcodecs::initVideoDecoder();
+						}
+#	endif // BGFX_CONFIG_VIDEO_WEBCODECS
 					}
 				}
 
@@ -2312,6 +2320,28 @@ WGPU_IMPORT
 		{
 			setGraphicsDebuggerPresent(true);
 			return uintptr_t(m_textures[_handle.idx].m_texture);
+		}
+
+		bool getVideoDecoderStatus(TextureHandle _handle, VideoDecoderStatus& _status) override
+		{
+			const TextureWGPU& texture = m_textures[_handle.idx];
+
+			if (0 == (texture.m_flags & BGFX_TEXTURE_INTERNAL_VIDEO_DECODE_DST) )
+			{
+				return false;
+			}
+
+#	if BGFX_CONFIG_VIDEO_WEBCODECS
+			if (NULL != texture.m_videoDecoder)
+			{
+				webcodecs::videoDecoderGetStatus(texture.m_videoDecoder, _status);
+				_status.created = true;
+			}
+#	else
+			BX_UNUSED(_status);
+#	endif // BGFX_CONFIG_VIDEO_WEBCODECS
+
+			return true;
 		}
 
 		void destroyTexture(TextureHandle _handle) override
@@ -5800,6 +5830,9 @@ WGPU_IMPORT
 
 			const uint32_t sampleCount = needResolve ? 1 : m_msaaCount;
 
+			// A video decode destination's memory is the decoder's VideoDecoderInit, not pixels
+			const bool isVideoDecodeDst = 0 != (m_flags & BGFX_TEXTURE_INTERNAL_VIDEO_DECODE_DST);
+
 			WGPUTextureDescriptor textureDesc =
 			{
 				.nextInChain = NULL,
@@ -5813,7 +5846,8 @@ WGPU_IMPORT
 						| (!writeOnly   ? WGPUTextureUsage_CopyDst          : 0)
 						| (blit         ? WGPUTextureUsage_CopyDst          : 0)
 						| (computeWrite ? WGPUTextureUsage_StorageBinding   : 0)
-						| (renderTarget || isDepthDrawUpload(m_fmt) ? WGPUTextureUsage_RenderAttachment : 0)
+						| (renderTarget || isDepthDrawUpload(m_fmt) || isVideoDecodeDst ? WGPUTextureUsage_RenderAttachment : 0)
+						| (isVideoDecodeDst ? WGPUTextureUsage_CopyDst : 0)
 					,
 				.dimension = dimension,
 				.size =
@@ -5876,7 +5910,8 @@ WGPU_IMPORT
 					copyTextureDst.mipLevel = lod;
 
 					bimg::ImageMip mip;
-					if (bimg::imageGetRawData(imageContainer, side, lod+startLod, _mem->data, _mem->size, mip) )
+					if (!isVideoDecodeDst
+					&&  bimg::imageGetRawData(imageContainer, side, lod+startLod, _mem->data, _mem->size, mip) )
 					{
 						if (isDepthDrawUpload(m_fmt) )
 						{
@@ -5966,11 +6001,40 @@ WGPU_IMPORT
 					}
 				}
 			}
+
+			if (isVideoDecodeDst)
+			{
+				BX_ASSERT(imageContainer.m_size >= sizeof(VideoDecoderInit)
+					, "VIDEO_DECODE_DST texture: Memory too small for VideoDecoderInit (got %d, want %zu)."
+					, imageContainer.m_size
+					, sizeof(VideoDecoderInit)
+					);
+				const VideoDecoderInit* init = (const VideoDecoderInit*)imageContainer.m_data;
+				BX_ASSERT(kVideoDecoderInitMagic == init->magic
+					, "VIDEO_DECODE_DST texture: bad VideoDecoderInit magic (0x%08x)."
+					, init->magic
+					);
+
+#	if BGFX_CONFIG_VIDEO_WEBCODECS
+				m_videoDecoder = webcodecs::videoDecoderCreate(*init, uint16_t(m_width), uint16_t(m_height) );
+#	else
+				BX_UNUSED(init);
+#	endif // BGFX_CONFIG_VIDEO_WEBCODECS
+				if (NULL == m_videoDecoder)
+				{
+					BX_TRACE("Failed to initialize video decoder for texture.");
+				}
+			}
 		}
 	}
 
 	void TextureWGPU::destroy()
 	{
+#	if BGFX_CONFIG_VIDEO_WEBCODECS
+		webcodecs::videoDecoderDestroy(m_videoDecoder);
+#	endif // BGFX_CONFIG_VIDEO_WEBCODECS
+		m_videoDecoder = NULL;
+
 		s_renderWGPU->m_textureViewStateCache.invalidateWithParent(s_renderWGPU->m_textures.indexOf(*this) );
 
 		wgpuDestroy(m_texture);
@@ -6061,6 +6125,38 @@ WGPU_IMPORT
 
 	void TextureWGPU::update(uint8_t _side, uint8_t _mip, const Rect& _rect, uint16_t _z, uint16_t _depth, uint16_t _pitch, const Memory* _mem)
 	{
+		if (0 != (m_flags & BGFX_TEXTURE_INTERNAL_VIDEO_DECODE_DST) )
+		{
+			BX_ASSERT(_mem->size >= sizeof(VideoDecoderFrame)
+				, "VIDEO_DECODE_DST update: Memory too small for VideoDecoderFrame (got %d, want %zu)."
+				, _mem->size
+				, sizeof(VideoDecoderFrame)
+				);
+
+			const VideoDecoderFrame* frame = (const VideoDecoderFrame*)_mem->data;
+			BX_ASSERT(kVideoDecoderFrameMagic == frame->magic
+				, "VIDEO_DECODE_DST update: bad VideoDecoderFrame magic (0x%08x)."
+				, frame->magic
+				);
+#	if BGFX_CONFIG_VIDEO_WEBCODECS
+			if (NULL != m_videoDecoder)
+			{
+				webcodecs::videoDecoderDecode(
+					  m_videoDecoder
+					, *frame
+					, webcodecs::VideoTarget::WebGPU
+					, uintptr_t(m_texture)
+					, uintptr_t(s_renderWGPU->m_device)
+					);
+			}
+#	else
+			BX_UNUSED(frame);
+#	endif // BGFX_CONFIG_VIDEO_WEBCODECS
+
+			BX_UNUSED(_side, _mip, _rect, _z, _depth, _pitch);
+			return;
+		}
+
 		const uint32_t bpp = bimg::getBitsPerPixel(bimg::TextureFormat::Enum(m_textureFormat) );
 		uint32_t rectPitch = _rect.m_width*bpp/8;
 		const bimg::ImageBlockInfo& blockInfo = bimg::getBlockInfo(bimg::TextureFormat::Enum(m_textureFormat) );

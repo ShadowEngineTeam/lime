@@ -381,6 +381,8 @@
 		BGFX_PROFILER_END();     \
 	BX_MACRO_BLOCK_END
 
+namespace bgfx { namespace webcodecs { struct VideoDecoderWebCodecs; } }
+
 namespace bgfx { namespace wgpu
 {
 #define WGPU_RELEASE_FUNC(_name) void wgpuRelease(WGPU##_name& _obj)
@@ -643,6 +645,7 @@ namespace wgpu {
 			, m_textureMsaaAlt(NULL)
 			, m_msaaCount(1)
 			, m_type(Texture2D)
+			, m_videoDecoder(NULL)
 		{
 		}
 
@@ -672,6 +675,8 @@ namespace wgpu {
 		uint8_t  m_requestedFormat;
 		uint8_t  m_textureFormat;
 		uint8_t  m_numMips;
+
+		webcodecs::VideoDecoderWebCodecs* m_videoDecoder;
 	};
 
 	struct SwapChainWGPU
