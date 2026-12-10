@@ -220,6 +220,12 @@
 	&& BGFX_CONFIG_RENDERER_VULKAN     \
 	)
 
+#define BGFX_CONFIG_VIDEO_WEBCODECS (true                                  \
+	&& BGFX_CONFIG_VIDEO                                                   \
+	&& BX_PLATFORM_EMSCRIPTEN                                              \
+	&& (BGFX_CONFIG_RENDERER_OPENGLES || BGFX_CONFIG_RENDERER_WEBGPU)      \
+	)
+
 /// Enable use of renderer-specific API extensions (e.g. OpenGL extensions,
 /// Vulkan extensions). Default is 1 (enabled).
 #ifndef BGFX_CONFIG_RENDERER_USE_EXTENSIONS
