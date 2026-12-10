@@ -8,7 +8,6 @@ import haxe.Int64;
 import lime.graphics.BGFXRenderContext;
 import lime.math.Matrix4;
 import lime.utils.ArrayBufferView;
-import lime.utils.DataPointer;
 
 @:allow(lime._internal.backend.native.NativeWindow)
 class BGFX
@@ -275,12 +274,6 @@ class BGFX
 	public static inline var CAPS_FORMAT_TEXTURE_FRAMEBUFFER_MSAA_X16 = 0x00100000;
 	public static inline var CAPS_FORMAT_TEXTURE_FRAMEBUFFER_MSAA = 0x001E0000;
 
-	public static inline var VIDEO_DECODER_INIT_RETAIN = 0x01;
-	public static inline var VIDEO_DECODE_FRAME_SET = 0x01;
-	public static inline var VIDEO_DECODE_FRAME_NO_BLIT = 0x02;
-	public static inline var VIDEO_DECODE_FRAME_FINAL = 0x04;
-	public static inline var VIDEO_DECODE_FRAME_LOOP = 0x08;
-
 	public static inline var ATTACHMENT_NONE = 0x00;
 	public static inline var ATTACHMENT_AUTO_GEN_MIPS = 0x01;
 	public static inline var ATTACHMENT_READ_ONLY_DEPTH = 0x02;
@@ -493,26 +486,6 @@ class BGFX
 			?mem:BGFXMemoryRef):BGFXTexture
 	{
 		return context.createTexture2D(width, height, hasMips, numLayers, format, flags, mem);
-	}
-
-	/**
-		Creates a texture that bgfx decodes `codec` into. Returns null when the renderer can not decode it.
-		`parameterSets` is Annex B for H.264/H.265 and OBUs for AV1.
-	**/
-	public static inline function createVideoTexture(width:Int, height:Int, format:BGFXTextureFormat, flags:Int64, codec:BGFXVideoCodec,
-			parameterSets:DataPointer, parameterSetsSize:Int, cachedAuBytes:Int = 0, initFlags:Int = 0):BGFXTexture
-	{
-		return context.createVideoTexture(width, height, format, flags, codec, parameterSets, parameterSetsSize, cachedAuBytes, initFlags);
-	}
-
-	/**
-		Queues `numAus` access units, back to back in `bitstream`. `aus` holds one { size:UInt32, padding:UInt32, ptsUs:Int64 } per unit.
-		Both are copied.
-	**/
-	public static inline function updateVideoTexture(handle:BGFXTexture, bitstream:DataPointer, bitstreamSize:Int, aus:DataPointer, numAus:Int,
-			presentationTimeUs:Float, flags:Int = 0):Void
-	{
-		context.updateVideoTexture(handle, bitstream, bitstreamSize, aus, numAus, presentationTimeUs, flags);
 	}
 
 	public static inline function getVideoDecoderStatus(handle:BGFXTexture):Null<BGFXVideoDecoderStatus>
