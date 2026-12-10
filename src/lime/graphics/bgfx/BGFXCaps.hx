@@ -16,9 +16,6 @@ class BGFXCaps
 	public var limits(default, null):BGFXCapsLimits;
 	public var formats(default, null):Array<BGFXTextureFormat>;
 
-	/** Video decode support flags, indexed by `BGFXVideoCodec`; 0 means not supported. **/
-	public var codecs(default, null):Array<Int>;
-
 	@:noCompletion
 	private var __supportedHigh(default, null):Int;
 
@@ -47,7 +44,6 @@ class BGFXCaps
 			gpus: struct.gpus,
 			limits: struct.limits,
 			formats: struct.formats,
-			codecs: struct.codecs,
 			__supportedHigh: struct.__supportedHigh,
 			__supportedLow: struct.__supportedLow
 		};

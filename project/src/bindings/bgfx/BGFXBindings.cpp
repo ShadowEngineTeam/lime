@@ -1088,15 +1088,6 @@ namespace lime
 
 			alloc_field(obj, val_id("formats"), formats);
 
-			value codecs = alloc_array((int)bgfx::VideoCodec::Count);
-
-			for (int i = 0; i < (int)bgfx::VideoCodec::Count; i++)
-			{
-				val_array_set_i(codecs, i, alloc_int((int)caps->codecs[i]));
-			}
-
-			alloc_field(obj, val_id("codecs"), codecs);
-
 			return obj;
 		}
 
@@ -1685,57 +1676,6 @@ namespace lime
 		bgfx::TextureHandle *th = (bgfx::TextureHandle *)val_data(handle);
 		const bgfx::Memory *mem = (const bgfx::Memory *)val_data(_mem);
 		bgfx::updateTexture2D(*th, (uint16_t)layer, (uint8_t)mip, (uint16_t)x, (uint16_t)y, (uint16_t)width, (uint16_t)height, mem, (uint16_t)pitch);
-	}
-
-	value lime_bgfx_create_video_texture(int width, int height, int format, value flags, int codec, double parameterSets, int parameterSetsSize, int cachedAuBytes, int initFlags)
-	{
-		if (codec < 0 || codec >= (int)bgfx::VideoCodec::Count || parameterSetsSize < 0)
-		{
-			return alloc_null();
-		}
-
-		const bgfx::Memory *mem = bgfx::alloc(sizeof(bgfx::VideoDecoderInit) + (uint32_t)parameterSetsSize);
-		uint8_t *data = mem->data + sizeof(bgfx::VideoDecoderInit);
-		memcpy(data, (const void *)(uintptr_t)parameterSets, parameterSetsSize);
-
-		bgfx::VideoDecoderInit init = {};
-		init.magic = BX_MAKEFOURCC('V', 'D', 'I', 0x0);
-		init.codec = (bgfx::VideoCodec::Enum)codec;
-		init.parameterSets = parameterSetsSize > 0 ? data : NULL;
-		init.parameterSetsSize = (uint32_t)parameterSetsSize;
-		init.cachedAuBytes = (uint32_t)cachedAuBytes;
-		init.flags = (uint8_t)initFlags;
-		memcpy(mem->data, &init, sizeof(init));
-
-		return textureHandleToVal(bgfx::createTexture2D((uint16_t)width, (uint16_t)height, false, 1, (bgfx::TextureFormat::Enum)format, val_int64(flags), mem));
-	}
-
-	// aus points to numAus { uint32 size; uint32 padding; int64 ptsUs } entries, as bgfx::VideoDecoderAu
-	void lime_bgfx_update_video_texture(value handle, double bitstream, int bitstreamSize, double aus, int numAus, double presentationTimeUs, int flags)
-	{
-		if (numAus < 0 || bitstreamSize < 0)
-		{
-			return;
-		}
-
-		const uint32_t ausSize = (uint32_t)numAus * sizeof(bgfx::VideoDecoderAu);
-		const bgfx::Memory *mem = bgfx::alloc(sizeof(bgfx::VideoDecoderFrame) + ausSize + (uint32_t)bitstreamSize);
-		uint8_t *ausData = mem->data + sizeof(bgfx::VideoDecoderFrame);
-		uint8_t *bitstreamData = ausData + ausSize;
-		memcpy(ausData, (const void *)(uintptr_t)aus, ausSize);
-		memcpy(bitstreamData, (const void *)(uintptr_t)bitstream, bitstreamSize);
-
-		bgfx::VideoDecoderFrame frame = {};
-		frame.magic = BX_MAKEFOURCC('V', 'D', 'F', 0x0);
-		frame.bitstream = numAus > 0 ? bitstreamData : NULL;
-		frame.aus = numAus > 0 ? (const bgfx::VideoDecoderAu *)ausData : NULL;
-		frame.numAus = (uint32_t)numAus;
-		frame.presentationTimeUs = (int64_t)presentationTimeUs;
-		frame.flags = (uint8_t)flags;
-		memcpy(mem->data, &frame, sizeof(frame));
-
-		bgfx::TextureHandle *th = (bgfx::TextureHandle *)val_data(handle);
-		bgfx::updateTexture2D(*th, 0, 0, 0, 0, 0, 0, mem);
 	}
 
 	value lime_bgfx_get_video_decoder_status(value handle)
@@ -2389,8 +2329,6 @@ namespace lime
 	DEFINE_PRIME7(lime_bgfx_create_texture_3d);
 	DEFINE_PRIME6(lime_bgfx_create_texture_cube);
 	DEFINE_PRIME9v(lime_bgfx_update_texture_2d);
-	DEFINE_PRIME9(lime_bgfx_create_video_texture);
-	DEFINE_PRIME7v(lime_bgfx_update_video_texture);
 	DEFINE_PRIME1(lime_bgfx_get_video_decoder_status);
 	DEFINE_PRIME9v(lime_bgfx_update_texture_3d);
 	DEFINE_PRIME10v(lime_bgfx_update_texture_cube);

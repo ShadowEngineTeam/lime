@@ -726,8 +726,6 @@ class NativeCFFI
 	private static final lime_bgfx_create_texture = Prime.load("lime", "lime_bgfx_create_texture", "ooio");
 	private static final lime_bgfx_create_texture_2d = Prime.load("lime", "lime_bgfx_create_texture_2d", "iibiiooo");
 	private static final lime_bgfx_create_texture_2d_scaled = Prime.load("lime", "lime_bgfx_create_texture_2d_scaled", "ibiioo");
-	private static final lime_bgfx_create_video_texture = Prime.load("lime", "lime_bgfx_create_video_texture", "iiioidiiio");
-	private static final lime_bgfx_update_video_texture = Prime.load("lime", "lime_bgfx_update_video_texture", "odididiv");
 	private static final lime_bgfx_get_video_decoder_status = Prime.load("lime", "lime_bgfx_get_video_decoder_status", "oo");
 	private static final lime_bgfx_create_texture_3d = Prime.load("lime", "lime_bgfx_create_texture_3d", "iiibiooo");
 	private static final lime_bgfx_create_texture_cube = Prime.load("lime", "lime_bgfx_create_texture_cube", "ibiiooo");
@@ -897,8 +895,6 @@ class NativeCFFI
 	private static final lime_bgfx_create_texture = CFFI.load("lime", "lime_bgfx_create_texture", 3);
 	private static final lime_bgfx_create_texture_2d = CFFI.load("lime", "lime_bgfx_create_texture_2d", -1);
 	private static final lime_bgfx_create_texture_2d_scaled = CFFI.load("lime", "lime_bgfx_create_texture_2d_scaled", 5);
-	private static final lime_bgfx_create_video_texture = CFFI.load("lime", "lime_bgfx_create_video_texture", -1);
-	private static final lime_bgfx_update_video_texture = CFFI.load("lime", "lime_bgfx_update_video_texture", -1);
 	private static final lime_bgfx_get_video_decoder_status = CFFI.load("lime", "lime_bgfx_get_video_decoder_status", 1);
 	private static final lime_bgfx_create_texture_3d = CFFI.load("lime", "lime_bgfx_create_texture_3d", -1);
 	private static final lime_bgfx_create_texture_cube = CFFI.load("lime", "lime_bgfx_create_texture_cube", -1);
