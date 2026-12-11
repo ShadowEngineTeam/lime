@@ -39,6 +39,10 @@ class ApplicationMain
 		lime.system.System.setHint("ORIENTATIONS", ::if (WIN_ORIENTATION == "portrait")::"Portrait PortraitUpsideDown"::else::"LandscapeLeft LandscapeRight"::end::);
 		::end::
 
+		#if lime_bgfx_verbose_logging
+		lime.system.System.setHint("LIME_BGFX_VERBOSE_LOGGING", "1");
+		#end
+
 		final appMeta:Map<String, String> = [];
 
 		appMeta.set("build", "::meta.buildNumber::");
