@@ -191,11 +191,12 @@ namespace lime
 
 		void traceVargs(const char *_filePath, uint16_t _line, const char *_format, va_list _argList) override
 		{
-#ifdef HXCPP_DEBUG
-			char message[2048];
-			vsnprintf(message, sizeof(message), _format, _argList);
-			SDL_Log("[BGFX] %s", message);
-#endif
+			if (SDL_GetHintBoolean("SDL_LIME_BGFX_VERBOSE_LOGGING", false))
+			{
+				char message[2048];
+				vsnprintf(message, sizeof(message), _format, _argList);
+				SDL_Log("[BGFX] %s", message);
+			}
 		}
 
 #if defined(LIME_BGFX_PROFILER) && defined(HX_WINDOWS)
