@@ -618,6 +618,8 @@ namespace bgfx { namespace mtl
 
 	struct VideoDecoderMtl
 	{
+		VideoDecoderStatus m_status = {};
+
 		struct ReorderedPicture
 		{
 			CVPixelBufferRef pb;
@@ -1166,6 +1168,7 @@ namespace bgfx { namespace mtl
 					, m_auQueue.empty()
 					, [this, _dst](uint32_t _slot)
 					{
+						++m_status.presented;
 						dispatchYuvToRgb(_slot, _dst);
 					});
 			}
@@ -1174,6 +1177,13 @@ namespace bgfx { namespace mtl
 		}
 
 		bool decodeOneAU(const uint8_t* _bitstream, uint32_t _bitstreamSize, int64_t _ptsUs)
+		{
+			const bool decoded = decodeOneAUImpl(_bitstream, _bitstreamSize, _ptsUs);
+			++(decoded ? m_status.decoded : m_status.failed);
+			return decoded;
+		}
+
+		bool decodeOneAUImpl(const uint8_t* _bitstream, uint32_t _bitstreamSize, int64_t _ptsUs)
 		{
 			if (takeSessionFailed() )
 			{
@@ -1516,6 +1526,11 @@ namespace bgfx { namespace mtl
 		return _decoder->decode(_frame, _dst);
 	}
 
+	void videoDecoderGetStatus(const VideoDecoderMtl* _decoder, VideoDecoderStatus& _status)
+	{
+		_status = _decoder->m_status;
+	}
+
 	struct CodecProbe
 	{
 		VideoCodec::Enum codec;
@@ -1607,6 +1622,12 @@ namespace bgfx { namespace mtl
 	{
 		BX_UNUSED(_decoder, _frame, _dst);
 		return false;
+	}
+
+	void videoDecoderGetStatus(const VideoDecoderMtl* _decoder, VideoDecoderStatus& _status)
+	{
+		BX_UNUSED(_decoder);
+		_status = VideoDecoderStatus();
 	}
 
 } } // namespace bgfx::mtl

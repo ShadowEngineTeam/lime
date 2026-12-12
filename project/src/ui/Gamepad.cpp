@@ -1,12 +1,8 @@
-#include <map>
 #include <SDL3/SDL.h>
 #include <ui/Gamepad.h>
 
 namespace lime
 {
-
-	std::map<int, SDL_Gamepad *> gameControllers;
-
 	bool Gamepad::Connect(int id)
 	{
 		if (!SDL_IsGamepad(id))
@@ -17,21 +13,17 @@ namespace lime
 		if (!gameController)
 			return false;
 
-		gameControllers[id] = gameController;
-
 		return true;
 	}
 
 	bool Gamepad::Disconnect(int id)
 	{
-		auto it = gameControllers.find(id);
+		SDL_Gamepad *gameController = SDL_GetGamepadFromID(id);
 
-		if (it == gameControllers.end())
+		if (!gameController)
 			return false;
 
-		SDL_CloseGamepad(it->second);
-
-		gameControllers.erase(it);
+		SDL_CloseGamepad(gameController);
 
 		return true;
 	}
@@ -43,9 +35,9 @@ namespace lime
 
 	char *Gamepad::GetDeviceGUID(int id)
 	{
-		auto it = gameControllers.find(id);
+		SDL_Gamepad *gameController = SDL_GetGamepadFromID(id);
 
-		if (it == gameControllers.end())
+		if (!gameController)
 			return nullptr;
 
 		char *guid = new char[64];
@@ -55,24 +47,24 @@ namespace lime
 
 	const char *Gamepad::GetDeviceName(int id)
 	{
-		auto it = gameControllers.find(id);
+		SDL_Gamepad *gameController = SDL_GetGamepadFromID(id);
 
-		if (it == gameControllers.end())
+		if (!gameController)
 			return nullptr;
 
-		return SDL_GetGamepadName(it->second);
+		return SDL_GetGamepadName(gameController);
 	}
 
 	value Gamepad::GetPowerInfo(int id)
 	{
-		auto it = gameControllers.find(id);
+		SDL_Gamepad *gameController = SDL_GetGamepadFromID(id);
 
-		if (it == gameControllers.end())
+		if (!gameController)
 			return alloc_null();
 
 		int percent = 0;
 
-		SDL_PowerState state = SDL_GetGamepadPowerInfo(it->second, &percent);
+		SDL_PowerState state = SDL_GetGamepadPowerInfo(gameController, &percent);
 
 		value powerInfo = alloc_empty_object();
 
@@ -83,31 +75,84 @@ namespace lime
 		return powerInfo;
 	}
 
-	void Gamepad::Rumble(int id, double lowFrequencyRumble, double highFrequencyRumble, int duration)
+	bool Gamepad::HasRumble(int id)
 	{
-		auto it = gameControllers.find(id);
+		SDL_Gamepad *gameController = SDL_GetGamepadFromID(id);
 
-		if (it == gameControllers.end())
-			return;
+		if (!gameController)
+			return false;
+
+		return SDL_GetBooleanProperty(SDL_GetGamepadProperties(gameController), SDL_PROP_GAMEPAD_CAP_RUMBLE_BOOLEAN, false);
+	}
+
+	bool Gamepad::Rumble(int id, double lowFrequencyRumble, double highFrequencyRumble, int duration)
+	{
+		SDL_Gamepad *gameController = SDL_GetGamepadFromID(id);
+
+		if (!gameController)
+			return false;
 
 		lowFrequencyRumble = (lowFrequencyRumble < 0.0) ? 0.0 : (lowFrequencyRumble > 1.0) ? 1.0 : lowFrequencyRumble;
 		highFrequencyRumble = (highFrequencyRumble < 0.0) ? 0.0 : (highFrequencyRumble > 1.0) ? 1.0 : highFrequencyRumble;
 
-		SDL_RumbleGamepad(it->second, static_cast<Uint16>(lowFrequencyRumble * 0xFFFF), static_cast<Uint16>(highFrequencyRumble * 0xFFFF), duration);
+		return SDL_RumbleGamepad(gameController, static_cast<Uint16>(lowFrequencyRumble * 0xFFFF), static_cast<Uint16>(highFrequencyRumble * 0xFFFF), duration);
 	}
 
-	void Gamepad::SetLED(int id, int red, int green, int blue)
+	bool Gamepad::HasRumbleTriggers(int id)
 	{
-		auto it = gameControllers.find(id);
+		SDL_Gamepad *gameController = SDL_GetGamepadFromID(id);
 
-		if (it == gameControllers.end())
-			return;
+		if (!gameController)
+			return false;
+
+		return SDL_GetBooleanProperty(SDL_GetGamepadProperties(gameController), SDL_PROP_GAMEPAD_CAP_TRIGGER_RUMBLE_BOOLEAN, false);
+	}
+
+	bool Gamepad::RumbleTriggers(int id, double lowFrequencyRumble, double highFrequencyRumble, int duration)
+	{
+		SDL_Gamepad *gameController = SDL_GetGamepadFromID(id);
+
+		if (!gameController)
+			return false;
+
+		lowFrequencyRumble = (lowFrequencyRumble < 0.0) ? 0.0 : (lowFrequencyRumble > 1.0) ? 1.0 : lowFrequencyRumble;
+		highFrequencyRumble = (highFrequencyRumble < 0.0) ? 0.0 : (highFrequencyRumble > 1.0) ? 1.0 : highFrequencyRumble;
+
+		return SDL_RumbleGamepadTriggers(gameController, static_cast<Uint16>(lowFrequencyRumble * 0xFFFF), static_cast<Uint16>(highFrequencyRumble * 0xFFFF), duration);
+	}
+
+	bool Gamepad::HasRGBLED(int id)
+	{
+		SDL_Gamepad *gameController = SDL_GetGamepadFromID(id);
+
+		if (!gameController)
+			return false;
+
+		return SDL_GetBooleanProperty(SDL_GetGamepadProperties(gameController), SDL_PROP_GAMEPAD_CAP_RGB_LED_BOOLEAN, false);
+	}
+
+	bool Gamepad::HasMonoLED(int id)
+	{
+		SDL_Gamepad *gameController = SDL_GetGamepadFromID(id);
+
+		if (!gameController)
+			return false;
+
+		return SDL_GetBooleanProperty(SDL_GetGamepadProperties(gameController), SDL_PROP_GAMEPAD_CAP_MONO_LED_BOOLEAN, false);
+	}
+
+	bool Gamepad::SetLED(int id, int red, int green, int blue)
+	{
+		SDL_Gamepad *gameController = SDL_GetGamepadFromID(id);
+
+		if (!gameController)
+			return false;
 
 		red = (red < 0) ? 0 : (red > 255) ? 255 : red;
 		green = (green < 0) ? 0 : (green > 255) ? 255 : green;
 		blue = (blue < 0) ? 0 : (blue > 255) ? 255 : blue;
 
-		SDL_SetGamepadLED(it->second, red, green, blue);
+		return SDL_SetGamepadLED(gameController, red, green, blue);
 	}
 
 } // namespace lime

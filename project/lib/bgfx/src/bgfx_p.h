@@ -5093,9 +5093,10 @@ namespace bgfx
 
 		void setIndexBuffer(IndexBufferHandle _handle, const IndexBuffer& _ib, uint32_t _firstIndex, uint32_t _numIndices)
 		{
+			const uint32_t indexSize = 0 == (_ib.m_flags & BGFX_BUFFER_INDEX32) ? 2 : 4;
 			m_dynamicMask &= ~kDynamicIndexBit;
 			m_draw.m_startIndex  = _firstIndex;
-			m_draw.m_numIndices  = _numIndices;
+			m_draw.m_numIndices  = bx::min(_numIndices, bx::satSub(_ib.m_size/indexSize, _firstIndex) );
 			m_draw.m_indexBuffer = _handle;
 			m_draw.m_submitFlags |= 0 == (_ib.m_flags & BGFX_BUFFER_INDEX32) ? BGFX_SUBMIT_INTERNAL_NONE : BGFX_SUBMIT_INTERNAL_INDEX32;
 		}
@@ -5117,7 +5118,7 @@ namespace bgfx
 		void setIndexBuffer(const TransientIndexBuffer* _tib, uint32_t _firstIndex, uint32_t _numIndices)
 		{
 			const uint32_t indexSize  = _tib->isIndex16 ? 2 : 4;
-			const uint32_t numIndices = bx::min(_numIndices, _tib->size/indexSize);
+			const uint32_t numIndices = bx::min(_numIndices, bx::satSub(_tib->size/indexSize, _firstIndex) );
 			m_dynamicMask &= ~kDynamicIndexBit;
 			m_draw.m_indexBuffer = _tib->handle;
 			m_draw.m_startIndex  = _tib->startIndex + _firstIndex;
@@ -5967,6 +5968,7 @@ namespace bgfx
 		virtual void readBuffer(Handle _handle, void* _data, uint32_t _offset, uint32_t _size) = 0;
 		virtual void resizeTexture(TextureHandle _handle, uint16_t _width, uint16_t _height, uint8_t _numMips, uint16_t _numLayers) = 0;
 		virtual uintptr_t getInternal(TextureHandle _handle) = 0;
+		virtual bool getVideoDecoderStatus(TextureHandle _handle, VideoDecoderStatus& _status) { BX_UNUSED(_handle, _status); return false; }
 		virtual void destroyTexture(TextureHandle _handle) = 0;
 		virtual void createFrameBuffer(FrameBufferHandle _handle, uint8_t _num, const Attachment* _attachment) = 0;
 		virtual void createFrameBuffer(FrameBufferHandle _handle, const SwapChain& _desc) = 0;
@@ -5989,6 +5991,12 @@ namespace bgfx
 
 		virtual void latencySleep()
 		{
+		}
+
+		// How many submitted frames the GPU has not finished yet. Renderers that cannot tell leave it at 0.
+		virtual uint32_t getFramesInFlight()
+		{
+			return 0;
 		}
 
 		virtual void setLatencyMarker(LatencyMarker::Enum _marker, uint64_t _frameId)

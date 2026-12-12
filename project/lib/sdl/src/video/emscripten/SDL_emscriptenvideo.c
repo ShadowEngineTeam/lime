@@ -131,6 +131,47 @@ EMSCRIPTEN_KEEPALIVE void Emscripten_SendSystemThemeChangedEvent(void)
     SDL_SetSystemTheme(Emscripten_GetSystemTheme());
 }
 
+static bool Emscripten_SuspendScreenSaver(SDL_VideoDevice *_this)
+{
+    MAIN_THREAD_EM_ASM({
+        var state = Module['SDL3_screenWakeLock'];
+        if (!$0) {
+            if (state) {
+                delete Module['SDL3_screenWakeLock'];
+                document.removeEventListener("visibilitychange", state.update);
+                state.update();
+            }
+            return;
+        }
+        if (state || !navigator.wakeLock) return;
+
+        state = ({ pending: false, lock: null });
+        Module['SDL3_screenWakeLock'] = state;
+        state.update = async function() {
+            if (Module['SDL3_screenWakeLock'] !== state || document.hidden) {
+                var current = state.lock;
+                state.lock = null;
+                if (current) await current.release().catch(function() {});
+                return;
+            }
+            if (state.pending || (state.lock && !state.lock.released)) return;
+            state.pending = true;
+            try {
+                var lock = await navigator.wakeLock.request("screen");
+                if (Module['SDL3_screenWakeLock'] === state && !document.hidden) state.lock = lock;
+                else await lock.release();
+            } catch (error) {
+                // The browser can deny the lock while hidden or under power restrictions.
+            } finally {
+                state.pending = false;
+            }
+        };
+        document.addEventListener("visibilitychange", state.update);
+        state.update();
+    }, _this->suspend_screensaver);
+    return true;
+}
+
 static SDL_VideoDevice *Emscripten_CreateDevice(void)
 {
     SDL_VideoDevice *device;
@@ -154,6 +195,7 @@ static SDL_VideoDevice *Emscripten_CreateDevice(void)
     device->SetDisplayMode = Emscripten_SetDisplayMode;
 
     device->PumpEvents = Emscripten_PumpEvents;
+    device->SuspendScreenSaver = Emscripten_SuspendScreenSaver;
 
     device->CreateSDLWindow = Emscripten_CreateWindow;
     device->SetWindowTitle = Emscripten_SetWindowTitle;

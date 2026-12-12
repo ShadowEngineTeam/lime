@@ -1519,6 +1519,8 @@ namespace bgfx { namespace gl
 		VertexLayoutHandle m_layoutHandle;
 	};
 
+	struct VideoDecoderGL;
+
 	struct TextureGL
 	{
 		TextureGL()
@@ -1533,6 +1535,7 @@ namespace bgfx { namespace gl
 			, m_currentSamplerHash(UINT32_MAX)
 			, m_numMips(0)
 			, m_immutableStorage(false)
+			, m_videoDecoder(NULL)
 		{
 		}
 
@@ -1593,6 +1596,7 @@ namespace bgfx { namespace gl
 		int32_t m_baseLevel = 0;
 		int32_t m_maxLevel  = -1;
 		bool    m_depthStencilTexturing = false;
+		VideoDecoderGL* m_videoDecoder;
 	};
 
 	struct ShaderGL

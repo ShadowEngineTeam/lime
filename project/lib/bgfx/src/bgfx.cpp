@@ -4856,10 +4856,33 @@ namespace bgfx
 		return g_deviceName;
 	}
 
+	uint32_t getFramesInFlight()
+	{
+#if BGFX_CONFIG_MULTITHREADED
+		// The renderer runs on its own thread, and its counters are not safe to read from here
+		return 0;
+#else
+		if (NULL == s_ctx
+		||  NULL == s_ctx->m_renderCtx)
+		{
+			return 0;
+		}
+
+		return s_ctx->m_renderCtx->getFramesInFlight();
+#endif // BGFX_CONFIG_MULTITHREADED
+	}
+
 	uintptr_t getInternalTexture(TextureHandle _handle)
 	{
 		BGFX_CHECK_HANDLE("getInternalTexture", s_ctx->m_textureHandle, _handle);
 		return s_ctx->m_renderCtx->getInternal(_handle);
+	}
+
+	bool getVideoDecoderStatus(TextureHandle _handle, VideoDecoderStatus* _status)
+	{
+		BGFX_CHECK_HANDLE("getVideoDecoderStatus", s_ctx->m_textureHandle, _handle);
+		*_status = VideoDecoderStatus();
+		return s_ctx->m_renderCtx->getVideoDecoderStatus(_handle, *_status);
 	}
 
 	PlatformData::PlatformData()
