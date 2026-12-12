@@ -37,7 +37,7 @@ jobs:
       - name: Configure Lime
         run: haxelib dev lime ${{ github.workspace }}
       - name: Rebuild Lime
-        run: haxelib run lime rebuild webassembly -release -nocffi
+        run: haxelib run lime rebuild webassembly -release -nocffi -D lime_2d_only
       - name: Upload Artifact
         uses: actions/upload-artifact@main
         with:
