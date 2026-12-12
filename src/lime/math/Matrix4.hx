@@ -386,6 +386,7 @@ abstract Matrix4(Float32Array) from Float32Array to Float32Array
 		@param	zNear	The near depth-clipping plane position
 		@param	zFar	The far depth-clipping plane position
 	**/
+	#if !lime_2d_only
 	public function createPerspective(fov:Float, aspect:Float, zNear:Float, zFar:Float):Void
 	{
 		if (aspect > -0.0000001 && aspect < 0.0000001)
@@ -418,6 +419,7 @@ abstract Matrix4(Float32Array) from Float32Array to Float32Array
 		this[14] = -2 * zFar * zNear / (zFar - zNear);
 		this[15] = 1;
 	}
+	#end
 
 	/**
 	 * Returns the transformation matrix's translation, rotation, and scale settings as a Vector of three Vector4 objects.
