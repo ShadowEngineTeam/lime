@@ -28,6 +28,7 @@ class FileDialog
 {
 	/**
 		Opens a directory selection dialog. If successful, `callback` will be called with the selected directory paths.
+		On WebAssembly, selected folders are copied to temporary paths in the virtual filesystem.
 		@param window        The parent window for the dialog.
 		@param title         The title for the dialog.
 		@param callback      Called with the list of selected directories when the dialog is confirmed, or an empty array if the user cancelled.
@@ -80,6 +81,7 @@ class FileDialog
 
 	/**
 		Opens a save file dialog. If successful, `callback` will be called with the selected path and the filter that was active when the user confirmed.
+		On Emscripten, write the file to the temporary path before the callback returns so the browser can save it.
 		@param window      The parent window for the dialog.
 		@param title       The title for the dialog.
 		@param callback    Called with the selected save path and the active `FileDialogFilter` when the dialog is confirmed, or `null` if the user cancelled.
