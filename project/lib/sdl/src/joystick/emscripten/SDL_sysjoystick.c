@@ -34,8 +34,7 @@
 /* SE WebHID bridge. Browser permission is requested by an explicit DOM button. */
 static void Emscripten_InitLEDs(void)
 {
-    MAIN_THREAD_EM_ASM(
-{
+    MAIN_THREAD_EM_ASM((function() {
     if (globalThis.limeControllerLEDs) return;
     const entries = new Map();
     const products = new Set([0x05c4, 0x09cc, 0x0ce6, 0x0df2]);
@@ -173,9 +172,7 @@ static void Emscripten_InitLEDs(void)
         for (const [index, entry] of entries)
             if (entry.device === event.device) globalThis.limeControllerLEDs.remove(index);
     });
-}
-
-    );
+})());
 }
 
 // A linked list of available joysticks
