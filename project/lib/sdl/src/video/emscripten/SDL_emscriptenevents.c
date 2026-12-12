@@ -1185,48 +1185,40 @@ static void Emscripten_set_drag_event_callbacks(SDL_WindowData *data)
 
             SDL3.eventHandlerDropDrop = function(event) {
                 event.preventDefault();
-                if (event.dataTransfer.types.includes("text/plain")) {
+                if (event.dataTransfer.files.length === 0 && event.dataTransfer.types.includes("text/plain")) {
                     let plain_text = stringToNewUTF8(event.dataTransfer.getData("text/plain"));
                     _Emscripten_SendDragTextEvent(data, plain_text);
                     _Emscripten_force_free(plain_text);
-                } else if (event.dataTransfer.types.includes("Files")) {
-                    let files_read = 0;
-                    const files_to_read = event.dataTransfer.files.length;
-                    for (let i = 0; i < files_to_read; i++) {
-                        const file = event.dataTransfer.files.item(i);
-                        const file_reader = new FileReader();
-                        file_reader.readAsArrayBuffer(file);
-                        file_reader.onload = function(event) {
+                } else if (event.dataTransfer.files.length) {
+                    const files = Array.from(event.dataTransfer.files);
+                    const handler = SDL3.eventHandlerDropDrop;
+                    (async function() {
+                        for (const file of files) {
+                            if (!file.name || file.name === "." || file.name === ".." || /[\\/:]/.test(file.name)) continue;
+                            let contents;
+                            try { contents = new Uint8Array(await file.arrayBuffer()); }
+                            catch (e) { continue; }
+                            if (SDL3.eventHandlerDropDrop !== handler) return;
                             const fs_dropdir = `/tmp/filedrop/${SDL3.drop_count}`;
                             SDL3.drop_count += 1;
 
                             const fs_filepath = `${fs_dropdir}/${file.name}`;
                             const c_fs_filepath = stringToNewUTF8(fs_filepath);
-                            const contents_array8 = new Uint8Array(event.target.result);
-
+                            if (!c_fs_filepath) continue;
                             try {
                                 FS.mkdir(fs_dropdir);
-                                var stream = FS.open(fs_filepath, "w");
-                                FS.write(stream, contents_array8, 0, contents_array8.length, 0);
-                                FS.close(stream);
+                                FS.writeFile(fs_filepath, contents);
                                 _Emscripten_SendDragFileEvent(data, c_fs_filepath);
                             } catch (e) {
-                                // if this threw an exception at any point, we skip this drop event. Sorry!
+                                try { FS.unlink(fs_filepath); } catch (ignored) {}
+                                try { FS.rmdir(fs_dropdir); } catch (ignored) {}
+                            } finally {
+                                _Emscripten_force_free(c_fs_filepath);
                             }
-                            _Emscripten_force_free(c_fs_filepath);
-                            onFileRead();
-                        };
-                        file_reader.onerror = function(event) {
-                            // Handle when error occurs to ensure that the drag event can still complete
-                            onFileRead();
-                        };
-                    }
-                    function onFileRead() {
-                        ++files_read;
-                        if (files_read === files_to_read) {
-                            _Emscripten_SendDragCompleteEvent(data);
                         }
-                    }
+                        _Emscripten_SendDragCompleteEvent(data);
+                    })();
+                    return;
                 }
                 _Emscripten_SendDragCompleteEvent(data);
             };
@@ -1255,6 +1247,7 @@ static void Emscripten_unset_drag_event_callbacks(SDL_WindowData *data)
 
             function recursive_remove(dirpath) {
                 FS.readdir(dirpath).forEach((filename) => {
+                    if (filename === "." || filename === "..") return;
                     const p = `${dirpath}/${filename}`;
                     const p_s = FS.stat(p);
                     if (FS.isFile(p_s.mode)) {
@@ -1264,9 +1257,9 @@ static void Emscripten_unset_drag_event_callbacks(SDL_WindowData *data)
                     }
                 });
                 FS.rmdir(dirpath);
-            }("/tmp/filedrop");
+            }
 
-            FS.rmdir("/tmp/filedrop");
+            try { recursive_remove("/tmp/filedrop"); } catch (e) {}
             target.removeEventListener("dragover", SDL3.eventHandlerDropDragover);
             SDL3.eventHandlerDropDragover = undefined;
             SDL3.eventHandlerDropDrop = undefined;

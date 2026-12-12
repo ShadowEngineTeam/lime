@@ -1003,6 +1003,21 @@ namespace lime
 
 		switch (event->type)
 		{
+#ifdef __EMSCRIPTEN__
+			case SDL_EVENT_WINDOW_HIDDEN:
+			case SDL_EVENT_WINDOW_SHOWN:
+			{
+				if (SDL_IsMainThread() && mainLoopStarted && currentApplication)
+				{
+					// A hidden page can stop receiving animation frames before the event queue is drained.
+					int top = 0;
+					gc_set_top_of_stack(&top, false);
+					currentApplication->HandleEvent(event);
+					return false;
+				}
+				return true;
+			}
+#endif
 			case SDL_EVENT_TERMINATING:
 
 				return false;
