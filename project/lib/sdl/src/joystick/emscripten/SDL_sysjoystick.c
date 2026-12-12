@@ -605,12 +605,12 @@ static bool EMSCRIPTEN_JoystickOpen(SDL_Joystick *joystick, SDL_JoystickDevice *
     joystick->naxes = item->naxes;
 
     item->rumble_available = MAIN_THREAD_EM_ASM_INT({
-        let gamepad = navigator['getGamepads']()[$0];
-        // Don't check the vibrationActuator.effects array here, because it's not defined in Safari
-        if (!gamepad || !gamepad['vibrationActuator']) {
-            return false;
-        }
-        return true;
+        try {
+            const pad = typeof navigator.getGamepads === 'function' ? navigator.getGamepads()[$0] : null;
+            if (!pad || !pad.connected) return false;
+            return !!((pad.vibrationActuator && typeof pad.vibrationActuator.playEffect === 'function') ||
+                (pad.hapticActuators && pad.hapticActuators[0] && typeof pad.hapticActuators[0].pulse === 'function'));
+        } catch (e) { return false; }
         }, item->index);
 
     if (item->rumble_available) {
@@ -720,22 +720,25 @@ static void EMSCRIPTEN_JoystickClose(SDL_Joystick *joystick)
 static bool Emscripten_UpdateRumble(SDL_joylist_item *item)
 {
     bool result = MAIN_THREAD_EM_ASM_INT({
-        let gamepad = navigator['getGamepads']()[$0];
-        if (!gamepad) {
-            return false;
-        }
-        // We check if rumble is available in EMSCRIPTEN_JoystickRumble() and EMSCRIPTEN_JoystickRumbleTriggers().
-        // From my testing using "dual-rumble" here covers both main rumble and trigger rumble.
-        gamepad['vibrationActuator']['playEffect']('dual-rumble', {
-            'startDelay': 0,
-            'duration': 3000,
-            'weakMagnitude': $1 / 0xFFFF,
-            'strongMagnitude': $2 / 0xFFFF,
-            'leftTrigger': $3 / 0xFFFF,
-            'rightTrigger': $4 / 0xFFFF,
-        });
-
-        return true;
+        try {
+            const pad = typeof navigator.getGamepads === 'function' ? navigator.getGamepads()[$0] : null;
+            if (!pad || !pad.connected) return false;
+            let effect;
+            if (pad.vibrationActuator && typeof pad.vibrationActuator.playEffect === 'function') {
+                effect = pad.vibrationActuator.playEffect('dual-rumble', {
+                    startDelay: 0, duration: 3000,
+                    weakMagnitude: $1 / 0xFFFF, strongMagnitude: $2 / 0xFFFF,
+                    leftTrigger: $3 / 0xFFFF, rightTrigger: $4 / 0xFFFF
+                });
+            } else if (pad.hapticActuators && pad.hapticActuators[0] &&
+                       typeof pad.hapticActuators[0].pulse === 'function') {
+                effect = pad.hapticActuators[0].pulse(Math.max($1, $2) / 0xFFFF, 3000);
+            } else {
+                return false;
+            }
+            if (effect && typeof effect.catch === 'function') effect.catch(function() {});
+            return true;
+        } catch (e) { return false; }
         }, item->index, item->weak_magnitude_rumble, item->strong_magnitude_rumble, item->left_trigger_rumble, item->right_trigger_rumble);
     return result;
 }

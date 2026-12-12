@@ -44,3 +44,8 @@ Local changes on top of that commit (keep them when re-vendoring):
   needs SDL's types.
 - src/video/uikit/SDL_uikitmessagebox.m: below iOS 26, where the blocking message box freezes,
   the message box is shown without blocking and SDL_ShowMessageBox returns the default button.
+
+- Emscripten gamepad rumble. src/joystick/emscripten/SDL_sysjoystick.c:
+  validate connected actuators, support the legacy hapticActuators pulse API, and
+  catch synchronous browser failures and rejected effect promises on the browser thread.
+  SDL continues to map joystick instance IDs to browser indices and stop effects on its timer.
