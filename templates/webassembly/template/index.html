@@ -884,7 +884,12 @@
 		// bgfx renders with WebGPU or WebGL 2. The renderer comes from SDL_LIME_BGFX_RENDERER, or from this page:
 		// "?renderer=webgl", or Module.limeRenderer = "webgl" above, a comma separated list is tried in order.
 		// Left out, WebGPU is tried first and WebGL 2 after it.
-		var requested = (new URLSearchParams (window.location.search).get ("renderer") || "").toLowerCase ();
+		var requested = new URLSearchParams (window.location.search).get ("renderer");
+		if (requested === null)
+		{
+			try { requested = localStorage.getItem ("shadow-engine.renderer"); } catch (error) {}
+		}
+		requested = (requested || "").toLowerCase ();
 		if (requested) Module.limeRenderer = requested;
 
 		var names = (Module.limeRenderer || "").split (/[,;\s]+/).filter (function (name) { return name && name !== "auto"; });

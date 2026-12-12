@@ -488,6 +488,11 @@ class BGFX
 		return context.createTexture2D(width, height, hasMips, numLayers, format, flags, mem);
 	}
 
+	public static inline function getVideoDecoderStatus(handle:BGFXTexture):Null<BGFXVideoDecoderStatus>
+	{
+		return context.getVideoDecoderStatus(handle);
+	}
+
 	public static inline function createTexture2DScaled(ratio:BGFXBackbufferRatio, hasMips:Bool, numLayers:Int, format:BGFXTextureFormat,
 			flags:Int64):BGFXTexture
 	{

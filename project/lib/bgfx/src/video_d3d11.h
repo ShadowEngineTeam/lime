@@ -26,6 +26,7 @@ namespace bgfx { namespace d3d11
 	VideoDecoderD3D11* videoDecoderCreate(const VideoDecoderInit& _init, RendererContextD3D11* _renderer, uint16_t _width, uint16_t _height);
 	void videoDecoderDestroy(VideoDecoderD3D11* _decoder);
 	bool videoDecoderDecode(VideoDecoderD3D11* _decoder, const VideoDecoderFrame& _frame, TextureD3D11& _dst);
+	void videoDecoderGetStatus(const VideoDecoderD3D11* _decoder, VideoDecoderStatus& _status);
 
 } } // namespace bgfx::d3d11
 

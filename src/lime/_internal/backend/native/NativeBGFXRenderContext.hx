@@ -917,6 +917,15 @@ class NativeBGFXRenderContext
 		#end
 	}
 
+	public function getVideoDecoderStatus(handle:BGFXTexture):Null<BGFXVideoDecoderStatus>
+	{
+		#if (lime_cffi && lime_bgfx && !macro)
+		return NativeCFFI.lime_bgfx_get_video_decoder_status(handle);
+		#else
+		return null;
+		#end
+	}
+
 	public function createTexture2DScaled(ratio:BGFXBackbufferRatio, hasMips:Bool, numLayers:Int, format:BGFXTextureFormat, flags:Int64):BGFXTexture
 	{
 		#if (lime_cffi && lime_bgfx && !macro)

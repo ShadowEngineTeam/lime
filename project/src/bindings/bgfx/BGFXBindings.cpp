@@ -80,6 +80,7 @@ namespace lime
 
 	static std::vector<BGFXScreenShotRequest> s_screenShotRequests;
 	static Mutex s_screenShotRequestsMutex;
+	static bool __initialized = false;
 
 	struct BGFXScreenShotData
 	{
@@ -191,11 +192,12 @@ namespace lime
 
 		void traceVargs(const char *_filePath, uint16_t _line, const char *_format, va_list _argList) override
 		{
-#ifdef HXCPP_DEBUG
-			char message[2048];
-			vsnprintf(message, sizeof(message), _format, _argList);
-			SDL_Log("[BGFX] %s", message);
-#endif
+			if (SDL_GetHintBoolean("SDL_LIME_BGFX_VERBOSE_LOGGING", false))
+			{
+				char message[2048];
+				vsnprintf(message, sizeof(message), _format, _argList);
+				SDL_Log("[BGFX] %s", message);
+			}
 		}
 
 #if defined(LIME_BGFX_PROFILER) && defined(HX_WINDOWS)
@@ -255,7 +257,7 @@ namespace lime
 	{
 		bgfx::VertexBufferHandle *vbuff = (bgfx::VertexBufferHandle *)val_data(handle);
 
-		if (bgfx::isValid(*vbuff))
+		if (__initialized && bgfx::isValid(*vbuff))
 		{
 			bgfx::destroy(*vbuff);
 		}
@@ -267,7 +269,7 @@ namespace lime
 	{
 		bgfx::IndexBufferHandle *ibuff = (bgfx::IndexBufferHandle *)val_data(handle);
 
-		if (bgfx::isValid(*ibuff))
+		if (__initialized && bgfx::isValid(*ibuff))
 		{
 			bgfx::destroy(*ibuff);
 		}
@@ -279,7 +281,7 @@ namespace lime
 	{
 		bgfx::ShaderHandle *shader = (bgfx::ShaderHandle *)val_data(handle);
 
-		if (bgfx::isValid(*shader))
+		if (__initialized && bgfx::isValid(*shader))
 		{
 			bgfx::destroy(*shader);
 		}
@@ -291,7 +293,7 @@ namespace lime
 	{
 		bgfx::ProgramHandle *program = (bgfx::ProgramHandle *)val_data(handle);
 
-		if (bgfx::isValid(*program))
+		if (__initialized && bgfx::isValid(*program))
 		{
 			bgfx::destroy(*program);
 		}
@@ -303,7 +305,7 @@ namespace lime
 	{
 		bgfx::DynamicVertexBufferHandle *dvbh = (bgfx::DynamicVertexBufferHandle *)val_data(handle);
 
-		if (bgfx::isValid(*dvbh))
+		if (__initialized && bgfx::isValid(*dvbh))
 		{
 			bgfx::destroy(*dvbh);
 		}
@@ -315,7 +317,7 @@ namespace lime
 	{
 		bgfx::DynamicIndexBufferHandle *dibh = (bgfx::DynamicIndexBufferHandle *)val_data(handle);
 
-		if (bgfx::isValid(*dibh))
+		if (__initialized && bgfx::isValid(*dibh))
 		{
 			bgfx::destroy(*dibh);
 		}
@@ -327,7 +329,7 @@ namespace lime
 	{
 		bgfx::OcclusionQueryHandle *oqh = (bgfx::OcclusionQueryHandle *)val_data(handle);
 
-		if (bgfx::isValid(*oqh))
+		if (__initialized && bgfx::isValid(*oqh))
 		{
 			bgfx::destroy(*oqh);
 		}
@@ -339,7 +341,7 @@ namespace lime
 	{
 		bgfx::IndirectBufferHandle *ixbh = (bgfx::IndirectBufferHandle *)val_data(handle);
 
-		if (bgfx::isValid(*ixbh))
+		if (__initialized && bgfx::isValid(*ixbh))
 		{
 			bgfx::destroy(*ixbh);
 		}
@@ -351,7 +353,7 @@ namespace lime
 	{
 		bgfx::VertexLayoutHandle *vlh = (bgfx::VertexLayoutHandle *)val_data(handle);
 
-		if (bgfx::isValid(*vlh))
+		if (__initialized && bgfx::isValid(*vlh))
 		{
 			bgfx::destroy(*vlh);
 		}
@@ -363,7 +365,7 @@ namespace lime
 	{
 		bgfx::TextureHandle *th = (bgfx::TextureHandle *)val_data(handle);
 
-		if (bgfx::isValid(*th))
+		if (__initialized && bgfx::isValid(*th))
 		{
 			bgfx::destroy(*th);
 		}
@@ -375,7 +377,7 @@ namespace lime
 	{
 		bgfx::UniformHandle *uh = (bgfx::UniformHandle *)val_data(handle);
 
-		if (bgfx::isValid(*uh))
+		if (__initialized && bgfx::isValid(*uh))
 		{
 			bgfx::destroy(*uh);
 		}
@@ -387,7 +389,7 @@ namespace lime
 	{
 		bgfx::FrameBufferHandle *fbh = (bgfx::FrameBufferHandle *)val_data(handle);
 
-		if (bgfx::isValid(*fbh))
+		if (__initialized && bgfx::isValid(*fbh))
 		{
 			bgfx::destroy(*fbh);
 		}
@@ -445,6 +447,7 @@ namespace lime
 	}
 
 #if defined(ANDROID)
+	static bool androidNativeWindowValid(SDL_Window *sdlWindow);
 	static bool updateNativeWindow();
 	static void releaseDestroyedNativeWindows(uint32_t frame);
 #endif
@@ -1098,7 +1101,7 @@ namespace lime
 	{
 		bgfx::VertexBufferHandle *val = (bgfx::VertexBufferHandle *)val_data(handle);
 
-		if (val && bgfx::isValid(*val))
+		if (__initialized && val && bgfx::isValid(*val))
 		{
 			bgfx::destroy(*val);
 			val->idx = bgfx::kInvalidHandle;
@@ -1122,7 +1125,7 @@ namespace lime
 			return;
 		}
 
-		if (bgfx::isValid(*val))
+		if (__initialized && bgfx::isValid(*val))
 		{
 			bgfx::destroy(*val);
 		}
@@ -1522,8 +1525,6 @@ namespace lime
 		return swapChain;
 	}
 
-	static bool __initialized = false;
-
 	// Present right after rendering instead of before the next frame
 	static uint32_t __resetFlags = BGFX_RESET_FLIP_AFTER_RENDER;
 	static uint32_t __swapChainFlags = BGFX_SWAP_CHAIN_NONE;
@@ -1540,13 +1541,20 @@ namespace lime
 	{
 		__resetFlags = (uint32_t)flags;
 
+		if (!val_is_null(swapChain))
+			__swapChain = valToSwapChain(swapChain, window);
+
+#if defined(ANDROID)
+		if (!androidNativeWindowValid(BGFXBindings::defaultWindow))
+			return;
+#endif
+
 		if (val_is_null(swapChain))
 		{
 			bgfx::reset(__resetFlags);
 		}
 		else
 		{
-			__swapChain = valToSwapChain(swapChain, window);
 			bgfx::SwapChain forcedSwapChain = getSwapChain();
 			bgfx::reset(__resetFlags, &forcedSwapChain);
 		}
@@ -1676,6 +1684,23 @@ namespace lime
 		bgfx::TextureHandle *th = (bgfx::TextureHandle *)val_data(handle);
 		const bgfx::Memory *mem = (const bgfx::Memory *)val_data(_mem);
 		bgfx::updateTexture2D(*th, (uint16_t)layer, (uint8_t)mip, (uint16_t)x, (uint16_t)y, (uint16_t)width, (uint16_t)height, mem, (uint16_t)pitch);
+	}
+
+	value lime_bgfx_get_video_decoder_status(value handle)
+	{
+		bgfx::VideoDecoderStatus status;
+
+		if (!bgfx::getVideoDecoderStatus(*(bgfx::TextureHandle *)val_data(handle), &status))
+		{
+			return alloc_null();
+		}
+
+		value obj = alloc_empty_object();
+		alloc_field(obj, val_id("created"), alloc_bool(status.created));
+		alloc_field(obj, val_id("decoded"), alloc_int((int)status.decoded));
+		alloc_field(obj, val_id("failed"), alloc_int((int)status.failed));
+		alloc_field(obj, val_id("presented"), alloc_int((int)status.presented));
+		return obj;
 	}
 
 	void lime_bgfx_update_texture_3d(value handle, int mip, int x, int y, int z, int width, int height, int depth, value _mem)
@@ -2312,6 +2337,7 @@ namespace lime
 	DEFINE_PRIME7(lime_bgfx_create_texture_3d);
 	DEFINE_PRIME6(lime_bgfx_create_texture_cube);
 	DEFINE_PRIME9v(lime_bgfx_update_texture_2d);
+	DEFINE_PRIME1(lime_bgfx_get_video_decoder_status);
 	DEFINE_PRIME9v(lime_bgfx_update_texture_3d);
 	DEFINE_PRIME10v(lime_bgfx_update_texture_cube);
 	DEFINE_PRIME2(lime_bgfx_read_texture);
@@ -2510,6 +2536,14 @@ namespace lime
 		SDL_UnlockProperties(props);
 
 		return changed;
+	}
+
+	static bool androidNativeWindowValid(SDL_Window *sdlWindow)
+	{
+		if (!sdlWindow)
+			return true;
+
+		return SDL_GetPointerProperty(SDL_GetWindowProperties(sdlWindow), SDL_PROP_WINDOW_ANDROID_WINDOW_POINTER, NULL) != NULL;
 	}
 
 	static bool updateNativeWindow()
@@ -2718,6 +2752,7 @@ namespace lime
 #endif
 
 		init.callback = &s_bgfxCallback;
+		init.videoDecode = !SDL_GetHintBoolean("SDL_LIME_BGFX_NO_VIDEO_DECODE", false);
 
 		// Set resolution
 		SDL_GetWindowSizeInPixels(sdlWindow, (int *)&init.swapChain.width, (int *)&init.swapChain.height);
@@ -2792,6 +2827,9 @@ namespace lime
 #if defined(ANDROID)
 		acquireNativeWindow(defaultWindow);
 		__swapChain.nwh = __nativeWindow;
+
+		if (!androidNativeWindowValid(defaultWindow))
+			return;
 #endif
 
 		bgfx::SwapChain forcedSwapChain = getSwapChain();

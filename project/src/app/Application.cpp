@@ -20,6 +20,7 @@
 
 #ifdef LIME_BGFX
 #include <bindings/bgfx/BGFXBindings.h>
+#include <bgfx/bgfx.h>
 #endif
 
 #ifdef HX_MACOS
@@ -71,6 +72,20 @@ namespace lime
 
 	Application::Application()
 	{
+#ifdef LIME_MINIAUDIO_WITH_SDL3
+		SDL_SetHint(SDL_HINT_AUDIO_FREQUENCY, "48000");
+		SDL_SetHint(SDL_HINT_AUDIO_CHANNELS, "2");
+		SDL_SetHint(SDL_HINT_AUDIO_FORMAT, "F32");
+		SDL_SetHint(SDL_HINT_AUDIO_DEVICE_STREAM_ROLE, "Game");
+
+#ifdef ANDROID
+		if (SDL_GetAndroidSDKVersion() < 31)
+		{
+			SDL_SetHint(SDL_HINT_AUDIO_DRIVER, "openslES");
+		}
+#endif
+#endif
+
 		SDL_SetHint(SDL_HINT_JOYSTICK_HIDAPI, "1");
 
 #ifdef __ANDROID__
@@ -861,6 +876,10 @@ namespace lime
 		applicationEvent.type = EXIT;
 		ApplicationEvent::Dispatch(&applicationEvent);
 
+#ifdef LIME_BGFX
+		BGFXBindings::Shutdown();
+#endif
+
 		SDL_Quit();
 
 		return 0;
@@ -984,6 +1003,21 @@ namespace lime
 
 		switch (event->type)
 		{
+#ifdef __EMSCRIPTEN__
+			case SDL_EVENT_WINDOW_HIDDEN:
+			case SDL_EVENT_WINDOW_SHOWN:
+			{
+				if (SDL_IsMainThread() && mainLoopStarted && currentApplication)
+				{
+					// A hidden page can stop receiving animation frames before the event queue is drained.
+					int top = 0;
+					gc_set_top_of_stack(&top, false);
+					currentApplication->HandleEvent(event);
+					return false;
+				}
+				return true;
+			}
+#endif
 			case SDL_EVENT_TERMINATING:
 
 				return false;
@@ -1097,6 +1131,7 @@ namespace lime
 		// a running deadline so displays faster than the target still average out to it.
 		static Uint64 lastCallback = 0;
 		static Uint64 nextFrame = 0;
+		static Uint64 lastUpdate = 0;
 
 		Uint64 now = SDL_GetTicksNS();
 		Uint64 interval = lastCallback > 0 ? now - lastCallback : 0;
@@ -1106,7 +1141,24 @@ namespace lime
 		{
 			if (now + interval / 2 < nextFrame)
 				return;
+		}
 
+#ifdef LIME_BGFX
+		// WebGPU never blocks a submit, so a loop that runs faster than the GPU (a frame rate above what it can draw,
+		// or no VSync) queues up frames: input falls further and further behind and the machine slows down. Only a
+		// couple of frames are let into the GPU's queue, and a tick is skipped while it is full. If the GPU never
+		// reports back (a lost device) the game runs anyway after a short wait.
+		static const uint32_t MAX_FRAMES_IN_FLIGHT = 2;
+		static const Uint64 MAX_HOLD_BACK = 250000000;
+
+		if (!pageHidden && now - lastUpdate < MAX_HOLD_BACK && bgfx::getFramesInFlight() >= MAX_FRAMES_IN_FLIGHT)
+			return;
+#endif
+
+		lastUpdate = now;
+
+		if (frameTime.target > 0 && !pageHidden)
+		{
 			nextFrame = now > nextFrame + frameTime.target ? now + frameTime.target : nextFrame + frameTime.target;
 		}
 
@@ -1122,13 +1174,18 @@ namespace lime
 		if (!mainLoopStarted)
 			return;
 
-		if (pageHidden || !vsyncEnabled || frameTime.target == 0)
+		if (pageHidden)
 		{
-			// Timers let the frame cap work without VSync, or when unlocked. Browsers still throttle hidden tabs.
+			// Animation frames stop in a hidden tab, so a timer keeps the loop going. Browsers throttle it.
 			emscripten_set_main_loop_timing(EM_TIMING_SETTIMEOUT, (int)std::llround((double)frameTime.target / 1e6));
 		}
 		else
 		{
+			// A page shows one frame per display refresh at most, with or without VSync, so frames drawn between
+			// refreshes are never seen. Timers do not line up with the display either: when their period is not
+			// the GPU's frame time, frames land on every tick or every other one, and the gaps swing between short
+			// and double. Animation frames come with the display, and HandleMainLoop picks the ones that fit the
+			// frame cap.
 			emscripten_set_main_loop_timing(EM_TIMING_RAF, 1);
 		}
 	}

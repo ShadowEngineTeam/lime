@@ -707,14 +707,39 @@ namespace lime
 		return Gamepad::GetPowerInfo(id);
 	}
 
-	void lime_gamepad_rumble(int id, double lowFrequencyRumble, double highFrequencyRumble, int duration)
+	bool lime_gamepad_has_rumble(int id)
 	{
-		Gamepad::Rumble(id, lowFrequencyRumble, highFrequencyRumble, duration);
+		return Gamepad::HasRumble(id);
 	}
 
-	void lime_gamepad_set_led(int id, int red, int green, int blue)
+	bool lime_gamepad_rumble(int id, double lowFrequencyRumble, double highFrequencyRumble, int duration)
 	{
-		Gamepad::SetLED(id, red, green, blue);
+		return Gamepad::Rumble(id, lowFrequencyRumble, highFrequencyRumble, duration);
+	}
+
+	bool lime_gamepad_has_rumble_triggers(int id)
+	{
+		return Gamepad::HasRumbleTriggers(id);
+	}
+
+	bool lime_gamepad_rumble_triggers(int id, double lowFrequencyRumble, double highFrequencyRumble, int duration)
+	{
+		return Gamepad::RumbleTriggers(id, lowFrequencyRumble, highFrequencyRumble, duration);
+	}
+
+	bool lime_gamepad_has_rgb_led(int id)
+	{
+		return Gamepad::HasRGBLED(id);
+	}
+
+	bool lime_gamepad_has_mono_led(int id)
+	{
+		return Gamepad::HasMonoLED(id);
+	}
+
+	bool lime_gamepad_set_led(int id, int red, int green, int blue)
+	{
+		return Gamepad::SetLED(id, red, green, blue);
 	}
 
 	bool lime_gzip_compress(value buffer, value bytes)
@@ -853,14 +878,39 @@ namespace lime
 		return Joystick::GetNumHats(id);
 	}
 
-	void lime_joystick_rumble(int id, double lowFrequencyRumble, double highFrequencyRumble, int duration)
+	bool lime_joystick_has_rumble(int id)
 	{
-		Joystick::Rumble(id, lowFrequencyRumble, highFrequencyRumble, duration);
+		return Joystick::HasRumble(id);
 	}
 
-	void lime_joystick_set_led(int id, int red, int green, int blue)
+	bool lime_joystick_rumble(int id, double lowFrequencyRumble, double highFrequencyRumble, int duration)
 	{
-		Joystick::SetLED(id, red, green, blue);
+		return Joystick::Rumble(id, lowFrequencyRumble, highFrequencyRumble, duration);
+	}
+
+	bool lime_joystick_has_rumble_triggers(int id)
+	{
+		return Joystick::HasRumbleTriggers(id);
+	}
+
+	bool lime_joystick_rumble_triggers(int id, double lowFrequencyRumble, double highFrequencyRumble, int duration)
+	{
+		return Joystick::RumbleTriggers(id, lowFrequencyRumble, highFrequencyRumble, duration);
+	}
+
+	bool lime_joystick_has_rgb_led(int id)
+	{
+		return Joystick::HasRGBLED(id);
+	}
+
+	bool lime_joystick_has_mono_led(int id)
+	{
+		return Joystick::HasMonoLED(id);
+	}
+
+	bool lime_joystick_set_led(int id, int red, int green, int blue)
+	{
+		return Joystick::SetLED(id, red, green, blue);
 	}
 
 	int lime_key_code_from_scan_code(int scanCode)
@@ -1884,8 +1934,13 @@ namespace lime
 	DEFINE_PRIME1(lime_gamepad_get_device_guid);
 	DEFINE_PRIME1(lime_gamepad_get_device_name);
 	DEFINE_PRIME1(lime_gamepad_get_power_info);
-	DEFINE_PRIME4v(lime_gamepad_rumble);
-	DEFINE_PRIME4v(lime_gamepad_set_led);
+	DEFINE_PRIME1(lime_gamepad_has_rumble);
+	DEFINE_PRIME4(lime_gamepad_rumble);
+	DEFINE_PRIME1(lime_gamepad_has_rumble_triggers);
+	DEFINE_PRIME4(lime_gamepad_rumble_triggers);
+	DEFINE_PRIME1(lime_gamepad_has_rgb_led);
+	DEFINE_PRIME1(lime_gamepad_has_mono_led);
+	DEFINE_PRIME4(lime_gamepad_set_led);
 	DEFINE_PRIME2(lime_gzip_compress);
 	DEFINE_PRIME2(lime_gzip_decompress);
 	DEFINE_PRIME4(lime_image_encode);
@@ -1899,8 +1954,13 @@ namespace lime
 	DEFINE_PRIME1(lime_joystick_get_num_axes);
 	DEFINE_PRIME1(lime_joystick_get_num_buttons);
 	DEFINE_PRIME1(lime_joystick_get_num_hats);
-	DEFINE_PRIME4v(lime_joystick_rumble);
-	DEFINE_PRIME4v(lime_joystick_set_led);
+	DEFINE_PRIME1(lime_joystick_has_rumble);
+	DEFINE_PRIME4(lime_joystick_rumble);
+	DEFINE_PRIME1(lime_joystick_has_rumble_triggers);
+	DEFINE_PRIME4(lime_joystick_rumble_triggers);
+	DEFINE_PRIME1(lime_joystick_has_rgb_led);
+	DEFINE_PRIME1(lime_joystick_has_mono_led);
+	DEFINE_PRIME4(lime_joystick_set_led);
 	DEFINE_PRIME1(lime_key_code_from_scan_code);
 	DEFINE_PRIME1(lime_key_code_to_scan_code);
 	DEFINE_PRIME2v(lime_key_event_manager_register);

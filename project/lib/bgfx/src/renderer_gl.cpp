@@ -7,6 +7,7 @@
 
 #if (BGFX_CONFIG_RENDERER_OPENGLES || BGFX_CONFIG_RENDERER_OPENGL)
 #	include "renderer_gl.h"
+#	include "video_gl.h"
 #	include <bx/pixelformat.h>
 #	include <bx/timer.h>
 #	include <bx/scanner.h>
@@ -2936,6 +2937,11 @@ namespace bgfx { namespace gl
 				g_caps.formats[TextureFormat::BGRA8  ] |= BGFX_CAPS_FORMAT_TEXTURE_BACKBUFFER;
 				g_caps.formats[TextureFormat::RGB10A2] |= BGFX_CAPS_FORMAT_TEXTURE_BACKBUFFER;
 
+				if (_init.videoDecode)
+				{
+					initVideoDecoder();
+				}
+
 				g_caps.supported |= BGFX_CAPS_VERTEX_ATTRIB_UINT10;
 				g_caps.supported |= (false
 					|| s_extension[Extension::ARB_draw_buffers_blend  ].m_supported
@@ -4128,6 +4134,24 @@ namespace bgfx { namespace gl
 		uintptr_t getInternal(TextureHandle _handle) override
 		{
 			return uintptr_t(m_textures[_handle.idx].m_id);
+		}
+
+		bool getVideoDecoderStatus(TextureHandle _handle, VideoDecoderStatus& _status) override
+		{
+			const TextureGL& texture = m_textures[_handle.idx];
+
+			if (0 == (texture.m_flags & BGFX_TEXTURE_INTERNAL_VIDEO_DECODE_DST) )
+			{
+				return false;
+			}
+
+			if (NULL != texture.m_videoDecoder)
+			{
+				videoDecoderGetStatus(texture.m_videoDecoder, _status);
+				_status.created = true;
+			}
+
+			return true;
 		}
 
 		void destroyTexture(TextureHandle _handle) override
@@ -7316,6 +7340,9 @@ namespace bgfx { namespace gl
 
 			const uint16_t numSides = ti.numLayers * (imageContainer.m_cubeMap ? 6 : 1);
 
+			// A video decode destination's memory is the decoder's VideoDecoderInit, not pixels
+			const bool isVideoDecodeDst = 0 != (m_flags & BGFX_TEXTURE_INTERNAL_VIDEO_DECODE_DST);
+
 			for (uint16_t side = 0; side < numSides; ++side)
 			{
 				uint32_t width  = ti.width;
@@ -7336,7 +7363,8 @@ namespace bgfx { namespace gl
 						;
 
 					bimg::ImageMip mip;
-					if (bimg::imageGetRawData(imageContainer, side, lod+startLod, _mem->data, _mem->size, mip) )
+					if (!isVideoDecodeDst
+					&&  bimg::imageGetRawData(imageContainer, side, lod+startLod, _mem->data, _mem->size, mip) )
 					{
 						if (compressed
 						&& !convert)
@@ -7505,6 +7533,26 @@ namespace bgfx { namespace gl
 			{
 				bx::freePtr(temp);
 			}
+
+			if (isVideoDecodeDst)
+			{
+				BX_ASSERT(imageContainer.m_size >= sizeof(VideoDecoderInit)
+					, "VIDEO_DECODE_DST texture: Memory too small for VideoDecoderInit (got %d, want %zu)."
+					, imageContainer.m_size
+					, sizeof(VideoDecoderInit)
+					);
+				const VideoDecoderInit* init = (const VideoDecoderInit*)imageContainer.m_data;
+				BX_ASSERT(kVideoDecoderInitMagic == init->magic
+					, "VIDEO_DECODE_DST texture: bad VideoDecoderInit magic (0x%08x)."
+					, init->magic
+					);
+
+				m_videoDecoder = videoDecoderCreate(*init, uint16_t(ti.width), uint16_t(ti.height) );
+				if (NULL == m_videoDecoder)
+				{
+					BX_TRACE("Failed to initialize video decoder for texture.");
+				}
+			}
 		}
 
 		GL_CHECK(glBindTexture(m_target, 0) );
@@ -7512,6 +7560,9 @@ namespace bgfx { namespace gl
 
 	void TextureGL::destroy()
 	{
+		videoDecoderDestroy(m_videoDecoder);
+		m_videoDecoder = NULL;
+
 		s_renderGL->m_textureViewStateCache.invalidateWithParent(s_renderGL->m_textures.indexOf(*this) );
 
 		if (0 == (m_flags & BGFX_SAMPLER_INTERNAL_SHARED)
@@ -7537,6 +7588,28 @@ namespace bgfx { namespace gl
 
 	void TextureGL::update(uint8_t _side, uint8_t _mip, const Rect& _rect, uint16_t _z, uint16_t _depth, uint16_t _pitch, const Memory* _mem)
 	{
+		if (0 != (m_flags & BGFX_TEXTURE_INTERNAL_VIDEO_DECODE_DST) )
+		{
+			BX_ASSERT(_mem->size >= sizeof(VideoDecoderFrame)
+				, "VIDEO_DECODE_DST update: Memory too small for VideoDecoderFrame (got %d, want %zu)."
+				, _mem->size
+				, sizeof(VideoDecoderFrame)
+				);
+
+			const VideoDecoderFrame* frame = (const VideoDecoderFrame*)_mem->data;
+			BX_ASSERT(kVideoDecoderFrameMagic == frame->magic
+				, "VIDEO_DECODE_DST update: bad VideoDecoderFrame magic (0x%08x)."
+				, frame->magic
+				);
+			if (NULL != m_videoDecoder)
+			{
+				videoDecoderDecode(m_videoDecoder, *frame, *this);
+			}
+
+			BX_UNUSED(_side, _mip, _rect, _z, _depth, _pitch);
+			return;
+		}
+
 		const bimg::ImageBlockInfo& blockInfo = bimg::getBlockInfo(bimg::TextureFormat::Enum(m_requestedFormat) );
 		const bool compressed = bimg::isCompressed(bimg::TextureFormat::Enum(m_requestedFormat) );
 		const uint32_t bpp = bimg::getBitsPerPixel(bimg::TextureFormat::Enum(m_textureFormat) );
