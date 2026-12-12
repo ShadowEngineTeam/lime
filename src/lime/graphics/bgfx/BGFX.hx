@@ -41,7 +41,11 @@ class BGFX
 	public static var STATE_WRITE_A:Int64 = Int64.make(0x00000000, 0x00000008);
 	public static var STATE_WRITE_Z:Int64 = Int64.make(0x00000040, 0x00000000);
 	public static var STATE_WRITE_RGB:Int64 = Int64.make(0x00000000, 0x00000007);
+	#if lime_2d_only
+	public static var STATE_WRITE_MASK:Int64 = Int64.make(0x00000000, 0x0000000F);
+	#else
 	public static var STATE_WRITE_MASK:Int64 = Int64.make(0x00000040, 0x0000000F);
+	#end
 	public static var STATE_DEPTH_TEST_LESS:Int64 = Int64.make(0x00000000, 0x00000010);
 	public static var STATE_DEPTH_TEST_LEQUAL:Int64 = Int64.make(0x00000000, 0x00000020);
 	public static var STATE_DEPTH_TEST_EQUAL:Int64 = Int64.make(0x00000000, 0x00000030);
@@ -88,7 +92,11 @@ class BGFX
 	public static var STATE_MSAA:Int64 = Int64.make(0x01000000, 0x00000000);
 	public static var STATE_LINEAA:Int64 = Int64.make(0x02000000, 0x00000000);
 	public static var STATE_CONSERVATIVE_RASTER:Int64 = Int64.make(0x04000000, 0x00000000);
+	#if lime_2d_only
+	public static var STATE_DEFAULT:Int64 = Int64.make(0x01000010, 0x0000000F);
+	#else
 	public static var STATE_DEFAULT:Int64 = Int64.make(0x01000050, 0x0000001F);
+	#end
 
 	public static inline var STENCIL_NONE = 0x0000ff00;
 	public static inline var STENCIL_TEST_LESS = 0x00010000;
@@ -477,10 +485,12 @@ class BGFX
 		return context.getShaderUniforms(shader);
 	}
 
+	#if !lime_2d_only
 	public static inline function createTexture(mem:BGFXMemoryRef, flags:Int64, skip:Int = 0):BGFXTexture
 	{
 		return context.createTexture(mem, flags, skip);
 	}
+	#end
 
 	public static inline function createTexture2D(width:Int, height:Int, hasMips:Bool, numLayers:Int, format:BGFXTextureFormat, flags:Int64,
 			?mem:BGFXMemoryRef):BGFXTexture
@@ -499,6 +509,7 @@ class BGFX
 		return context.createTexture2DScaled(ratio, hasMips, numLayers, format, flags);
 	}
 
+	#if !lime_2d_only
 	public static inline function createTexture3D(width:Int, height:Int, depth:Int, hasMips:Bool, format:BGFXTextureFormat, flags:Int64,
 			?mem:BGFXMemoryRef):BGFXTexture
 	{
@@ -510,6 +521,7 @@ class BGFX
 	{
 		return context.createTextureCube(size, hasMips, numLayers, format, flags, mem);
 	}
+	#end
 
 	public static inline function updateTexture2D(handle:BGFXTexture, layer:Int, mip:Int, x:Int, y:Int, width:Int, height:Int, mem:BGFXMemoryRef,
 			pitch:Int = 0xFFFF):Void
@@ -517,6 +529,7 @@ class BGFX
 		context.updateTexture2D(handle, layer, mip, x, y, width, height, mem, pitch);
 	}
 
+	#if !lime_2d_only
 	public static inline function updateTexture3D(handle:BGFXTexture, mip:Int, x:Int, y:Int, z:Int, width:Int, height:Int, depth:Int, mem:BGFXMemoryRef):Void
 	{
 		context.updateTexture3D(handle, mip, x, y, z, width, height, depth, mem);
@@ -527,6 +540,7 @@ class BGFX
 	{
 		context.updateTextureCube(handle, layer, side, mip, x, y, width, height, mem, pitch);
 	}
+	#end
 
 	/**
 		Decodes `width` x `height` pixels of `src`, in `format` (a compressed format such as BC7 or ASTC4x4
@@ -703,6 +717,7 @@ class BGFX
 		context.setVertexCount(numVertices);
 	}
 
+	#if !lime_2d_only
 	public static inline function setViewTransform(id:Int, view:Matrix4, proj:Matrix4):Void
 	{
 		context.setViewTransform(id, view, proj);
@@ -722,6 +737,7 @@ class BGFX
 	{
 		context.setTransformCached(cache, num);
 	}
+	#end
 
 	public static inline function submit(id:Int, program:BGFXProgram, depth:Int = 0, flags:Int = DISCARD_ALL):Void
 	{
