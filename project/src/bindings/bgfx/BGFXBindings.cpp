@@ -80,6 +80,7 @@ namespace lime
 
 	static std::vector<BGFXScreenShotRequest> s_screenShotRequests;
 	static Mutex s_screenShotRequestsMutex;
+	static bool __initialized = false;
 
 	struct BGFXScreenShotData
 	{
@@ -256,7 +257,7 @@ namespace lime
 	{
 		bgfx::VertexBufferHandle *vbuff = (bgfx::VertexBufferHandle *)val_data(handle);
 
-		if (bgfx::isValid(*vbuff))
+		if (__initialized && bgfx::isValid(*vbuff))
 		{
 			bgfx::destroy(*vbuff);
 		}
@@ -268,7 +269,7 @@ namespace lime
 	{
 		bgfx::IndexBufferHandle *ibuff = (bgfx::IndexBufferHandle *)val_data(handle);
 
-		if (bgfx::isValid(*ibuff))
+		if (__initialized && bgfx::isValid(*ibuff))
 		{
 			bgfx::destroy(*ibuff);
 		}
@@ -280,7 +281,7 @@ namespace lime
 	{
 		bgfx::ShaderHandle *shader = (bgfx::ShaderHandle *)val_data(handle);
 
-		if (bgfx::isValid(*shader))
+		if (__initialized && bgfx::isValid(*shader))
 		{
 			bgfx::destroy(*shader);
 		}
@@ -292,7 +293,7 @@ namespace lime
 	{
 		bgfx::ProgramHandle *program = (bgfx::ProgramHandle *)val_data(handle);
 
-		if (bgfx::isValid(*program))
+		if (__initialized && bgfx::isValid(*program))
 		{
 			bgfx::destroy(*program);
 		}
@@ -304,7 +305,7 @@ namespace lime
 	{
 		bgfx::DynamicVertexBufferHandle *dvbh = (bgfx::DynamicVertexBufferHandle *)val_data(handle);
 
-		if (bgfx::isValid(*dvbh))
+		if (__initialized && bgfx::isValid(*dvbh))
 		{
 			bgfx::destroy(*dvbh);
 		}
@@ -316,7 +317,7 @@ namespace lime
 	{
 		bgfx::DynamicIndexBufferHandle *dibh = (bgfx::DynamicIndexBufferHandle *)val_data(handle);
 
-		if (bgfx::isValid(*dibh))
+		if (__initialized && bgfx::isValid(*dibh))
 		{
 			bgfx::destroy(*dibh);
 		}
@@ -328,7 +329,7 @@ namespace lime
 	{
 		bgfx::OcclusionQueryHandle *oqh = (bgfx::OcclusionQueryHandle *)val_data(handle);
 
-		if (bgfx::isValid(*oqh))
+		if (__initialized && bgfx::isValid(*oqh))
 		{
 			bgfx::destroy(*oqh);
 		}
@@ -340,7 +341,7 @@ namespace lime
 	{
 		bgfx::IndirectBufferHandle *ixbh = (bgfx::IndirectBufferHandle *)val_data(handle);
 
-		if (bgfx::isValid(*ixbh))
+		if (__initialized && bgfx::isValid(*ixbh))
 		{
 			bgfx::destroy(*ixbh);
 		}
@@ -352,7 +353,7 @@ namespace lime
 	{
 		bgfx::VertexLayoutHandle *vlh = (bgfx::VertexLayoutHandle *)val_data(handle);
 
-		if (bgfx::isValid(*vlh))
+		if (__initialized && bgfx::isValid(*vlh))
 		{
 			bgfx::destroy(*vlh);
 		}
@@ -364,7 +365,7 @@ namespace lime
 	{
 		bgfx::TextureHandle *th = (bgfx::TextureHandle *)val_data(handle);
 
-		if (bgfx::isValid(*th))
+		if (__initialized && bgfx::isValid(*th))
 		{
 			bgfx::destroy(*th);
 		}
@@ -376,7 +377,7 @@ namespace lime
 	{
 		bgfx::UniformHandle *uh = (bgfx::UniformHandle *)val_data(handle);
 
-		if (bgfx::isValid(*uh))
+		if (__initialized && bgfx::isValid(*uh))
 		{
 			bgfx::destroy(*uh);
 		}
@@ -388,7 +389,7 @@ namespace lime
 	{
 		bgfx::FrameBufferHandle *fbh = (bgfx::FrameBufferHandle *)val_data(handle);
 
-		if (bgfx::isValid(*fbh))
+		if (__initialized && bgfx::isValid(*fbh))
 		{
 			bgfx::destroy(*fbh);
 		}
@@ -1100,7 +1101,7 @@ namespace lime
 	{
 		bgfx::VertexBufferHandle *val = (bgfx::VertexBufferHandle *)val_data(handle);
 
-		if (val && bgfx::isValid(*val))
+		if (__initialized && val && bgfx::isValid(*val))
 		{
 			bgfx::destroy(*val);
 			val->idx = bgfx::kInvalidHandle;
@@ -1124,7 +1125,7 @@ namespace lime
 			return;
 		}
 
-		if (bgfx::isValid(*val))
+		if (__initialized && bgfx::isValid(*val))
 		{
 			bgfx::destroy(*val);
 		}
@@ -1523,8 +1524,6 @@ namespace lime
 		swapChain.maxFrameLatency = (uint8_t)valFieldToInt(object, "maxFrameLatency", 0);
 		return swapChain;
 	}
-
-	static bool __initialized = false;
 
 	// Present right after rendering instead of before the next frame
 	static uint32_t __resetFlags = BGFX_RESET_FLIP_AFTER_RENDER;
