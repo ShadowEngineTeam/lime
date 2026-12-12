@@ -28,9 +28,9 @@ jobs:
       - name: Rebuild Lime
         shell: bash
         run: |
-          haxelib run lime rebuild windows -32 -release -nocffi -D HXCPP_OPTIMIZE_LINK
-          haxelib run lime rebuild windows -64 -release -nocffi -D HXCPP_OPTIMIZE_LINK
-          haxelib run lime rebuild windows -arm64 -release -D HXCPP_ARM64 -D HXCPP_OPTIMIZE_LINK
+          haxelib run lime rebuild windows -32 -release -nocffi -D HXCPP_OPTIMIZE_LINK -D lime_2d_only
+          haxelib run lime rebuild windows -64 -release -nocffi -D HXCPP_OPTIMIZE_LINK -D lime_2d_only
+          haxelib run lime rebuild windows -arm64 -release -D HXCPP_ARM64 -D HXCPP_OPTIMIZE_LINK -D lime_2d_only
           haxelib run lime rebuild alias -32
           haxelib run lime rebuild alias -64
           haxelib run lime rebuild alias -arm64
