@@ -31,6 +31,153 @@
 #include "../usb_ids.h"
 
 
+/* SE WebHID bridge. Browser permission is requested by an explicit DOM button. */
+static void Emscripten_InitLEDs(void)
+{
+    MAIN_THREAD_EM_ASM(
+{
+    if (globalThis.limeControllerLEDs) return;
+    const entries = new Map();
+    const products = new Set([0x05c4, 0x09cc, 0x0ce6, 0x0df2]);
+    function supported(vendor, product) {
+        return !!navigator.hid && globalThis.isSecureContext && vendor === 0x054c && products.has(product);
+    }
+    function report(entry, color, reset) {
+        const ps5 = entry.product === 0x0ce6 || entry.product === 0x0df2;
+        const reports = [];
+        function collect(collections) {
+            for (const collection of collections) {
+                for (const output of collection.outputReports || []) reports.push(output.reportId);
+                collect(collection.children || []);
+            }
+        }
+        collect(entry.device.collections);
+        const bluetooth = reports.includes(ps5 ? 0x31 : 0x11);
+        const id = ps5 ? (bluetooth ? 0x31 : 2) : (bluetooth ? 0x11 : 5);
+        if (!reports.includes(id)) throw new Error('This controller exposes no supported LED report.');
+        const data = new Uint8Array(bluetooth ? 77 : (ps5 ? 47 : 31));
+        if (ps5) {
+            const offset = bluetooth ? 2 : 0;
+            if (bluetooth) {
+                data[0] = (entry.sequence++ & 15) << 4;
+                data[1] = 0x10;
+            }
+            data[offset + 1] = reset ? 0x08 : 0x04;
+            data.set(color, offset + 44);
+        } else {
+            const offset = bluetooth ? 5 : 3;
+            data[bluetooth ? 2 : 0] = 0x02;
+            if (bluetooth) data[0] = 0xc0;
+            data.set(color, offset + 2);
+        }
+        if (bluetooth) {
+            let crc = 0xffffffff;
+            for (const byte of [0xa2, id, ...data.subarray(0, data.length - 4)]) {
+                crc ^= byte;
+                for (let bit = 0; bit < 8; bit++) crc = (crc >>> 1) ^ ((crc & 1) ? 0xedb88320 : 0);
+            }
+            new DataView(data.buffer).setUint32(data.length - 4, (~crc) >>> 0, true);
+        }
+        return [id, data];
+    }
+    async function flush(entry) {
+        if (!entry.device || entry.sending || entry.closed) return;
+        entry.sending = true;
+        try {
+            while (entry.dirty && !entry.closed) {
+                const color = entry.color.slice();
+                entry.dirty = false;
+                const [id, data] = report(entry, color, false);
+                await entry.device.sendReport(id, data);
+            }
+        } catch (error) {
+            if (!entry.closed) {
+                entry.button.hidden = false;
+                entry.button.disabled = false;
+                entry.button.textContent = 'Retry controller LEDs';
+                entry.button.title = error.message;
+                entry.device = null;
+            }
+        } finally {
+            entry.sending = false;
+        }
+    }
+    function connect(entry) {
+        // requestDevice must run directly inside this browser click handler.
+        navigator.hid.requestDevice({filters: [{vendorId: entry.vendor, productId: entry.product}]})
+            .then(async devices => {
+                if (entry.closed || !devices.length) return;
+                const device = devices[0];
+                if ([...entries.values()].some(other => other !== entry && other.device === device))
+                    throw new Error('This controller is already assigned. Choose the other controller.');
+                entry.button.disabled = true;
+                if (!device.opened) await device.open();
+                if (entry.closed) {
+                    await device.close();
+                    return;
+                }
+                if (entry.product === 0x0ce6 || entry.product === 0x0df2) {
+                    const [id, data] = report({...entry, device}, [0, 0, 0], true);
+                    await device.sendReport(id, data);
+                    entry.sequence = 1;
+                }
+                entry.device = device;
+                entry.button.hidden = true;
+                entry.dirty = true;
+                flush(entry);
+            }).catch(error => {
+                if (!entry.closed) {
+                    entry.button.textContent = 'Retry controller LEDs';
+                    entry.button.title = error.message;
+                }
+            }).finally(() => { entry.button.disabled = false; });
+    }
+    globalThis.limeControllerLEDs = {
+        supported,
+        set(index, vendor, product, red, green, blue) {
+            if (!supported(vendor, product)) return false;
+            let entry = entries.get(index);
+            if (!entry) {
+                const button = document.createElement('button');
+                button.textContent = 'Enable LEDs for controller ' + (index + 1);
+                button.style.cssText = 'display:block;margin:8px;padding:10px 14px;font:16px sans-serif;cursor:pointer';
+                let panel = document.getElementById('lime-controller-led-permissions');
+                if (!panel) {
+                    panel = document.createElement('div');
+                    panel.id = 'lime-controller-led-permissions';
+                    panel.style.cssText = 'position:fixed;bottom:8px;right:8px;z-index:2147483647';
+                    document.body.appendChild(panel);
+                }
+                panel.appendChild(button);
+                entry = {vendor, product, button, color: [red, green, blue], dirty: true, sequence: 0};
+                entries.set(index, entry);
+                button.addEventListener('click', () => connect(entry));
+            }
+            entry.color = [red, green, blue];
+            entry.dirty = true;
+            flush(entry);
+            return !!entry.device;
+        },
+        remove(index) {
+            const entry = entries.get(index);
+            if (!entry) return;
+            entry.closed = true;
+            entry.button.remove();
+            if (entry.device) entry.device.close().catch(() => {});
+            entries.delete(index);
+            const panel = document.getElementById('lime-controller-led-permissions');
+            if (panel && !panel.children.length) panel.remove();
+        }
+    };
+    if (navigator.hid) navigator.hid.addEventListener('disconnect', event => {
+        for (const [index, entry] of entries)
+            if (entry.device === event.device) globalThis.limeControllerLEDs.remove(index);
+    });
+}
+
+    );
+}
+
 // A linked list of available joysticks
 typedef struct SDL_joylist_item
 {
@@ -599,6 +746,15 @@ static bool EMSCRIPTEN_JoystickOpen(SDL_Joystick *joystick, SDL_JoystickDevice *
     joystick->hwdata = (struct joystick_hwdata *)item;
     item->joystick = joystick;
 
+    Emscripten_InitLEDs();
+    const Uint16 vendor = SDL_GetJoystickVendor(joystick);
+    const Uint16 product = SDL_GetJoystickProduct(joystick);
+    if (MAIN_THREAD_EM_ASM_INT({
+        return globalThis.limeControllerLEDs.supported($0, $1);
+    }, vendor, product)) {
+        SDL_SetBooleanProperty(SDL_GetJoystickProperties(joystick), SDL_PROP_JOYSTICK_CAP_RGB_LED_BOOLEAN, true);
+    }
+
     // HTML5 Gamepad API doesn't offer hats, but we can fake it from the d-pad buttons on the "standard" mapping.
     joystick->nhats = item->nhats;
     joystick->nbuttons = item->nbuttons;
@@ -713,8 +869,22 @@ static void EMSCRIPTEN_JoystickClose(SDL_Joystick *joystick)
 {
     SDL_joylist_item *item = (SDL_joylist_item *)joystick->hwdata;
     if (item) {
+        MAIN_THREAD_ASYNC_EM_ASM({
+            if (globalThis.limeControllerLEDs) globalThis.limeControllerLEDs.remove($0);
+        }, item->index);
         item->joystick = NULL;
     }
+}
+
+static bool EMSCRIPTEN_JoystickSetLED(SDL_Joystick *joystick, Uint8 red, Uint8 green, Uint8 blue)
+{
+    SDL_joylist_item *item = (SDL_joylist_item *)joystick->hwdata;
+    if (!item) return SDL_Unsupported();
+    return MAIN_THREAD_EM_ASM_INT({
+        try {
+            return globalThis.limeControllerLEDs.set($0, $1, $2, $3, $4, $5);
+        } catch (e) { return false; }
+    }, item->index, SDL_GetJoystickVendor(joystick), SDL_GetJoystickProduct(joystick), red, green, blue);
 }
 
 static bool Emscripten_UpdateRumble(SDL_joylist_item *item)
@@ -771,6 +941,7 @@ SDL_JoystickDriver SDL_EMSCRIPTEN_JoystickDriver = {
     .Open = EMSCRIPTEN_JoystickOpen,
     .Rumble = EMSCRIPTEN_JoystickRumble,
     .RumbleTriggers = EMSCRIPTEN_JoystickRumbleTriggers,
+    .SetLED = EMSCRIPTEN_JoystickSetLED,
     .Update = EMSCRIPTEN_JoystickUpdate,
     .Close = EMSCRIPTEN_JoystickClose,
     .Quit = EMSCRIPTEN_JoystickQuit
