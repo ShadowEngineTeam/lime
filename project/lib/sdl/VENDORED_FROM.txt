@@ -55,3 +55,4 @@ Local changes on top of that commit (keep them when re-vendoring):
   per-controller DOM button requests permission and binds the selected HID device.
   USB/Bluetooth LED-only reports follow SDL's PS4/PS5 drivers, including Bluetooth
   CRC32, serialized/coalesced output, disconnect cleanup and PS5 LED reset.
+  The initialization script is wrapped in a function expression to protect JavaScript commas from the C preprocessor.
