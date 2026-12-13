@@ -853,8 +853,7 @@ namespace bgfx { namespace hlsl
 			ID3DBlob* stripped;
 			hr = D3DStripShader(code->GetBufferPointer()
 				, code->GetBufferSize()
-				, D3DCOMPILER_STRIP_REFLECTION_DATA
-				| D3DCOMPILER_STRIP_TEST_BLOBS
+				, D3DCOMPILER_STRIP_TEST_BLOBS
 				, &stripped
 				);
 
