@@ -979,6 +979,16 @@ class BGFX
 		context.topologySortTriList(sort, dst, dstSize, dir, pos, vertices, stride, indices, numIndices, index32);
 	}
 
+	/** Translate an HLSL main entry point into GLSL suitable for renderer-independent binding. */
+	public static inline function translateHLSL(type:BGFXShaderType, source:String):String
+	{
+		#if lime_bgfx
+		return lime._internal.backend.native.NativeBGFXRenderContext.translateHLSL(type, source);
+		#else
+		throw new haxe.Exception("HLSL translation requires Lime's native bgfx shader compiler.");
+		#end
+	}
+
 	public static inline function compileShaderString(type:BGFXShaderType, shaderSource:String, varyingDef:String, ?includes:Map<String, String>,
 			?defines:String = '', ?profile:String = '', ?includeDirs:String = ''):Null<Bytes>
 	{
