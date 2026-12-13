@@ -719,6 +719,7 @@ class NativeCFFI
 	private static final lime_bgfx_compile_shader_string = Prime.load("lime", "lime_bgfx_compile_shader_string", "isssssob");
 	private static final lime_bgfx_compile_shader_file = Prime.load("lime", "lime_bgfx_compile_shader_file", "isssssob");
 	private static final lime_bgfx_get_last_shader_message = Prime.load("lime", "lime_bgfx_get_last_shader_message", "s");
+	private static final lime_bgfx_translate_hlsl = Prime.load("lime", "lime_bgfx_translate_hlsl", "iss");
 	private static final lime_bgfx_reset = Prime.load("lime", "lime_bgfx_reset", "ioov");
 	private static final lime_bgfx_create_uniform = Prime.load("lime", "lime_bgfx_create_uniform", "siio");
 	private static final lime_bgfx_create_uniform_freq = Prime.load("lime", "lime_bgfx_create_uniform_freq", "siiio");
@@ -888,6 +889,7 @@ class NativeCFFI
 	private static final lime_bgfx_compile_shader_string = CFFI.load("lime", "lime_bgfx_compile_shader_string", -1);
 	private static final lime_bgfx_compile_shader_file = CFFI.load("lime", "lime_bgfx_compile_shader_file", -1);
 	private static final lime_bgfx_get_last_shader_message = CFFI.load("lime", "lime_bgfx_get_last_shader_message", 0);
+	private static final lime_bgfx_translate_hlsl = CFFI.load("lime", "lime_bgfx_translate_hlsl", 2);
 	private static final lime_bgfx_reset = CFFI.load("lime", "lime_bgfx_reset", 3);
 	private static final lime_bgfx_create_uniform = CFFI.load("lime", "lime_bgfx_create_uniform", 3);
 	private static final lime_bgfx_create_uniform_freq = CFFI.load("lime", "lime_bgfx_create_uniform_freq", 4);

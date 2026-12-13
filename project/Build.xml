@@ -77,6 +77,9 @@
 
 			<compilerflag value="-I${NATIVE_TOOLKIT_PATH}/bgfx/include" />
 			<compilerflag value="-I${NATIVE_TOOLKIT_PATH}/bgfx/tools" />
+			<compilerflag value="-I${NATIVE_TOOLKIT_PATH}/bgfx/3rdparty/glslang" />
+			<compilerflag value="-I${NATIVE_TOOLKIT_PATH}/bgfx/3rdparty/glslang/glslang/Public" />
+			<compilerflag value="-I${NATIVE_TOOLKIT_PATH}/bgfx/3rdparty/spirv-cross" />
 			<compilerflag value="-I${NATIVE_TOOLKIT_PATH}/bx/include" />
 			<compilerflag value="-I${NATIVE_TOOLKIT_PATH}/bimg/include" />
 			<compilerflag value="-DLIME_BGFX" />

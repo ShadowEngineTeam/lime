@@ -1502,6 +1502,18 @@ class NativeBGFXRenderContext
 		#end
 	}
 
+	public static function translateHLSL(type:BGFXShaderType, source:String):String
+	{
+		#if (lime_cffi && lime_bgfx && !macro)
+		final glsl:String = NativeCFFI.lime_bgfx_translate_hlsl(type, source);
+		if (glsl == null || glsl.length == 0)
+			throw new haxe.Exception(NativeCFFI.lime_bgfx_get_last_shader_message());
+		return glsl;
+		#else
+		throw new haxe.Exception("HLSL translation requires Lime's native bgfx shader compiler.");
+		#end
+	}
+
 	public function compileShaderString(type:BGFXShaderType, shaderSource:String, varyingDef:String, ?includes:Map<String, String>, ?defines:String = '',
 			?profile:String = '', ?includeDirs:String = ''):Null<Bytes>
 	{

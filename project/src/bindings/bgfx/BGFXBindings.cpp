@@ -16,6 +16,10 @@
 #include <map>
 #include <set>
 #include <shaderc/shaderc.h>
+#include <mutex>
+#if SHADERC_CONFIG_HAS_GLSLANG
+#include "HLSLSource.h"
+#endif
 #include <string>
 #include <system/CFFI.h>
 #include <system/CFFIPointer.h>
@@ -1223,6 +1227,41 @@ namespace lime
 	}
 
 	static thread_local std::string __lastShaderMessage;
+	static std::mutex shaderCompilerMutex;
+
+	HxString lime_bgfx_translate_hlsl(int type, HxString source)
+	{
+		__lastShaderMessage.clear();
+#if SHADERC_CONFIG_HAS_GLSLANG
+		try
+		{
+			if (type != 0 && type != 1)
+				throw std::runtime_error("HLSL translation requires a vertex or fragment shader.");
+			const char* utf8 = hxs_utf8(source, nullptr);
+			const std::string text = utf8 ? utf8 : "";
+			std::string glsl;
+			{
+				struct BlockingScope
+				{
+					BlockingScope() { gc_enter_blocking(); }
+					~BlockingScope() { gc_exit_blocking(); }
+				} blockingScope;
+				std::lock_guard<std::mutex> lock(shaderCompilerMutex);
+				glsl = translateHLSL(type == 0 ? EShLangVertex : EShLangFragment, text.c_str());
+			}
+			if (glsl.rfind("#version ", 0) == 0)
+				glsl.erase(0, glsl.find('\n') + 1);
+			return alloc_hxs_utf8(glsl.c_str(), static_cast<int>(glsl.size()));
+		}
+		catch (const std::exception& e)
+		{
+			__lastShaderMessage = e.what();
+		}
+#else
+		__lastShaderMessage = "This Lime build does not include glslang.";
+#endif
+		return HxString(0, 0);
+	}
 
 	static bool compileShader(int type, const char *src, const char *varying, const char *defs, const char *prof, const char *includeDirs, const char *inputFilePath, value data)
 	{
@@ -1341,7 +1380,11 @@ namespace lime
 
 		gc_enter_blocking();
 
-		bool compiled = bgfx::compileShader(varyingSource.c_str(), "", buf, srcLen, options, &sOut, &mOut);
+		bool compiled;
+		{
+			std::lock_guard<std::mutex> lock(shaderCompilerMutex);
+			compiled = bgfx::compileShader(varyingSource.c_str(), "", buf, srcLen, options, &sOut, &mOut);
+		}
 
 		gc_exit_blocking();
 
@@ -2323,6 +2366,7 @@ namespace lime
 	DEFINE_PRIME7(lime_bgfx_compile_shader_string);
 	DEFINE_PRIME7(lime_bgfx_compile_shader_file);
 	DEFINE_PRIME0(lime_bgfx_get_last_shader_message);
+	DEFINE_PRIME2(lime_bgfx_translate_hlsl);
 	DEFINE_PRIME3v(lime_bgfx_reset);
 	DEFINE_PRIME3(lime_bgfx_create_uniform);
 	DEFINE_PRIME4(lime_bgfx_create_uniform_freq);
