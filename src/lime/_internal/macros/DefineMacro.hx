@@ -8,7 +8,7 @@ class DefineMacro
 {
 	public static function run():Void
 	{
-		if (!Context.defined("tools"))
+		if (!Context.defined("tools") && !Context.defined("eval"))
 		{
 			Compiler.define("lime-shadow");
 			Compiler.define("native");
