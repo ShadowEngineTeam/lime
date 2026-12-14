@@ -2123,6 +2123,50 @@ static_assert(BX_COUNTOF(s_accessNames) == Access::Count, "Invalid s_accessNames
 			return false;
 		}
 
+#if BX_PLATFORM_OSX
+		static double getDisplayRefreshInterval(void* _nwh)
+		{
+			if (NULL == _nwh)
+			{
+				return 0.0;
+			}
+
+			void* nsWindow = NULL;
+
+			if (MtlObjAccess::send<bool>(_nwh, sel_registerName("isKindOfClass:"), objc_lookUpClass("NSWindow")))
+			{
+				nsWindow = _nwh;
+			}
+			else if (MtlObjAccess::send<bool>(_nwh, sel_registerName("isKindOfClass:"), objc_lookUpClass("NSView")))
+			{
+				nsWindow = MtlObjAccess::send<void*>(_nwh, sel_registerName("window"));
+			}
+			else if (MtlObjAccess::send<bool>(_nwh, sel_registerName("isKindOfClass:"), objc_lookUpClass("CALayer")))
+			{
+				void* view = MtlObjAccess::send<void*>(_nwh, sel_registerName("delegate"));
+
+				if (NULL != view && MtlObjAccess::send<bool>(view, sel_registerName("isKindOfClass:"), objc_lookUpClass("NSView")))
+				{
+					nsWindow = MtlObjAccess::send<void*>(view, sel_registerName("window"));
+				}
+			}
+
+			if (NULL == nsWindow)
+			{
+				return 0.0;
+			}
+
+			void* screen = MtlObjAccess::send<void*>(nsWindow, sel_registerName("screen"));
+
+			if (NULL == screen || !MtlObjAccess::send<bool>(screen, sel_registerName("respondsToSelector:"), sel_registerName("minimumRefreshInterval")))
+			{
+				return 0.0;
+			}
+
+			return MtlObjAccess::send<double>(screen, sel_registerName("minimumRefreshInterval"));
+		}
+#endif // BX_PLATFORM_OSX
+
 		void flip() override
 		{
 			bool needPresent = false;
@@ -2156,7 +2200,25 @@ static_assert(BX_COUNTOF(s_accessNames) == Access::Count, "Invalid s_accessNames
 					if (NULL != frameBuffer.m_swapChain->m_drawable)
 					{
 						MTL::Drawable* drawable = (MTL::Drawable*)frameBuffer.m_swapChain->m_drawable;
-						presentCommandBuffer->presentDrawable(drawable);
+#if BX_PLATFORM_OSX
+						const bool displaySync = 0 != (m_reset & BGFX_RESET_VSYNC);
+						void* nativeWindow = frameBuffer.m_swapChain->m_nwh;
+						if (NULL == nativeWindow)
+						{
+							nativeWindow = m_mainSwapChain.nwh;
+						}
+						const double refreshInterval = displaySync ? getDisplayRefreshInterval(nativeWindow) : 0.0;
+						static const SEL presentAfterDuration = sel_registerName("presentDrawable:afterMinimumDuration:");
+						if (refreshInterval > 0.0
+						&&  MtlObjAccess::send<bool>(presentCommandBuffer, sel_registerName("respondsToSelector:"), presentAfterDuration))
+						{
+							presentCommandBuffer->presentDrawableAfterMinimumDuration(drawable, refreshInterval);
+						}
+						else
+#endif // BX_PLATFORM_OSX
+						{
+							presentCommandBuffer->presentDrawable(drawable);
+						}
 
 						bx::Semaphore* presentSemaphore = &frameBuffer.m_swapChain->m_presentSemaphore;
 
