@@ -452,9 +452,18 @@ class HXProject extends Script
 
 		try
 		{
-			var nekoOutput = Path.combine(tempDirectory, name + ".n");
-			System.runCommand("", "haxe", args.concat(["--main", "lime.tools.HXProject", "-neko", nekoOutput]));
-			System.runCommand("", "neko", [nekoOutput, inputFile, outputFile]);
+			if (userDefines != null && userDefines.exists("lime_hxp_neko"))
+			{
+				var nekoOutput = Path.combine(tempDirectory, name + ".n");
+				System.runCommand("", "haxe", args.concat(["--main", "lime.tools.HXProject", "-neko", nekoOutput]));
+				System.runCommand("", "neko", [nekoOutput, inputFile, outputFile]);
+			}
+			else
+			{
+				// Eval cannot load Lime CFFI bindings. This only affects the project loader,
+				// since the actual build gets its defines separately through inputData.
+				System.runCommand("", "haxe", args.concat(["-D", "nocffi", "--run", "lime.tools.HXProject", inputFile, outputFile]));
+			}
 		}
 		catch (e:Dynamic)
 		{

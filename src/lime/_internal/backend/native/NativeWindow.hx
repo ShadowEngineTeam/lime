@@ -713,6 +713,8 @@ class NativeWindow
 	{
 		#if (!macro && lime_cffi)
 		return NativeCFFI.lime_window_get_draw_scale(handle);
+		#else
+		return 1;
 		#end
 	}
 
@@ -720,6 +722,8 @@ class NativeWindow
 	{
 		#if (!macro && lime_cffi)
 		return NativeCFFI.lime_window_get_native_width(handle);
+		#else
+		return parent.width;
 		#end
 	}
 
@@ -727,6 +731,8 @@ class NativeWindow
 	{
 		#if (!macro && lime_cffi)
 		return NativeCFFI.lime_window_get_native_height(handle);
+		#else
+		return parent.height;
 		#end
 	}
 }
