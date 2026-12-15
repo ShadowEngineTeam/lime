@@ -15,6 +15,7 @@ class Gamepad
 	public var guid(get, never):String;
 	public var id(default, null):Int;
 	public var name(get, never):String;
+	public var type(get, never):GamepadType;
 	public var onAxisMove = new Event<GamepadAxis->Float->Void>();
 	public var onButtonDown = new Event<GamepadButton->Void>();
 	public var onButtonUp = new Event<GamepadButton->Void>();
@@ -152,6 +153,15 @@ class Gamepad
 		return NativeCFFI.lime_gamepad_get_device_name(this.id);
 		#else
 		return null;
+		#end
+	}
+
+	@:noCompletion private inline function get_type():GamepadType
+	{
+		#if (lime_cffi && !macro)
+		return NativeCFFI.lime_gamepad_get_device_type(this.id);
+		#else
+		return UNKNOWN;
 		#end
 	}
 }
