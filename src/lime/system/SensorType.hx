@@ -11,6 +11,10 @@ enum abstract SensorType(Int) from Int to Int
 	var ACCEL_R = 5;
 	var GYRO_R = 6;
 
+	// Backwards compatibility aliases for the pre-SDL names
+	var ACCELEROMETER = ACCEL;
+	var GYROSCOPE = GYRO;
+
 	public inline function toString():String
 	{
 		return switch (this)
