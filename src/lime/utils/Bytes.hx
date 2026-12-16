@@ -9,9 +9,6 @@ import lime._internal.format.GZip;
 import lime._internal.format.Zlib;
 import lime.app.Future;
 import lime.net.HTTPRequest;
-#if (js && html5 && !haxe5)
-import js.html.TextDecoder;
-#end
 
 @:access(haxe.io.Bytes)
 @:access(lime._internal.backend.native.NativeCFFI)
@@ -27,15 +24,7 @@ abstract Bytes(HaxeBytes) from HaxeBytes to HaxeBytes
 	#if !haxe5
 	public function toString():String
 	{
-		#if (js && html5)
-		var decoder = new TextDecoder("utf-8");
-
-		var input = new UInt8Array(this.b.buffer, this.b.byteOffset, this.length);
-
-		return decoder.decode(input);
-		#else
 		return this.getString(0, this.length);
-		#end
 	}
 	#end
 

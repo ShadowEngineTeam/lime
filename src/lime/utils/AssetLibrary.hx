@@ -189,9 +189,6 @@ class AssetLibrary
 		else if (cachedText.exists(id))
 		{
 			var bytes = Bytes.ofString(cachedText.get(id));
-			#if (html5 && js)
-			cachedBytes.set(id, bytes);
-			#end
 			return bytes;
 		}
 		else if (classTypes.exists(id))
@@ -608,17 +605,11 @@ class AssetLibrary
 		else if (cachedBytes.exists(id))
 		{
 			var text = cachedBytes.get(id).toString();
-			#if (html5 && js)
-			cachedText.set(id, text);
-			#end
 			return Future.withValue(text);
 		}
 		else if (classTypes.exists(id))
 		{
 			var text = cast(Type.createInstance(classTypes.get(id), []), Bytes).toString();
-			#if (html5 && js)
-			cachedText.set(id, text);
-			#end
 			return Future.withValue(text);
 		}
 		else
@@ -637,9 +628,6 @@ class AssetLibrary
 				}
 
 				var text = bytes.toString();
-				#if (html5 && js)
-				cachedText.set(id, text);
-				#end
 				return Future.withValue(text);
 			});
 			#end
