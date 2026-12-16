@@ -35,6 +35,7 @@
 					<compilerflag value="-I${NATIVE_TOOLKIT_PATH}/bgfx/3rdparty/directx-headers/include/wsl" if="linux" />
 					<compilerflag value="-I${NATIVE_TOOLKIT_PATH}/bgfx/3rdparty/directx-headers/include/wsl/stubs" if="linux" />
 					<compilerflag value="-I${NATIVE_TOOLKIT_PATH}/bgfx/3rdparty/d3d4linux" if="linux" />
+					<compilerflag value="-I${NATIVE_TOOLKIT_PATH}/bgfx/3rdparty/libva" if="linux" />
 
 				</section>
 
