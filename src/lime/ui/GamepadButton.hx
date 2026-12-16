@@ -7,6 +7,12 @@ enum abstract GamepadButton(Int) from Int to Int from UInt to UInt
 	var EAST = 1;
 	var WEST = 2;
 	var NORTH = 3;
+
+	// Backwards compatibility aliases for the pre-SDL-friendly names
+	var A = SOUTH;
+	var B = EAST;
+	var X = WEST;
+	var Y = NORTH;
 	var BACK = 4;
 	var GUIDE = 5;
 	var START = 6;
