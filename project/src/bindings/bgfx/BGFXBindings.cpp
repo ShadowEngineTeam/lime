@@ -18,6 +18,8 @@
 #include <map>
 #include <set>
 #include <shaderc/shaderc.h>
+
+namespace bgfx { namespace gl { extern uint32_t g_contextVersionLimit; } }
 #include <mutex>
 #if SHADERC_CONFIG_HAS_GLSLANG
 #include "HLSLSource.h"
@@ -2827,6 +2829,15 @@ namespace lime
 			if (rendererType == bgfx::RendererType::OpenGL || rendererType == bgfx::RendererType::OpenGLES)
 				SDL_setenv_unsafe("LIBGL_ALWAYS_SOFTWARE", "1", 1);
 #endif
+		}
+
+		// Desktop OpenGL asks for a 4.3 context and falls back to 3.3 when the driver has no 4.3.
+		// SDL_LIME_BGFX_OPENGL_VERSION=33 skips the 4.3 attempt, to test the fallback on a 4.3 machine
+		if (rendererType == bgfx::RendererType::OpenGL)
+		{
+			const char *glVersion = SDL_GetHint("SDL_LIME_BGFX_OPENGL_VERSION");
+
+			bgfx::gl::g_contextVersionLimit = (glVersion && *glVersion) ? (uint32_t)SDL_atoi(glVersion) : 0;
 		}
 
 #if defined(ANDROID)

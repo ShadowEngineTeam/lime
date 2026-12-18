@@ -430,21 +430,31 @@ namespace bgfx { namespace gl
 
 				int32_t flags = BGFX_CONFIG_DEBUG ? WGL_CONTEXT_DEBUG_BIT_ARB : 0;
 				BX_UNUSED(flags);
-				int32_t contextAttrs[9] =
-				{
-					WGL_CONTEXT_MAJOR_VERSION_ARB, BGFX_WGL_CONTEXT_VERSION / 10,
-					WGL_CONTEXT_MINOR_VERSION_ARB, BGFX_WGL_CONTEXT_VERSION % 10,
-					WGL_CONTEXT_FLAGS_ARB, flags,
-					WGL_CONTEXT_PROFILE_MASK_ARB, BGFX_WGL_CONTEXT_PROFILE_BIT,
-					0
-				};
 
-				m_context = wglCreateContextAttribsARB(m_hdc, 0, contextAttrs);
-				if (NULL == m_context)
+				// 4.3 first, then 3.3 for drivers that stop there
+				uint32_t versions[2];
+				const uint32_t numVersions = getContextVersions(versions);
+
+				for (uint32_t vv = 0; vv < numVersions && NULL == m_context; ++vv)
 				{
-					// NVIDIA doesn't like context profile mask for contexts below 3.2?
-					contextAttrs[6] = WGL_CONTEXT_PROFILE_MASK_ARB == contextAttrs[6] ? 0 : contextAttrs[6];
+					int32_t contextAttrs[9] =
+					{
+						WGL_CONTEXT_MAJOR_VERSION_ARB, int32_t(versions[vv] / 10),
+						WGL_CONTEXT_MINOR_VERSION_ARB, int32_t(versions[vv] % 10),
+						WGL_CONTEXT_FLAGS_ARB, flags,
+						WGL_CONTEXT_PROFILE_MASK_ARB, BGFX_WGL_CONTEXT_PROFILE_BIT,
+						0
+					};
+
 					m_context = wglCreateContextAttribsARB(m_hdc, 0, contextAttrs);
+					if (NULL == m_context)
+					{
+						// NVIDIA doesn't like context profile mask for contexts below 3.2?
+						contextAttrs[6] = WGL_CONTEXT_PROFILE_MASK_ARB == contextAttrs[6] ? 0 : contextAttrs[6];
+						m_context = wglCreateContextAttribsARB(m_hdc, 0, contextAttrs);
+					}
+
+					BX_TRACE("OpenGL %d.%d context %s.", versions[vv] / 10, versions[vv] % 10, NULL == m_context ? "not available" : "created");
 				}
 
 				if (NULL == m_context)
