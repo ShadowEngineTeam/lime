@@ -19,7 +19,10 @@
 #include <set>
 #include <shaderc/shaderc.h>
 
+// Desktop OpenGL only exists in the Windows and Linux builds of bgfx
+#if defined(HX_WINDOWS) || defined(HX_LINUX)
 namespace bgfx { namespace gl { extern uint32_t g_contextVersionLimit; } }
+#endif
 #include <mutex>
 #if SHADERC_CONFIG_HAS_GLSLANG
 #include "HLSLSource.h"
@@ -2831,6 +2834,7 @@ namespace lime
 #endif
 		}
 
+#if defined(HX_WINDOWS) || defined(HX_LINUX)
 		// Desktop OpenGL asks for a 4.3 context and falls back to 3.3 when the driver has no 4.3.
 		// SDL_LIME_BGFX_OPENGL_VERSION=33 skips the 4.3 attempt, to test the fallback on a 4.3 machine
 		if (rendererType == bgfx::RendererType::OpenGL)
@@ -2839,6 +2843,7 @@ namespace lime
 
 			bgfx::gl::g_contextVersionLimit = (glVersion && *glVersion) ? (uint32_t)SDL_atoi(glVersion) : 0;
 		}
+#endif
 
 #if defined(ANDROID)
 		acquireNativeWindow(sdlWindow);
