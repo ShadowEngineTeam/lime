@@ -60,5 +60,13 @@ Local changes on top of that commit (keep them when re-vendoring):
   _firstIndex into account when clamping transient ones, as it already does for dynamic ones. Past the end the GPU reads
   indices from whatever memory follows the buffer; on A11 iPhones Metal page faults on that.
 
+- src/renderer_gl.h, src/renderer_gl.cpp, src/glcontext_wgl.cpp, src/glcontext_egl.cpp: desktop OpenGL asks for a 4.3
+  core context and falls back to 3.3 (getContextVersions tries them in that order; Lime sets g_contextVersionLimit = 33 to skip 4.3).
+  bgfx is still built for 4.3, so the extension table no longer decides "core" at compile time: each entry carries
+  m_coreVersion (the GL version that made it core) and, once the context exists, entries up to the version it really
+  reports (s_glVersion, from GL_MAJOR_VERSION/GL_MINOR_VERSION) count as supported. A 3.3 context therefore only gets
+  the 4.x features its driver lists as extensions. Also: the GLSL #version prefix follows s_glVersion, GL_MAX_LABEL_LENGTH
+  is only read with KHR_debug, and the program binary hint needs ARB_get_program_binary. Contexts below 3.3 fail to start.
+
 No longer a local change: ShaderGL::create patching the shader source in heap memory. ed522cb has the same fix
 upstream (b0dfc53a6, with bx::allocPtr), so the local version was dropped when re-vendoring.

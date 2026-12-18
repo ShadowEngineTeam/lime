@@ -1271,6 +1271,32 @@ namespace bgfx { namespace gl
 {
 	void dumpExtensions(const char* _extensions);
 
+	// Highest desktop OpenGL version to ask for (43 = 4.3, 33 = 3.3), 0 for the one bgfx is built for.
+	// Lime sets it from SDL_LIME_BGFX_OPENGL_VERSION before bgfx::init, to test the 3.3 fallback on a
+	// machine that has 4.3.
+	extern uint32_t g_contextVersionLimit;
+
+	// Desktop OpenGL versions to try when creating the context, newest first (43 = 4.3). bgfx is built
+	// for 4.3 and falls back to 3.3 for drivers that stop there. OpenGL ES gets the one version it was
+	// built for. Returns how many versions were written to _versions (at most 2).
+	inline uint32_t getContextVersions(uint32_t* _versions)
+	{
+		uint32_t num = 0;
+
+#if BGFX_CONFIG_RENDERER_OPENGL
+		if (33 != g_contextVersionLimit)
+		{
+			_versions[num++] = BGFX_CONFIG_RENDERER_OPENGL;
+		}
+
+		_versions[num++] = 33;
+#else
+		_versions[num++] = BGFX_CONFIG_RENDERER_OPENGLES;
+#endif // BGFX_CONFIG_RENDERER_OPENGL
+
+		return num;
+	}
+
 	void lazyEnableVertexAttribArray(GLuint index);
 	void lazyDisableVertexAttribArray(GLuint index);
 

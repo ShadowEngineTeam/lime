@@ -681,62 +681,79 @@ WL_EGL_IMPORT
 			const bool hasEglKhrCreateContext = !bx::findIdentifierMatch(extensions, "EGL_KHR_create_context").isEmpty();
 			const bool hasEglKhrNoError       = !bx::findIdentifierMatch(extensions, "EGL_KHR_create_context_no_error").isEmpty();
 
-			for (uint32_t ii = 0; ii < 2; ++ii)
-			{
-				bx::StaticMemoryBlockWriter writer(s_contextAttrs, sizeof(s_contextAttrs) );
+			// 4.3 first, then 3.3 for drivers that stop there (OpenGL ES has the one version it was built for)
+			uint32_t ctxVersions[2];
+			const uint32_t numCtxVersions = getContextVersions(ctxVersions);
+			BX_UNUSED(glVersion);
 
-				EGLint flags = 0;
+			for (uint32_t vv = 0; vv < numCtxVersions && EGL_NO_CONTEXT == m_context; ++vv)
+			{
+				const uint32_t ctxVersion = ctxVersions[vv];
+
+				for (uint32_t ii = 0; ii < 2; ++ii)
+				{
+					bx::StaticMemoryBlockWriter writer(s_contextAttrs, sizeof(s_contextAttrs) );
+
+					EGLint flags = 0;
 
 #	if BX_PLATFORM_RPI
-				BX_UNUSED(hasEglKhrCreateContext, hasEglKhrNoError);
+					BX_UNUSED(hasEglKhrCreateContext, hasEglKhrNoError);
 #	else
-				if (hasEglKhrCreateContext)
-				{
-					if constexpr (BX_ENABLED(BGFX_CONFIG_RENDERER_OPENGL) )
+					if (hasEglKhrCreateContext)
 					{
-						bx::write(&writer, EGLint(EGL_CONTEXT_OPENGL_PROFILE_MASK_KHR), bx::ErrorAssert{});
-						bx::write(&writer, EGLint(EGL_CONTEXT_OPENGL_CORE_PROFILE_BIT_KHR), bx::ErrorAssert{});
-					}
+						if constexpr (BX_ENABLED(BGFX_CONFIG_RENDERER_OPENGL) )
+						{
+							bx::write(&writer, EGLint(EGL_CONTEXT_OPENGL_PROFILE_MASK_KHR), bx::ErrorAssert{});
+							bx::write(&writer, EGLint(EGL_CONTEXT_OPENGL_CORE_PROFILE_BIT_KHR), bx::ErrorAssert{});
+						}
 
-					bx::write(&writer, EGLint(EGL_CONTEXT_MAJOR_VERSION_KHR), bx::ErrorAssert{});
-					bx::write(&writer, EGLint(glVersion / 10), bx::ErrorAssert{});
+						bx::write(&writer, EGLint(EGL_CONTEXT_MAJOR_VERSION_KHR), bx::ErrorAssert{});
+						bx::write(&writer, EGLint(ctxVersion / 10), bx::ErrorAssert{});
 
-					bx::write(&writer, EGLint(EGL_CONTEXT_MINOR_VERSION_KHR), bx::ErrorAssert{});
-					bx::write(&writer, EGLint(glVersion % 10), bx::ErrorAssert{});
+						bx::write(&writer, EGLint(EGL_CONTEXT_MINOR_VERSION_KHR), bx::ErrorAssert{});
+						bx::write(&writer, EGLint(ctxVersion % 10), bx::ErrorAssert{});
 
-					flags |= BGFX_CONFIG_DEBUG && hasEglKhrNoError ? 0
-						| EGL_CONTEXT_FLAG_NO_ERROR_BIT_KHR
-						: 0
-						;
-
-					if (0 == ii)
-					{
-						flags |= BGFX_CONFIG_DEBUG ? 0
-							| EGL_CONTEXT_OPENGL_DEBUG_BIT_KHR
-//							| EGL_OPENGL_ES3_BIT_KHR
+						flags |= BGFX_CONFIG_DEBUG && hasEglKhrNoError ? 0
+							| EGL_CONTEXT_FLAG_NO_ERROR_BIT_KHR
 							: 0
 							;
 
-						bx::write(&writer, EGLint(EGL_CONTEXT_FLAGS_KHR), bx::ErrorAssert{} );
-						bx::write(&writer, flags, bx::ErrorAssert{});
+						if (0 == ii)
+						{
+							flags |= BGFX_CONFIG_DEBUG ? 0
+								| EGL_CONTEXT_OPENGL_DEBUG_BIT_KHR
+//								| EGL_OPENGL_ES3_BIT_KHR
+								: 0
+								;
+
+							bx::write(&writer, EGLint(EGL_CONTEXT_FLAGS_KHR), bx::ErrorAssert{} );
+							bx::write(&writer, flags, bx::ErrorAssert{});
+						}
 					}
-				}
-				else
+					else
 #	endif // BX_PLATFORM_RPI
-				{
-					bx::write(&writer, EGLint(EGL_CONTEXT_CLIENT_VERSION), bx::ErrorAssert{} );
-					bx::write(&writer, EGLint(glVersion / 10), bx::ErrorAssert{} );
+					{
+						bx::write(&writer, EGLint(EGL_CONTEXT_CLIENT_VERSION), bx::ErrorAssert{} );
+						bx::write(&writer, EGLint(ctxVersion / 10), bx::ErrorAssert{} );
+					}
+
+					bx::write(&writer, EGLint(EGL_NONE), bx::ErrorAssert{} );
+
+					m_context = eglCreateContext(m_display, m_config, EGL_NO_CONTEXT, s_contextAttrs);
+					if (NULL != m_context)
+					{
+						break;
+					}
+
+					BX_TRACE("Failed to create EGL context with EGL_CONTEXT_FLAGS_KHR (%08x). Retrying without it!", flags);
 				}
 
-				bx::write(&writer, EGLint(EGL_NONE), bx::ErrorAssert{} );
-
-				m_context = eglCreateContext(m_display, m_config, EGL_NO_CONTEXT, s_contextAttrs);
-				if (NULL != m_context)
-				{
-					break;
-				}
-
-				BX_TRACE("Failed to create EGL context with EGL_CONTEXT_FLAGS_KHR (%08x). Retrying without it!", flags);
+				BX_TRACE("%s %d.%d context %s."
+					, BX_ENABLED(BGFX_CONFIG_RENDERER_OPENGL) ? "OpenGL" : "OpenGL ES"
+					, ctxVersion / 10
+					, ctxVersion % 10
+					, EGL_NO_CONTEXT == m_context ? "not available" : "created"
+					);
 			}
 
 			if (EGL_NO_CONTEXT == m_context)

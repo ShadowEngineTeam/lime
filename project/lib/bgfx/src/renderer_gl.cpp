@@ -818,7 +818,17 @@ namespace bgfx { namespace gl
 		const char* m_name;
 		bool m_supported;
 		bool m_initialize;
+
+		// Desktop OpenGL version (43 = 4.3) that made the extension part of core, 0 if it never did.
+		// Checked against the version of the context that was really created, not the one bgfx was
+		// built for, so a 3.3 context does not claim 4.x features.
+		uint8_t m_coreVersion;
 	};
+
+	uint32_t g_contextVersionLimit = 0;
+
+	// Version of the desktop OpenGL context in use (43 = 4.3), 0 for OpenGL ES.
+	static uint32_t s_glVersion = 0;
 
 	// Extension registry
 	//
@@ -860,58 +870,58 @@ namespace bgfx { namespace gl
 		{ "APPLE_texture_format_BGRA8888",            false,                                    true  },
 		{ "APPLE_texture_max_level",                  false,                                    true  },
 
-		{ "ARB_clip_control",                         BGFX_CONFIG_RENDERER_OPENGL >= 43,        true  },
-		{ "ARB_compute_shader",                       BGFX_CONFIG_RENDERER_OPENGL >= 43,        true  },
-		{ "ARB_conservative_depth",                   BGFX_CONFIG_RENDERER_OPENGL >= 42,        true  },
-		{ "ARB_copy_image",                           BGFX_CONFIG_RENDERER_OPENGL >= 42,        true  },
+		{ "ARB_clip_control",                         false,                                    true , 43 },
+		{ "ARB_compute_shader",                       false,                                    true , 43 },
+		{ "ARB_conservative_depth",                   false,                                    true , 42 },
+		{ "ARB_copy_image",                           false,                                    true , 42 },
 		{ "ARB_debug_label",                          false,                                    true  },
-		{ "ARB_debug_output",                         BGFX_CONFIG_RENDERER_OPENGL >= 43,        true  },
-		{ "ARB_depth_buffer_float",                   BGFX_CONFIG_RENDERER_OPENGL >= 33,        true  },
-		{ "ARB_depth_clamp",                          BGFX_CONFIG_RENDERER_OPENGL >= 32,        true  },
-		{ "ARB_draw_buffers_blend",                   BGFX_CONFIG_RENDERER_OPENGL >= 40,        true  },
-		{ "ARB_draw_indirect",                        BGFX_CONFIG_RENDERER_OPENGL >= 40,        true  },
-		{ "ARB_draw_instanced",                       BGFX_CONFIG_RENDERER_OPENGL >= 33,        true  },
-		{ "ARB_ES3_compatibility",                    BGFX_CONFIG_RENDERER_OPENGL >= 43,        true  },
-		{ "ARB_framebuffer_object",                   BGFX_CONFIG_RENDERER_OPENGL >= 30,        true  },
-		{ "ARB_framebuffer_sRGB",                     BGFX_CONFIG_RENDERER_OPENGL >= 30,        true  },
-		{ "ARB_get_program_binary",                   BGFX_CONFIG_RENDERER_OPENGL >= 41,        true  },
-		{ "ARB_half_float_pixel",                     BGFX_CONFIG_RENDERER_OPENGL >= 30,        true  },
-		{ "ARB_half_float_vertex",                    BGFX_CONFIG_RENDERER_OPENGL >= 30,        true  },
-		{ "ARB_indirect_parameters",                  BGFX_CONFIG_RENDERER_OPENGL >= 46,        true  },
-		{ "ARB_instanced_arrays",                     BGFX_CONFIG_RENDERER_OPENGL >= 33,        true  },
-		{ "ARB_internalformat_query",                 BGFX_CONFIG_RENDERER_OPENGL >= 42,        true  },
-		{ "ARB_internalformat_query2",                BGFX_CONFIG_RENDERER_OPENGL >= 43,        true  },
-		{ "ARB_invalidate_subdata",                   BGFX_CONFIG_RENDERER_OPENGL >= 43,        true  },
-		{ "ARB_map_buffer_range",                     BGFX_CONFIG_RENDERER_OPENGL >= 30,        true  },
-		{ "ARB_multi_draw_indirect",                  BGFX_CONFIG_RENDERER_OPENGL >= 43,        true  },
+		{ "ARB_debug_output",                         false,                                    true , 43 },
+		{ "ARB_depth_buffer_float",                   false,                                    true , 33 },
+		{ "ARB_depth_clamp",                          false,                                    true , 32 },
+		{ "ARB_draw_buffers_blend",                   false,                                    true , 40 },
+		{ "ARB_draw_indirect",                        false,                                    true , 40 },
+		{ "ARB_draw_instanced",                       false,                                    true , 33 },
+		{ "ARB_ES3_compatibility",                    false,                                    true , 43 },
+		{ "ARB_framebuffer_object",                   false,                                    true , 30 },
+		{ "ARB_framebuffer_sRGB",                     false,                                    true , 30 },
+		{ "ARB_get_program_binary",                   false,                                    true , 41 },
+		{ "ARB_half_float_pixel",                     false,                                    true , 30 },
+		{ "ARB_half_float_vertex",                    false,                                    true , 30 },
+		{ "ARB_indirect_parameters",                  false,                                    true , 46 },
+		{ "ARB_instanced_arrays",                     false,                                    true , 33 },
+		{ "ARB_internalformat_query",                 false,                                    true , 42 },
+		{ "ARB_internalformat_query2",                false,                                    true , 43 },
+		{ "ARB_invalidate_subdata",                   false,                                    true , 43 },
+		{ "ARB_map_buffer_range",                     false,                                    true , 30 },
+		{ "ARB_multi_draw_indirect",                  false,                                    true , 43 },
 		{ "ARB_multisample",                          BGFX_CONFIG_RENDERER_OPENGLES >= 20,      true  },
-		{ "ARB_occlusion_query",                      BGFX_CONFIG_RENDERER_OPENGL >= 33,        true  },
-		{ "ARB_occlusion_query2",                     BGFX_CONFIG_RENDERER_OPENGL >= 33,        true  },
-		{ "ARB_polygon_offset_clamp",                 BGFX_CONFIG_RENDERER_OPENGL >= 46,        true  },
-		{ "ARB_program_interface_query",              BGFX_CONFIG_RENDERER_OPENGL >= 43,        true  },
-		{ "ARB_provoking_vertex",                     BGFX_CONFIG_RENDERER_OPENGL >= 32,        true  },
-		{ "ARB_sampler_objects",                      BGFX_CONFIG_RENDERER_OPENGL >= 33,        true  },
-		{ "ARB_seamless_cube_map",                    BGFX_CONFIG_RENDERER_OPENGL >= 32,        true  },
-		{ "ARB_shader_bit_encoding",                  BGFX_CONFIG_RENDERER_OPENGL >= 33,        true  },
-		{ "ARB_shader_image_load_store",              BGFX_CONFIG_RENDERER_OPENGL >= 42,        true  },
-		{ "ARB_shader_storage_buffer_object",         BGFX_CONFIG_RENDERER_OPENGL >= 43,        true  },
-		{ "ARB_shader_texture_lod",                   BGFX_CONFIG_RENDERER_OPENGL >= 30,        true  },
+		{ "ARB_occlusion_query",                      false,                                    true , 33 },
+		{ "ARB_occlusion_query2",                     false,                                    true , 33 },
+		{ "ARB_polygon_offset_clamp",                 false,                                    true , 46 },
+		{ "ARB_program_interface_query",              false,                                    true , 43 },
+		{ "ARB_provoking_vertex",                     false,                                    true , 32 },
+		{ "ARB_sampler_objects",                      false,                                    true , 33 },
+		{ "ARB_seamless_cube_map",                    false,                                    true , 32 },
+		{ "ARB_shader_bit_encoding",                  false,                                    true , 33 },
+		{ "ARB_shader_image_load_store",              false,                                    true , 42 },
+		{ "ARB_shader_storage_buffer_object",         false,                                    true , 43 },
+		{ "ARB_shader_texture_lod",                   false,                                    true , 30 },
 		{ "ARB_shader_viewport_layer_array",          false,                                    true  },
-		{ "ARB_stencil_texturing",                    BGFX_CONFIG_RENDERER_OPENGL >= 43,        true  },
-		{ "ARB_texture_compression_bptc",             BGFX_CONFIG_RENDERER_OPENGL >= 44,        true  },
-		{ "ARB_texture_compression_rgtc",             BGFX_CONFIG_RENDERER_OPENGL >= 30,        true  },
-		{ "ARB_texture_cube_map_array",               BGFX_CONFIG_RENDERER_OPENGL >= 40,        true  },
-		{ "ARB_texture_float",                        BGFX_CONFIG_RENDERER_OPENGL >= 30,        true  },
-		{ "ARB_texture_multisample",                  BGFX_CONFIG_RENDERER_OPENGL >= 32,        true  },
-		{ "ARB_texture_rg",                           BGFX_CONFIG_RENDERER_OPENGL >= 30,        true  },
-		{ "ARB_texture_rgb10_a2ui",                   BGFX_CONFIG_RENDERER_OPENGL >= 33,        true  },
+		{ "ARB_stencil_texturing",                    false,                                    true , 43 },
+		{ "ARB_texture_compression_bptc",             false,                                    true , 44 },
+		{ "ARB_texture_compression_rgtc",             false,                                    true , 30 },
+		{ "ARB_texture_cube_map_array",               false,                                    true , 40 },
+		{ "ARB_texture_float",                        false,                                    true , 30 },
+		{ "ARB_texture_multisample",                  false,                                    true , 32 },
+		{ "ARB_texture_rg",                           false,                                    true , 30 },
+		{ "ARB_texture_rgb10_a2ui",                   false,                                    true , 33 },
 		{ "ARB_texture_stencil8",                     false,                                    true  },
-		{ "ARB_texture_storage",                      BGFX_CONFIG_RENDERER_OPENGL >= 42,        true  },
-		{ "ARB_texture_swizzle",                      BGFX_CONFIG_RENDERER_OPENGL >= 33,        true  },
-		{ "ARB_texture_view",                         BGFX_CONFIG_RENDERER_OPENGL >= 43,        true  },
-		{ "ARB_timer_query",                          BGFX_CONFIG_RENDERER_OPENGL >= 33,        true  },
-		{ "ARB_uniform_buffer_object",                BGFX_CONFIG_RENDERER_OPENGL >= 31,        true  },
-		{ "ARB_vertex_array_object",                  BGFX_CONFIG_RENDERER_OPENGL >= 30,        true  },
+		{ "ARB_texture_storage",                      false,                                    true , 42 },
+		{ "ARB_texture_swizzle",                      false,                                    true , 33 },
+		{ "ARB_texture_view",                         false,                                    true , 43 },
+		{ "ARB_timer_query",                          false,                                    true , 33 },
+		{ "ARB_uniform_buffer_object",                false,                                    true , 31 },
+		{ "ARB_vertex_array_object",                  false,                                    true , 30 },
 		{ "ARB_vertex_type_2_10_10_10_rev",           false,                                    true  },
 
 		{ "ATI_meminfo",                              false,                                    true  },
@@ -924,9 +934,9 @@ namespace bgfx { namespace gl
 		{ "CHROMIUM_texture_compression_dxt5",        false,                                    true  },
 
 		{ "EXT_bgra",                                 false,                                    true  },
-		{ "EXT_blend_color",                          BGFX_CONFIG_RENDERER_OPENGL >= 31,        true  },
-		{ "EXT_blend_minmax",                         BGFX_CONFIG_RENDERER_OPENGL >= 14,        true  },
-		{ "EXT_blend_subtract",                       BGFX_CONFIG_RENDERER_OPENGL >= 14,        true  },
+		{ "EXT_blend_color",                          false,                                    true , 31 },
+		{ "EXT_blend_minmax",                         false,                                    true , 14 },
+		{ "EXT_blend_subtract",                       false,                                    true , 14 },
 		{ "EXT_color_buffer_half_float",              false,                                    true  }, // GLES extension.
 		{ "EXT_color_buffer_float",                   false,                                    true  }, // GLES extension.
 		{ "EXT_copy_image",                           false,                                    true  }, // GLES extension.
@@ -940,38 +950,38 @@ namespace bgfx { namespace gl
 		{ "EXT_draw_instanced",                       false,                                    true  }, // GLES extension.
 		{ "EXT_instanced_arrays",                     false,                                    true  }, // GLES extension.
 		{ "EXT_frag_depth",                           false,                                    true  }, // GLES extension.
-		{ "EXT_framebuffer_blit",                     BGFX_CONFIG_RENDERER_OPENGL >= 30,        true  },
-		{ "EXT_framebuffer_object",                   BGFX_CONFIG_RENDERER_OPENGL >= 30,        true  },
-		{ "EXT_framebuffer_sRGB",                     BGFX_CONFIG_RENDERER_OPENGL >= 30,        true  },
-		{ "EXT_gpu_shader4",                          BGFX_CONFIG_RENDERER_OPENGL >= 31,        true  },
+		{ "EXT_framebuffer_blit",                     false,                                    true , 30 },
+		{ "EXT_framebuffer_object",                   false,                                    true , 30 },
+		{ "EXT_framebuffer_sRGB",                     false,                                    true , 30 },
+		{ "EXT_gpu_shader4",                          false,                                    true , 31 },
 		{ "EXT_multi_draw_indirect",                  false,                                    true  }, // GLES3.1 extension.
 		{ "EXT_occlusion_query_boolean",              false,                                    true  }, // GLES extension.
-		{ "EXT_packed_float",                         BGFX_CONFIG_RENDERER_OPENGL >= 33,        true  },
+		{ "EXT_packed_float",                         false,                                    true , 33 },
 		{ "EXT_polygon_offset_clamp",                 false,                                    true  },
 		{ "EXT_read_format_bgra",                     false,                                    true  },
 		{ "EXT_shader_image_load_store",              false,                                    true  },
 		{ "EXT_shader_texture_lod",                   false,                                    true  }, // GLES extension.
 		{ "EXT_shadow_samplers",                      false,                                    true  },
 		{ "EXT_sRGB_write_control",                   false,                                    true  }, // GLES extension.
-		{ "EXT_texture_array",                        BGFX_CONFIG_RENDERER_OPENGL >= 30,        true  },
+		{ "EXT_texture_array",                        false,                                    true , 30 },
 		{ "EXT_texture_border_clamp",                 false,                                    true  }, // GLES extension.
 		{ "EXT_texture_compression_dxt1",             false,                                    true  },
 		{ "EXT_texture_compression_latc",             false,                                    true  },
-		{ "EXT_texture_compression_rgtc",             BGFX_CONFIG_RENDERER_OPENGL >= 30,        true  },
+		{ "EXT_texture_compression_rgtc",             false,                                    true , 30 },
 		{ "EXT_texture_compression_s3tc",             false,                                    true  },
 		{ "EXT_texture_cube_map_array",               false,                                    true  }, // GLES3.1 extension.
 		{ "EXT_texture_filter_anisotropic",           false,                                    true  },
 		{ "EXT_texture_format_BGRA8888",              false,                                    true  },
 		{ "EXT_texture_rg",                           false,                                    true  }, // GLES extension.
 		{ "EXT_texture_shared_exponent",              false,                                    true  },
-		{ "EXT_texture_snorm",                        BGFX_CONFIG_RENDERER_OPENGL >= 30,        true  },
+		{ "EXT_texture_snorm",                        false,                                    true , 30 },
 		{ "EXT_texture_sRGB",                         false,                                    true  },
 		{ "EXT_texture_sRGB_decode",                  false,                                    true  },
 		{ "EXT_texture_storage",                      false,                                    true  },
 		{ "EXT_texture_swizzle",                      false,                                    true  },
 		{ "EXT_texture_view",                         false,                                    true  },
 		{ "EXT_texture_type_2_10_10_10_REV",          false,                                    true  },
-		{ "EXT_timer_query",                          BGFX_CONFIG_RENDERER_OPENGL >= 33,        true  },
+		{ "EXT_timer_query",                          false,                                    true , 33 },
 		{ "EXT_unpack_subimage",                      false,                                    true  },
 		{ "EXT_sRGB",                                 false,                                    true  }, // GLES extension.
 		{ "EXT_multisampled_render_to_texture",       false,                                    true  }, // GLES extension.
@@ -987,7 +997,7 @@ namespace bgfx { namespace gl
 
 		{ "INTEL_fragment_shader_ordering",           false,                                    true  },
 
-		{ "KHR_debug",                                BGFX_CONFIG_RENDERER_OPENGL >= 43,        true  },
+		{ "KHR_debug",                                false,                                    true , 43 },
 		{ "KHR_no_error",                             false,                                    true  },
 
 		{ "MOZ_WEBGL_compressed_texture_s3tc",        false,                                    true  },
@@ -2572,6 +2582,34 @@ namespace bgfx { namespace gl
 				}
 			}
 
+			if constexpr (BX_ENABLED(BGFX_CONFIG_RENDERER_OPENGL) )
+			{
+				// The context may be older than the one bgfx asks for first (4.3, falling back to 3.3), so
+				// what counts as core comes from the version the driver reports for it.
+				const uint32_t major = uint32_t(bx::max(0, glGet(GL_MAJOR_VERSION) ) );
+				const uint32_t minor = uint32_t(bx::max(0, glGet(GL_MINOR_VERSION) ) );
+				s_glVersion = major*10 + minor;
+
+				BX_TRACE("OpenGL context version: %d.%d", major, minor);
+
+				if (s_glVersion < 33)
+				{
+					BX_TRACE("Init error: OpenGL 3.3 or later is required (got %d.%d).", major, minor);
+					goto error;
+				}
+
+				for (uint32_t ii = 0; ii < Extension::Count; ++ii)
+				{
+					Extension& extension = s_extension[ii];
+
+					if (0 != extension.m_coreVersion
+					&&  extension.m_coreVersion <= s_glVersion)
+					{
+						extension.m_supported = true;
+					}
+				}
+			}
+
 			if (BX_ENABLED(BGFX_CONFIG_RENDERER_OPENGL)
 			&&  !s_extension[Extension::ARB_framebuffer_object].m_supported)
 			{
@@ -3319,7 +3357,7 @@ namespace bgfx { namespace gl
 					glInsertEventMarker = stubInsertEventMarker;
 				}
 
-				m_maxLabelLen = BX_ENABLED(BGFX_CONFIG_RENDERER_OPENGLES >= 32) || BX_ENABLED(BGFX_CONFIG_RENDERER_OPENGL) || s_extension[Extension::KHR_debug].m_supported ? uint16_t(glGet(GL_MAX_LABEL_LENGTH) ) : 0;
+				m_maxLabelLen = BX_ENABLED(BGFX_CONFIG_RENDERER_OPENGLES >= 32) || s_extension[Extension::KHR_debug].m_supported ? uint16_t(glGet(GL_MAX_LABEL_LENGTH) ) : 0;
 
 				setGraphicsDebuggerPresent(false
 					|| s_extension[Extension::EXT_debug_tool].m_supported
@@ -5181,7 +5219,11 @@ namespace bgfx { namespace gl
 				}
 
 #if BGFX_CONFIG_RENDERER_OPENGL
-				GL_CHECK(glProgramParameteri(programId, GL_PROGRAM_BINARY_RETRIEVABLE_HINT, GL_TRUE) );
+				if (NULL != glProgramParameteri
+				&&  s_extension[Extension::ARB_get_program_binary].m_supported)
+				{
+					GL_CHECK(glProgramParameteri(programId, GL_PROGRAM_BINARY_RETRIEVABLE_HINT, GL_TRUE) );
+				}
 #endif // BGFX_CONFIG_RENDERER_OPENGL
 			}
 
@@ -8429,7 +8471,7 @@ namespace bgfx { namespace gl
 				}
 				else
 				{
-					bx::write(&writer, &err, "#version %d\n", BGFX_CONFIG_RENDERER_OPENGL*10);
+					bx::write(&writer, &err, "#version %d\n", (0 != s_glVersion ? s_glVersion : BGFX_CONFIG_RENDERER_OPENGL)*10);
 				}
 
 				writePointSize = true
