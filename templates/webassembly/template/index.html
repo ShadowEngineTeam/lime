@@ -22,6 +22,7 @@
 		html,body { -webkit-tap-highlight-color: transparent; -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; touch-action: none; }
 		#content { background: #000000; width: 100%; height: 100%; color: #ffffff; font: 20px sans-serif; display: flex; align-items: center; justify-content: center; text-align: center; }
 		#canvas { position: absolute; top: 0; left: 0; outline: none; }
+		#landscapePrompt { position: fixed; top: 10%; left: 10%; width: 80%; z-index: 2; padding: 16px; border: 1px solid #888; border-radius: 12px; background: #181818; color: white; font: 600 18px/1.4 sans-serif; }
 		#status { position: absolute; z-index: 1; display: flex; flex-direction: column; align-items: center; gap: 14px; }
 		#status[hidden] { display: none; }
 		#statusBar { width: min(320px, 70vw); height: 6px; border-radius: 3px; background: #333333; overflow: hidden; }
@@ -40,6 +41,57 @@
 		</div>
 		<canvas id="canvas" tabindex="-1" oncontextmenu="event.preventDefault ()"></canvas>
 	</div>
+	<button id="landscapePrompt" type="button" hidden></button>
+
+	<script>
+		(function ()
+		{
+			var touchDevice = navigator.maxTouchPoints > 0 || "ontouchstart" in window || matchMedia ("(any-pointer: coarse)").matches;
+			var portrait = matchMedia ("(orientation: portrait)");
+			if (!touchDevice || !portrait.matches) return;
+
+			var button = document.getElementById ("landscapePrompt");
+			var orientation = screen.orientation;
+			var fallback = "Rotate your device to landscape or tap here to continue.";
+
+			function dismiss ()
+			{
+				window.removeEventListener ("resize", checkOrientation);
+				button.hidden = true;
+			}
+
+			function checkOrientation ()
+			{
+				if (!portrait.matches) dismiss ();
+			}
+
+			button.textContent = fallback;
+			button.onclick = dismiss;
+			if (orientation && typeof orientation.lock === "function")
+			{
+				button.textContent = "Tap here to switch to landscape or rotate your device.";
+				button.onclick = async function ()
+				{
+					button.onclick = null;
+					try
+					{
+						if (!document.fullscreenElement && document.documentElement.requestFullscreen)
+							await document.documentElement.requestFullscreen ();
+						await orientation.lock ("landscape");
+						dismiss ();
+					}
+					catch (error)
+					{
+						button.textContent = fallback;
+						button.onclick = dismiss;
+					}
+				};
+			}
+
+			button.hidden = false;
+			window.addEventListener ("resize", checkOrientation);
+		})();
+	</script>
 
 	<script type="text/javascript">
 		var Module = {};
@@ -315,6 +367,7 @@
 			files.forEach (function (file)
 			{
 				var path = file.path, entry = file.entry;
+				file.entry = null;
 				if (!entry) return;
 
 				try
@@ -454,7 +507,11 @@
 					{
 						var group = byRoot[root], transaction = databases[root].transaction (STORE, "readwrite"), store = transaction.objectStore (STORE);
 
-						group.writes.forEach (function (item) { store.put (item.record, item.path); });
+						group.writes.forEach (function (item)
+						{
+							store.put (item.record, item.path);
+							item.record = null;
+						});
 						group.removals.forEach (function (path) { store.delete (path); });
 
 						transaction.oncomplete = function ()
@@ -816,6 +873,26 @@
 
 					if (!response.headers.get ("Content-Encoding")) total = +response.headers.get ("Content-Length") || 0;
 
+					// A cloned stream can buffer the entire download when compilation falls behind.
+					if ((navigator.maxTouchPoints > 0 || matchMedia ("(any-pointer: coarse)").matches) && typeof TransformStream !== "undefined")
+					{
+						var progress = new TransformStream ({
+							transform: function (chunk, controller)
+							{
+								loaded += chunk.byteLength;
+								update ();
+								controller.enqueue (chunk);
+							},
+							flush: function ()
+							{
+								finished = true;
+								if (showing) setLoading ("Compiling WASM...", null);
+							}
+						});
+						var body = response.body.pipeThrough (progress);
+						return await WebAssembly.instantiateStreaming (new Response (body, { headers: response.headers }), imports);
+					}
+
 					// Keep the original response for the browser's compiled code cache.
 					reader = response.clone ().body.getReader ();
 					streamComplete = new Promise (function (resolve)
@@ -845,8 +922,8 @@
 				{
 					var retryable = error.retryable === true || error.name === "AbortError" || error instanceof TypeError;
 					// A short response can reach the compiler and look like invalid bytecode.
-					if (!retryable && attempt < 3 && streamComplete && error instanceof WebAssembly.CompileError)
-						retryable = !(await streamComplete) || (total > 0 && loaded < total);
+					if (!retryable && attempt < 3 && error instanceof WebAssembly.CompileError)
+						retryable = (streamComplete ? !(await streamComplete) : !finished) || (total > 0 && loaded < total);
 					if (!retryable || attempt >= 3) throw error;
 					console.warn ("WASM download attempt " + attempt + " failed. Retrying.", error);
 				}

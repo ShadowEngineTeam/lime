@@ -20,6 +20,7 @@
 		<flag value="-sFORCE_FILESYSTEM=1" />
 		<flag value="-sINITIAL_MEMORY=64MB" />
 		<flag value="-sMAXIMUM_MEMORY=4GB" />
+		<flag value="-sMEMORY_GROWTH_GEOMETRIC_CAP=16MB" />
 		<flag value="-sEXIT_RUNTIME=0" />
 		<flag value="-sWASMFS=1" if="HXCPP_WASM_PTHREADS" />
 		<flag value="-sEXPORTED_RUNTIME_METHODS=['FS','addRunDependency','removeRunDependency']" if="HXCPP_WASM_PTHREADS" />
