@@ -2640,6 +2640,13 @@ BGFX_ANDROID_IMPORT
 		return _decoder->decode(_frame, _dst);
 	}
 
+	// shortcut: MediaCodec keeps no decode counters, so only `created` (set by the renderer) is reported; count in decode() if a caller needs them
+	void videoDecoderGetStatus(const VideoDecoderVK* _decoder, VideoDecoderStatus& _status)
+	{
+		BX_UNUSED(_decoder);
+		_status = VideoDecoderStatus();
+	}
+
 } } // namespace bgfx::vk
 
 #	endif // BGFX_CONFIG_VIDEO_MEDIACODEC
