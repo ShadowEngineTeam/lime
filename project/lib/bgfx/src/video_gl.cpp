@@ -955,6 +955,7 @@ namespace bgfx { namespace gl
 #	elif BX_PLATFORM_LINUX && BGFX_CONFIG_VIDEO && BGFX_USE_EGL
 
 #		include "video.h"
+#		include "video_h264_compat.h"
 #		include <dlfcn.h>
 #		include <fcntl.h>
 #		include <unistd.h>

@@ -51,8 +51,6 @@ namespace bgfx { namespace vk
 #		define BGFX_MEDIANDK_IMPORT                                   \
 			BGFX_MEDIANDK_FUNC(AMediaCodec_createCodecByName);         \
 			BGFX_MEDIANDK_FUNC(AMediaCodec_createDecoderByType);       \
-			BGFX_MEDIANDK_FUNC(AMediaCodec_getName);                   \
-			BGFX_MEDIANDK_FUNC(AMediaCodec_releaseName);               \
 			BGFX_MEDIANDK_FUNC(AMediaCodec_configure);                 \
 			BGFX_MEDIANDK_FUNC(AMediaCodec_start);                     \
 			BGFX_MEDIANDK_FUNC(AMediaCodec_stop);                      \
@@ -87,6 +85,10 @@ BGFX_MEDIANDK_IMPORT
 BGFX_ANDROID_IMPORT
 #		undef BGFX_ANDROID_FUNC
 #		undef BGFX_MEDIANDK_FUNC
+
+		// API 28, the NDK is built for 26: missing on Android 26 and 27
+		media_status_t  (*AMediaCodec_getName)(AMediaCodec*, char**);
+		void            (*AMediaCodec_releaseName)(AMediaCodec*, char*);
 
 		int             (*AHardwareBuffer_getId)(const AHardwareBuffer*, uint64_t*);
 		media_status_t  (*AMediaCodecStore_findNextDecoderForFormat)(const AMediaFormat*, const MediaCodecInfo**);
@@ -136,6 +138,9 @@ BGFX_ANDROID_IMPORT
 
 #		undef BGFX_ANDROID_FUNC
 #		undef BGFX_MEDIANDK_FUNC
+
+		s_ndk.AMediaCodec_getName     = bx::dlsym<decltype(s_ndk.AMediaCodec_getName)    >(s_ndk.mediandk, "AMediaCodec_getName");
+		s_ndk.AMediaCodec_releaseName = bx::dlsym<decltype(s_ndk.AMediaCodec_releaseName)>(s_ndk.mediandk, "AMediaCodec_releaseName");
 
 		s_ndk.AHardwareBuffer_getId = bx::dlsym<decltype(s_ndk.AHardwareBuffer_getId)>(s_ndk.android, "AHardwareBuffer_getId");
 		imported &= NULL != s_ndk.AHardwareBuffer_getId;
@@ -312,7 +317,10 @@ BGFX_ANDROID_IMPORT
 		char* name = NULL;
 		bool found = false;
 
-		if (AMEDIA_OK == s_ndk.AMediaCodec_getName(codec, &name) )
+		// Android 26 and 27 cannot report the codec's name, so a hardware decoder can't be told from a software one
+		if (NULL != s_ndk.AMediaCodec_getName
+		&&  NULL != s_ndk.AMediaCodec_releaseName
+		&&  AMEDIA_OK == s_ndk.AMediaCodec_getName(codec, &name) )
 		{
 			found = !isSoftwareDecoderName(name);
 
