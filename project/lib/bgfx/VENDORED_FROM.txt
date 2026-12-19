@@ -1,4 +1,4 @@
-a1bf6bbd6e05fa426f083a2a8179893d5e5b7096 (FunkinCrew/bgfx funkin, vendored whole)
+50daf5a6bf2ee0fa88cc09e61e6d404081762db9 (FunkinCrew/bgfx funkin, vendored whole)
 
 Vendored whole (examples, bindings, docs, scripts and tools included); only the files listed in bgfx-files.xml are
 built.

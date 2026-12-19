@@ -294,6 +294,7 @@ namespace bgfx
 		, warningsAreErrors(false)
 		, keepIntermediate(false)
 		, uses16BitTypes(false)
+		, combinedSamplers(false)
 		, optimize(false)
 		, optimizationLevel(3)
 		, readFile(NULL)
@@ -322,6 +323,7 @@ namespace bgfx
 			"\t  warningsAreErrors: %s\n"
 			"\t  keepIntermediate: %s\n"
 			"\t  uses16BitTypes: %s\n"
+			"\t  combinedSamplers: %s\n"
 			"\t  optimize: %s\n"
 			"\t  optimizationLevel: %d\n"
 
@@ -343,6 +345,7 @@ namespace bgfx
 			, warningsAreErrors ? "true" : "false"
 			, keepIntermediate ? "true" : "false"
 			, uses16BitTypes ? "true" : "false"
+			, combinedSamplers ? "true" : "false"
 			, optimize ? "true" : "false"
 			, optimizationLevel
 			);
@@ -1128,6 +1131,7 @@ namespace bgfx
 		{ '\0', "prefer-flow-control",     0, NULL,             "Prefer flow control instructions. (DirectX only)"                                },
 		{ '\0', "backwards-compatibility", 0, NULL,             "Enable backwards compatibility. (DirectX only)"                                  },
 		{ '\0', "keep-intermediate",       0, NULL,             "Keep intermediate compilation results. (DirectX only)"                           },
+		{ '\0', "combined-samplers",       0, NULL,             "Combine each texture with its sampler. (Vulkan only)"                            },
 	};
 
 	void help(const char* _error = NULL)
@@ -2832,6 +2836,7 @@ namespace bgfx
 			options.backwardsCompatibility = cmdLine.hasArg('\0', "backwards-compatibility");
 			options.warningsAreErrors      = cmdLine.hasArg('\0', "Werror");
 			options.keepIntermediate       = cmdLine.hasArg('\0', "keep-intermediate");
+			options.combinedSamplers       = cmdLine.hasArg('\0', "combined-samplers");
 
 			uint32_t optimization = 3;
 			if (cmdLine.hasArg(optimization, 'O') )

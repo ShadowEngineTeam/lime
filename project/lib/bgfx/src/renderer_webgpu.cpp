@@ -6953,6 +6953,8 @@ WGPU_IMPORT
 			.label = toWGPUStringView("SwapChainWGPU"),
 		};
 #elif BX_PLATFORM_OSX
+		m_metalLayer = toMetalLayer(m_nwh);
+
 		WGPUSurfaceSourceMetalLayer surfaceSource =
 		{
 			.chain =
@@ -6960,7 +6962,7 @@ WGPU_IMPORT
 				.next  = NULL,
 				.sType = WGPUSType_SurfaceSourceMetalLayer,
 			},
-			.layer = toMetalLayer(m_nwh),
+			.layer = m_metalLayer,
 		};
 
 		surfaceDesc =
@@ -7025,6 +7027,17 @@ WGPU_IMPORT
 		{
 			return;
 		}
+
+#if BX_PLATFORM_OSX
+		CAMetalLayer* metalLayer = (CAMetalLayer*)m_metalLayer;
+		const CGSize size = metalLayer.drawableSize;
+
+		if (uint32_t(size.width)  != m_surfaceConfig.width
+		||  uint32_t(size.height) != m_surfaceConfig.height)
+		{
+			metalLayer.drawableSize = CGSizeMake(m_surfaceConfig.width, m_surfaceConfig.height);
+		}
+#endif // BX_PLATFORM_OSX
 
 		WGPUSurfaceTexture surfaceTexture = WGPU_SURFACE_TEXTURE_INIT;
 		wgpuSurfaceGetCurrentTexture(m_surface, &surfaceTexture);
@@ -8534,7 +8547,6 @@ WGPU_IMPORT
 		ProgramHandle currentProgram = BGFX_INVALID_HANDLE;
 		bool hasPredefined = false;
 		ChunkedScratchBufferOffset currentSbo = { .buffer = NULL, .offsets = { 0, 0 } };
-		SortKey key;
 		uint16_t view = UINT16_MAX;
 		const View* renderView = &_render->view(0);
 		char viewName[BGFX_CONFIG_MAX_VIEW_NAME] = "";
@@ -8542,6 +8554,7 @@ WGPU_IMPORT
 
 		UniformCacheState ucs(_render);
 		BlitState bs(_render);
+		RenderItemIterator rii(_render);
 
 		uint64_t blendFactor = 0;
 
@@ -8549,19 +8562,7 @@ WGPU_IMPORT
 		uint8_t primIndex = uint8_t(primType >> BGFX_STATE_PT_SHIFT);
 		PrimInfo prim = s_primInfo[primIndex];
 
-		bool viewHasScissor = false;
-		bool restoreScissor = false;
-		Rect viewScissorRect;
-		viewScissorRect.clear();
-
 		bool isFrameBufferValid = true;
-
-		uint32_t statsNumPrimsSubmitted[BX_COUNTOF(s_primInfo)] = {};
-		uint32_t statsNumPrimsRendered[BX_COUNTOF(s_primInfo)] = {};
-		uint32_t statsNumInstances[BX_COUNTOF(s_primInfo)] = {};
-		uint32_t statsNumDrawIndirect[BX_COUNTOF(s_primInfo)] = {};
-		uint32_t statsNumIndices = 0;
-		uint32_t statsKeyType[2] = {};
 
 		m_uniformScratchBuffer.begin();
 
@@ -8619,22 +8620,13 @@ WGPU_IMPORT
 		{
 			viewState.m_rect = _render->view(0).m_rect;
 
-			int32_t numItems = _render->m_numRenderItems;
-			for (int32_t item = 0; item < numItems;)
+			while (rii.next() )
 			{
-				const uint64_t encodedKey = _render->m_sortKeys[item];
-				const bool isCompute = key.decode(encodedKey, _render->m_viewRemap);
-				statsKeyType[isCompute]++;
-
-				const bool viewChanged = 0
-					|| key.m_view != view
-					|| item == numItems
-					;
-
-				const uint32_t    itemIdx    = _render->m_sortValues[item];
-				const RenderItem& renderItem = _render->m_renderItem[itemIdx];
-				const RenderBind& renderBind = _render->m_renderBind[isCompute ? renderItem.compute.m_bindIdx : renderItem.draw.m_bindIdx];
-				++item;
+				const SortKey&    key         = rii.m_key;
+				const bool        isCompute   = rii.m_isCompute;
+				const bool        viewChanged = rii.m_viewChanged;
+				const RenderItem& renderItem  = *rii.m_renderItem;
+				const RenderBind& renderBind  = *rii.m_renderBind;
 
 				if (viewChanged)
 				{
@@ -8696,17 +8688,17 @@ WGPU_IMPORT
 
 					if (viewChanged)
 					{
-						if (item > 1)
+						if (0 < rii.m_item)
 						{
-							profiler.end();
+							profiler.end(rii.m_item);
 						}
 
-						profiler.blit(this, bs, view);
-						profiler.begin(view, ViewStatsType::Draw);
+						profiler.blit(this, bs, view, rii.m_item);
+						profiler.begin(view, ViewStatsType::Draw, rii.m_item);
 					}
 					else
 					{
-						profiler.setType(ViewStatsType::Draw);
+						profiler.setType(ViewStatsType::Draw, rii.m_item);
 					}
 
 					submitUniformCache(ucs, view);
@@ -8767,9 +8759,9 @@ WGPU_IMPORT
 					Rect scissorRect = renderView->m_scissor;
 					scissorRect.intersect(fbRect);
 
-					viewHasScissor   = !scissorRect.isZero();
-					viewScissorRect  = viewHasScissor ? scissorRect : clippedRect;
-					restoreScissor   = false;
+					rii.m_viewHasScissor   = !scissorRect.isZero();
+					rii.m_viewScissorRect  = rii.m_viewHasScissor ? scissorRect : clippedRect;
+					rii.m_restoreScissor   = false;
 
 					const Clear& clr = renderView->m_clear;
 
@@ -8995,12 +8987,12 @@ WGPU_IMPORT
 
 						wgpuRenderPassEncoderSetScissorRect(
 							  renderPassEncoder
-							, uint32_t(viewScissorRect.m_x)
-							, uint32_t(viewScissorRect.m_y)
-							, viewScissorRect.m_width
-							, viewScissorRect.m_height
+							, uint32_t(rii.m_viewScissorRect.m_x)
+							, uint32_t(rii.m_viewScissorRect.m_y)
+							, rii.m_viewScissorRect.m_width
+							, rii.m_viewScissorRect.m_height
 							);
-						restoreScissor = false;
+						rii.m_restoreScissor = false;
 					}
 				}
 
@@ -9027,13 +9019,13 @@ WGPU_IMPORT
 
 						if (viewChanged)
 						{
-							if (item > 1)
+							if (0 < rii.m_item)
 							{
-								profiler.end();
+								profiler.end(rii.m_item);
 							}
 
-							profiler.blit(this, bs, view);
-							profiler.begin(view, ViewStatsType::Compute);
+							profiler.blit(this, bs, view, rii.m_item);
+							profiler.begin(view, ViewStatsType::Compute, rii.m_item);
 
 							submitUniformCache(ucs, view);
 
@@ -9160,7 +9152,7 @@ WGPU_IMPORT
 					if (occluded
 					||  !isFrameBufferValid
 					||  0 == draw.m_streamMask
-					||  _render->m_frameCache.isZeroArea(viewScissorRect, draw.m_scissor) )
+					||  _render->m_frameCache.isZeroArea(rii.m_viewScissorRect, draw.m_scissor) )
 					{
 						continue;
 					}
@@ -9176,6 +9168,9 @@ WGPU_IMPORT
 
 				const uint64_t state = draw.m_stateFlags & stateMask;
 				const uint32_t sampleMask = renderView->m_sampleMask & draw.m_sampleMask;
+
+				primIndex = uint8_t( (state&BGFX_STATE_PT_MASK) >> BGFX_STATE_PT_SHIFT);
+				prim      = s_primInfo[primIndex];
 
 				const uint8_t numInstanceData = uint8_t(draw.m_instanceDataStride/16);
 				const bool    drawIsIndex16   = draw.isIndex16();
@@ -9388,25 +9383,25 @@ WGPU_IMPORT
 
 					if (UINT16_MAX == scissor)
 					{
-						if (restoreScissor
-						||  viewHasScissor)
+						if (rii.m_restoreScissor
+						||  rii.m_viewHasScissor)
 						{
-							restoreScissor = false;
+							rii.m_restoreScissor = false;
 
 							wgpuRenderPassEncoderSetScissorRect(
 								  renderPassEncoder
-								, uint32_t(viewScissorRect.m_x)
-								, uint32_t(viewScissorRect.m_y)
-								, viewScissorRect.m_width
-								, viewScissorRect.m_height
+								, uint32_t(rii.m_viewScissorRect.m_x)
+								, uint32_t(rii.m_viewScissorRect.m_y)
+								, rii.m_viewScissorRect.m_width
+								, rii.m_viewScissorRect.m_height
 								);
 						}
 					}
 					else
 					{
-						restoreScissor = true;
+						rii.m_restoreScissor = true;
 						Rect scissorRect;
-						scissorRect.setIntersect(viewScissorRect, _render->m_frameCache.m_rectCache.m_cache[scissor]);
+						scissorRect.setIntersect(rii.m_viewScissorRect, _render->m_frameCache.m_rectCache.m_cache[scissor]);
 						if (scissorRect.isZeroArea() )
 						{
 							continue;
@@ -9640,11 +9635,11 @@ WGPU_IMPORT
 						m_occlusionQuery.end(renderPassEncoder);
 					}
 
-					statsNumPrimsSubmitted[primIndex] += numPrimsSubmitted;
-					statsNumPrimsRendered[primIndex]  += numPrimsRendered;
-					statsNumInstances[primIndex]      += numInstances;
-					statsNumDrawIndirect[primIndex]   += numDrawIndirect;
-					statsNumIndices                   += numIndices;
+					rii.m_numPrimsSubmitted[primIndex] += numPrimsSubmitted;
+					rii.m_numPrimsRendered[primIndex]  += numPrimsRendered;
+					rii.m_numInstances[primIndex]      += numInstances;
+					rii.m_numDrawIndirect[primIndex]   += numDrawIndirect;
+					rii.m_numIndices                   += numIndices;
 				}
 			}
 
@@ -9670,7 +9665,7 @@ WGPU_IMPORT
 				lastFb.resolve(m_cmd.m_commandEncoder);
 			}
 
-			profiler.blit(this, bs, BGFX_CONFIG_MAX_VIEWS);
+			profiler.blit(this, bs, BGFX_CONFIG_MAX_VIEWS, _render->m_numRenderItems);
 			submitBlit(bs, BGFX_CONFIG_MAX_VIEWS);
 
 			m_occlusionQuery.resolve();
@@ -9681,7 +9676,7 @@ WGPU_IMPORT
 //				capture();
 				captureElapsed += bx::getHPCounter();
 
-				profiler.end();
+				profiler.end(_render->m_numRenderItems);
 			}
 		}
 
@@ -9734,10 +9729,11 @@ WGPU_IMPORT
 		perfStats.gpuTimerFreq  = m_gpuTimer.m_frequency;
 		perfStats.gpuFrameNum   = result.m_frameNum;
 
-		perfStats.numDraw       = statsKeyType[0];
-		perfStats.numCompute    = statsKeyType[1];
+		perfStats.numDraw       = rii.m_numKeyType[0];
+		perfStats.numCompute    = rii.m_numKeyType[1];
 		perfStats.numBlit       = _render->m_numBlitItems;
 		perfStats.numBlitRepack = _render->m_numBlitRepack;
+		bx::memCopy(perfStats.numPrims, rii.m_numPrimsRendered, sizeof(perfStats.numPrims) );
 
 		perfStats.gpuMemoryMax  = -INT64_MAX;
 		perfStats.gpuMemoryUsed = -INT64_MAX;
@@ -9795,8 +9791,8 @@ WGPU_IMPORT
 				double elapsedCpuMs = double(frameTime)*toMs;
 				tvm.printf(10, pos++, 0x8b, "   Submitted: %5d (draw %5d, compute %4d) / Binds: %4d / CPU %7.4f [ms] %c GPU %7.4f [ms] (latency %d) "
 					, _render->m_numRenderItems
-					, statsKeyType[0]
-					, statsKeyType[1]
+					, rii.m_numKeyType[0]
+					, rii.m_numKeyType[1]
 					, _render->m_numRenderBinds
 					, elapsedCpuMs
 					, elapsedCpuMs > maxGpuElapsed ? '>' : '<'
@@ -9810,9 +9806,9 @@ WGPU_IMPORT
 				{
 					tvm.printf(10, pos++, 0x8b, "   %9s: %7d (#inst: %5d), submitted: %7d "
 						, getName(Topology::Enum(ii) )
-						, statsNumPrimsRendered[ii]
-						, statsNumInstances[ii]
-						, statsNumPrimsSubmitted[ii]
+						, rii.m_numPrimsRendered[ii]
+						, rii.m_numInstances[ii]
+						, rii.m_numPrimsSubmitted[ii]
 						);
 				}
 
@@ -9821,7 +9817,7 @@ WGPU_IMPORT
 					tvm.printf(tvm.m_width-27, 0, 0x4f, " [F11 - RenderDoc capture] ");
 				}
 
-				tvm.printf(10, pos++, 0x8b, "      Indices: %7d ", statsNumIndices);
+				tvm.printf(10, pos++, 0x8b, "      Indices: %7d ", rii.m_numIndices);
 				tvm.printf(10, pos++, 0x8b, "     DVB size: %7d ", _render->m_vboffset);
 				tvm.printf(10, pos++, 0x8b, "     DIB size: %7d ", _render->m_iboffset);
 				pos++;

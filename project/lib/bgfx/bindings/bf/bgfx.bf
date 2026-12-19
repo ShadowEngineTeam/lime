@@ -723,6 +723,13 @@ public static class bgfx
 		ReadBack               = 0x0000800000000000,
 	
 		/// <summary>
+		/// Render target's contents are kept only within a render pass:
+		/// not loaded, not stored (a multisampled one is still resolved).
+		/// Its memory is not allocated where the renderer can do without it.
+		/// </summary>
+		RtTransient            = 0x0000010000000000,
+	
+		/// <summary>
 		/// Texture is shared with other device or other process.
 		/// </summary>
 		ExternalShared         = 0x0001000000000000,
@@ -1162,49 +1169,54 @@ public static class bgfx
 		SwapChain              = 0x0000000000004000,
 	
 		/// <summary>
+		/// Transient textures whose uses don't overlap share memory.
+		/// </summary>
+		TextureAliasing        = 0x0000000000008000,
+	
+		/// <summary>
 		/// Cubemap texture array is supported.
 		/// </summary>
-		TextureCubeArray       = 0x0000000000008000,
+		TextureCubeArray       = 0x0000000000010000,
 	
 		/// <summary>
 		/// CPU direct access to GPU texture memory.
 		/// </summary>
-		TextureDirectAccess    = 0x0000000000010000,
+		TextureDirectAccess    = 0x0000000000020000,
 	
 		/// <summary>
 		/// External texture is supported.
 		/// </summary>
-		TextureExternal        = 0x0000000000020000,
+		TextureExternal        = 0x0000000000040000,
 	
 		/// <summary>
 		/// External shared texture is supported.
 		/// </summary>
-		TextureExternalShared  = 0x0000000000040000,
+		TextureExternalShared  = 0x0000000000080000,
 	
 		/// <summary>
 		/// Transparent back buffer supported.
 		/// </summary>
-		TransparentBackbuffer  = 0x0000000000080000,
+		TransparentBackbuffer  = 0x0000000000100000,
 	
 		/// <summary>
 		/// Variable Rate Shading
 		/// </summary>
-		VariableRateShading    = 0x0000000000100000,
+		VariableRateShading    = 0x0000000000200000,
 	
 		/// <summary>
 		/// Vertex attribute 10_10_10_2 is supported.
 		/// </summary>
-		VertexAttribUint10     = 0x0000000000200000,
+		VertexAttribUint10     = 0x0000000000400000,
 	
 		/// <summary>
 		/// Hardware video decode is supported.
 		/// </summary>
-		VideoDecode            = 0x0000000000400000,
+		VideoDecode            = 0x0000000000800000,
 	
 		/// <summary>
 		/// Viewport layer is available in vertex shader.
 		/// </summary>
-		ViewportLayerArray     = 0x0000000000800000,
+		ViewportLayerArray     = 0x0000000001000000,
 	}
 	
 	[AllowDuplicates]
@@ -1486,6 +1498,11 @@ public static class bgfx
 		Google                 = 0x1ae0,
 	
 		/// <summary>
+		/// Imagination adapter.
+		/// </summary>
+		Imagination            = 0x1010,
+	
+		/// <summary>
 		/// Intel adapter.
 		/// </summary>
 		Intel                  = 0x8086,
@@ -1499,6 +1516,11 @@ public static class bgfx
 		/// NVIDIA adapter.
 		/// </summary>
 		Nvidia                 = 0x10de,
+	
+		/// <summary>
+		/// Qualcomm adapter.
+		/// </summary>
+		Qualcomm               = 0x5143,
 	}
 	
 	[AllowDuplicates]
@@ -2533,6 +2555,11 @@ public static class bgfx
 		/// </summary>
 		AV1,
 	
+		/// <summary>
+		/// VP9.
+		/// </summary>
+		VP9,
+	
 		Count
 	}
 	
@@ -2660,6 +2687,47 @@ public static class bgfx
 		/// Draw calls submitted to the view.
 		/// </summary>
 		Draw,
+	
+		Count
+	}
+	
+	[AllowDuplicates]
+	public enum MemoryType : uint32
+	{
+		/// <summary>
+		/// Textures, not render targets.
+		/// </summary>
+		Texture,
+	
+		/// <summary>
+		/// Render target and depth stencil textures, their samples and resolved copies.
+		/// </summary>
+		RenderTarget,
+	
+		/// <summary>
+		/// Vertex, index, dynamic, compute, indirect and transient buffers.
+		/// </summary>
+		Buffer,
+	
+		/// <summary>
+		/// Uniform (constant) buffers.
+		/// </summary>
+		UniformBuffer,
+	
+		/// <summary>
+		/// Upload and read back memory.
+		/// </summary>
+		Staging,
+	
+		/// <summary>
+		/// Swap chains' back buffers.
+		/// </summary>
+		SwapChain,
+	
+		/// <summary>
+		/// Descriptor heaps, query heaps, scratch, allocators' free and cached memory, and other renderer internals.
+		/// </summary>
+		Internal,
 	
 		Count
 	}
@@ -2803,7 +2871,7 @@ public static class bgfx
 		public Limits limits;
 		public uint8[5] colorSpace;
 		public uint32[105] formats;
-		public uint32[3] codecs;
+		public uint32[4] codecs;
 	}
 	
 	[CRepr]
@@ -2853,6 +2921,7 @@ public static class bgfx
 			public uint32 minTransientIbSize;
 			public uint32 minUniformBufferSize;
 			public uint32 minUniformCacheSize;
+			public uint32 numTransientKeepFrames;
 		}
 	
 		public RendererType type;
@@ -3015,6 +3084,7 @@ public static class bgfx
 		public int64 gpuTimeBegin;
 		public int64 gpuTimeEnd;
 		public uint32 gpuFrameNum;
+		public uint32 numCalls;
 	}
 	
 	[CRepr]
@@ -3061,13 +3131,9 @@ public static class bgfx
 		public uint16 numUniforms;
 		public uint16 numVertexBuffers;
 		public uint16 numVertexLayouts;
-		public int64 textureMemoryUsed;
-		public int64 rtMemoryUsed;
 		public int32 transientVbUsed;
 		public int32 transientIbUsed;
 		public uint32[5] numPrims;
-		public int64 gpuMemoryMax;
-		public int64 gpuMemoryUsed;
 		public uint16 width;
 		public uint16 height;
 		public uint16 textWidth;
@@ -3076,6 +3142,12 @@ public static class bgfx
 		public ViewStats* viewStats;
 		public uint8 numEncoders;
 		public EncoderStats* encoderStats;
+		public int64 transientTextureMemoryUsed;
+		public int64 transientTextureMemoryAliased;
+		public int64 gpuMemoryMax;
+		public int64 gpuMemoryUsed;
+		public int64[7] gpuMemoryUsedByType;
+		public int64 gpuMemoryReusable;
 	}
 	
 	[CRepr]
@@ -4055,6 +4127,22 @@ public static class bgfx
 	public static extern TextureHandle create_texture_2d_scaled(BackbufferRatio _ratio, bool _hasMips, uint16 _numLayers, TextureFormat _format, uint64 _flags);
 	
 	/// <summary>
+	/// Allocate transient 2D texture. It's valid until `bgfx::frame` is called, and freed by
+	/// bgfx (never destroyed). Its content is undefined: the frame's first use must write all
+	/// of it (clear, blit, compute write).
+	/// </summary>
+	///
+	/// <param name="_width">Width.</param>
+	/// <param name="_height">Height.</param>
+	/// <param name="_hasMips">Indicates that texture contains full mip-map chain.</param>
+	/// <param name="_numLayers">Number of layers in texture array.</param>
+	/// <param name="_format">Texture format. See: `TextureFormat::Enum`.</param>
+	/// <param name="_flags">Texture creation (see `BGFX_TEXTURE_*`.), and sampler (see `BGFX_SAMPLER_*`) flags. One of `BGFX_TEXTURE_RT*`, `BGFX_TEXTURE_COMPUTE_WRITE` or `BGFX_TEXTURE_BLIT_DST` is required, `BGFX_TEXTURE_READ_BACK` is not allowed.</param>
+	///
+	[LinkName("bgfx_alloc_transient_texture_2d")]
+	public static extern TextureHandle alloc_transient_texture_2d(uint16 _width, uint16 _height, bool _hasMips, uint16 _numLayers, TextureFormat _format, uint64 _flags);
+	
+	/// <summary>
 	/// Create 3D texture.
 	/// </summary>
 	///
@@ -4071,6 +4159,22 @@ public static class bgfx
 	public static extern TextureHandle create_texture_3d(uint16 _width, uint16 _height, uint16 _depth, bool _hasMips, TextureFormat _format, uint64 _flags, Memory* _mem, uint64 _external);
 	
 	/// <summary>
+	/// Allocate transient 3D texture. It's valid until `bgfx::frame` is called, and freed by
+	/// bgfx (never destroyed). Its content is undefined: the frame's first use must write all
+	/// of it (clear, blit, compute write).
+	/// </summary>
+	///
+	/// <param name="_width">Width.</param>
+	/// <param name="_height">Height.</param>
+	/// <param name="_depth">Depth.</param>
+	/// <param name="_hasMips">Indicates that texture contains full mip-map chain.</param>
+	/// <param name="_format">Texture format. See: `TextureFormat::Enum`.</param>
+	/// <param name="_flags">Texture creation (see `BGFX_TEXTURE_*`.), and sampler (see `BGFX_SAMPLER_*`) flags. One of `BGFX_TEXTURE_RT*`, `BGFX_TEXTURE_COMPUTE_WRITE` or `BGFX_TEXTURE_BLIT_DST` is required, `BGFX_TEXTURE_READ_BACK` is not allowed.</param>
+	///
+	[LinkName("bgfx_alloc_transient_texture_3d")]
+	public static extern TextureHandle alloc_transient_texture_3d(uint16 _width, uint16 _height, uint16 _depth, bool _hasMips, TextureFormat _format, uint64 _flags);
+	
+	/// <summary>
 	/// Create Cube texture.
 	/// </summary>
 	///
@@ -4084,6 +4188,21 @@ public static class bgfx
 	///
 	[LinkName("bgfx_create_texture_cube")]
 	public static extern TextureHandle create_texture_cube(uint16 _size, bool _hasMips, uint16 _numLayers, TextureFormat _format, uint64 _flags, Memory* _mem, uint64 _external);
+	
+	/// <summary>
+	/// Allocate transient cube texture. It's valid until `bgfx::frame` is called, and freed by
+	/// bgfx (never destroyed). Its content is undefined: the frame's first use must write all
+	/// of it (clear, blit, compute write).
+	/// </summary>
+	///
+	/// <param name="_size">Cube side size.</param>
+	/// <param name="_hasMips">Indicates that texture contains full mip-map chain.</param>
+	/// <param name="_numLayers">Number of layers in texture array.</param>
+	/// <param name="_format">Texture format. See: `TextureFormat::Enum`.</param>
+	/// <param name="_flags">Texture creation (see `BGFX_TEXTURE_*`.), and sampler (see `BGFX_SAMPLER_*`) flags. One of `BGFX_TEXTURE_RT*`, `BGFX_TEXTURE_COMPUTE_WRITE` or `BGFX_TEXTURE_BLIT_DST` is required, `BGFX_TEXTURE_READ_BACK` is not allowed.</param>
+	///
+	[LinkName("bgfx_alloc_transient_texture_cube")]
+	public static extern TextureHandle alloc_transient_texture_cube(uint16 _size, bool _hasMips, uint16 _numLayers, TextureFormat _format, uint64 _flags);
 	
 	/// <summary>
 	/// Update 2D texture.
@@ -4262,6 +4381,32 @@ public static class bgfx
 	///
 	[LinkName("bgfx_create_frame_buffer_from_attachment")]
 	public static extern FrameBufferHandle create_frame_buffer_from_attachment(uint8 _num, Attachment* _attachment, bool _destroyTexture);
+	
+	/// <summary>
+	/// Allocate transient MRT frame buffer from texture handles (simple). It's valid until
+	/// `bgfx::frame` is called, and freed by bgfx (never destroyed). Attachments can be
+	/// transient textures (`bgfx::allocTransientTexture2D`) allocated this frame, or textures;
+	/// textures are never destroyed with it.
+	/// </summary>
+	///
+	/// <param name="_num">Number of texture handles.</param>
+	/// <param name="_handles">Texture attachments.</param>
+	///
+	[LinkName("bgfx_alloc_transient_frame_buffer_from_handles")]
+	public static extern FrameBufferHandle alloc_transient_frame_buffer_from_handles(uint8 _num, TextureHandle* _handles);
+	
+	/// <summary>
+	/// Allocate transient MRT frame buffer from texture handles with specific layer and mip
+	/// level. It's valid until `bgfx::frame` is called, and freed by bgfx (never destroyed).
+	/// Attachments can be transient textures (`bgfx::allocTransientTexture2D`) allocated this
+	/// frame, or textures; textures are never destroyed with it.
+	/// </summary>
+	///
+	/// <param name="_num">Number of attachments.</param>
+	/// <param name="_attachment">Attachment texture info. See: `bgfx::Attachment`.</param>
+	///
+	[LinkName("bgfx_alloc_transient_frame_buffer_from_attachment")]
+	public static extern FrameBufferHandle alloc_transient_frame_buffer_from_attachment(uint8 _num, Attachment* _attachment);
 	
 	/// <summary>
 	/// Create a frame buffer for a window, from a full swap chain description.

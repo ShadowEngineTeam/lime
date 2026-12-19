@@ -9,22 +9,28 @@
 #if BX_PLATFORM_ANDROID
 #	define VK_USE_PLATFORM_ANDROID_KHR
 #	define VK_IMPORT_INSTANCE_PLATFORM VK_IMPORT_INSTANCE_ANDROID
+#	define VK_IMPORT_DEVICE_PLATFORM   VK_IMPORT_DEVICE_ANDROID
 #elif BX_PLATFORM_LINUX
 #	define VK_USE_PLATFORM_WAYLAND_KHR
 #	define VK_USE_PLATFORM_XLIB_KHR
 #	define VK_USE_PLATFORM_XCB_KHR
 #	define VK_IMPORT_INSTANCE_PLATFORM VK_IMPORT_INSTANCE_LINUX
+#	define VK_IMPORT_DEVICE_PLATFORM
 #elif BX_PLATFORM_WINDOWS
 #	define VK_USE_PLATFORM_WIN32_KHR
 #	define VK_IMPORT_INSTANCE_PLATFORM VK_IMPORT_INSTANCE_WINDOWS
+#	define VK_IMPORT_DEVICE_PLATFORM
 #elif BX_PLATFORM_OSX
 #	define VK_USE_PLATFORM_MACOS_MVK
 #	define VK_IMPORT_INSTANCE_PLATFORM VK_IMPORT_INSTANCE_MACOS
+#	define VK_IMPORT_DEVICE_PLATFORM
 #elif BX_PLATFORM_NX
 # define VK_USE_PLATFORM_VI_NN
 #	define VK_IMPORT_INSTANCE_PLATFORM VK_IMPORT_INSTANCE_NX
+#	define VK_IMPORT_DEVICE_PLATFORM
 #else
 #	define VK_IMPORT_INSTANCE_PLATFORM
+#	define VK_IMPORT_DEVICE_PLATFORM
 #endif // BX_PLATFORM_*
 
 #define VK_NO_STDDEF_H
@@ -62,6 +68,10 @@
 #define VK_IMPORT_INSTANCE_ANDROID                                     \
 			/* VK_KHR_android_surface */                               \
 			VK_IMPORT_INSTANCE_FUNC(true,  vkCreateAndroidSurfaceKHR); \
+
+#define VK_IMPORT_DEVICE_ANDROID                                                      \
+			/* VK_ANDROID_external_memory_android_hardware_buffer */                  \
+			VK_IMPORT_DEVICE_FUNC(true, vkGetAndroidHardwareBufferPropertiesANDROID); \
 
 #define VK_IMPORT_INSTANCE_LINUX                                                              \
 			/* VK_KHR_wayland_surface */                                                      \
@@ -189,6 +199,7 @@
 			VK_IMPORT_DEVICE_FUNC(false, vkCmdDrawIndexedIndirect);                   \
 			VK_IMPORT_DEVICE_FUNC(false, vkCmdDispatch);                              \
 			VK_IMPORT_DEVICE_FUNC(false, vkCmdDispatchIndirect);                      \
+			VK_IMPORT_DEVICE_FUNC(false, vkCmdPushConstants);                         \
 			VK_IMPORT_DEVICE_FUNC(false, vkCmdBindPipeline);                          \
 			VK_IMPORT_DEVICE_FUNC(false, vkCmdSetStencilReference);                   \
 			VK_IMPORT_DEVICE_FUNC(false, vkCmdSetStencilCompareMask);                 \
@@ -242,6 +253,9 @@
 			VK_IMPORT_DEVICE_FUNC(true,  vkLatencySleepNV);                           \
 			VK_IMPORT_DEVICE_FUNC(true,  vkSetLatencyMarkerNV);                       \
 			VK_IMPORT_DEVICE_FUNC(true,  vkGetLatencyTimingsNV);                      \
+			/* 1.1 */                                                                 \
+			VK_IMPORT_DEVICE_FUNC(true,  vkCreateSamplerYcbcrConversion);             \
+			VK_IMPORT_DEVICE_FUNC(true,  vkDestroySamplerYcbcrConversion);            \
 			/* 1.2 */                                                                 \
 			VK_IMPORT_DEVICE_FUNC(true,  vkWaitSemaphores);                           \
 			/* VK_KHR_video_queue / VK_KHR_video_decode_queue */                      \
@@ -257,6 +271,7 @@
 			VK_IMPORT_DEVICE_FUNC(true, vkUpdateVideoSessionParametersKHR);           \
 			/* VK_KHR_video_decode_queue */                                           \
 			VK_IMPORT_DEVICE_FUNC(true, vkCmdDecodeVideoKHR);                         \
+			VK_IMPORT_DEVICE_PLATFORM
 
 #define VK_DESTROY                                \
 			VK_DESTROY_FUNC(Buffer);              \
@@ -394,6 +409,7 @@ VK_DESTROY_FUNC(DescriptorSet);
 			, memoryTypeIndex(0)
 			, blockIdx(kDedicated)
 			, slabIdx(0)
+			, memoryType(MemoryType::Internal)
 			, data(NULL)
 		{
 		}
@@ -404,6 +420,7 @@ VK_DESTROY_FUNC(DescriptorSet);
 		int32_t memoryTypeIndex;
 		uint32_t blockIdx;
 		uint16_t slabIdx;
+		MemoryType::Enum memoryType;
 		uint8_t* data;
 	};
 
@@ -443,8 +460,9 @@ VK_DESTROY_FUNC(DescriptorSet);
 		MemoryAllocatorVK();
 
 		void shutdown();
-		VkResult alloc(const VkMemoryRequirements& _requirements, int32_t _memoryTypeIndex, MemoryKindVK::Enum _kind, DeviceMemoryAllocationVK* _alloc);
+		VkResult alloc(const VkMemoryRequirements& _requirements, int32_t _memoryTypeIndex, MemoryKindVK::Enum _kind, MemoryType::Enum _type, DeviceMemoryAllocationVK* _alloc);
 		void free(const DeviceMemoryAllocationVK& _alloc);
+		uint64_t getFree(uint32_t _memoryTypeBits) const;
 
 		VkResult addSlab(Allocator& _allocator, uint32_t _size, int32_t _memoryTypeIndex, MemoryKindVK::Enum _kind);
 		void removeSlab(uint16_t _slabIdx);
@@ -473,6 +491,7 @@ VK_DESTROY_FUNC(DescriptorSet);
 		void recycle(DeviceMemoryAllocationVK &_alloc);
 		bool find(uint32_t _size, int32_t _memoryTypeIndex, DeviceMemoryAllocationVK *_alloc);
 		void evictAll();
+		uint64_t getCached(uint32_t _memoryTypeBits) const;
 	};
 
 	struct TransientStagingVK
@@ -503,7 +522,7 @@ VK_DESTROY_FUNC(DescriptorSet);
 		{
 		}
 
-		void create(uint32_t _size, uint32_t _count, VkBufferUsageFlags _usage, uint32_t align);
+		void create(uint32_t _size, uint32_t _count, VkBufferUsageFlags _usage, uint32_t align, MemoryType::Enum _type);
 		void createUniform(uint32_t _size, uint32_t _count);
 		void createStaging(uint32_t _size);
 		void destroy();
@@ -659,6 +678,30 @@ VK_DESTROY_FUNC(DescriptorSet);
 		bool m_oldBindingModel;
 	};
 
+	struct PipelineRequestVK
+	{
+		uint32_t            m_hash;
+		uint64_t            m_state;
+		uint64_t            m_stencil;
+		uint32_t            m_rgba;
+		uint32_t            m_sampleMask;
+		int32_t             m_depthBias;
+		float               m_slopeScale;
+		float               m_biasClamp;
+		FrameBufferHandle   m_fbh;
+		ProgramHandle       m_program;
+		uint8_t             m_numStreams;
+		uint8_t             m_numInstanceData;
+		bool                m_depthClamp;
+		bool                m_compute;
+		const VertexLayout* m_layouts[BGFX_CONFIG_MAX_VERTEX_STREAMS];
+		void*               m_cachedData;
+		uint32_t            m_cachedSize;
+		VkPipelineCache     m_cache;
+		VkPipeline          m_pipeline;
+		VkResult            m_result;
+	};
+
 	struct ProgramVK
 	{
 		ProgramVK()
@@ -783,6 +826,25 @@ VK_DESTROY_FUNC(DescriptorSet);
 
 	struct VideoDecoderVK;
 
+	struct TransientTextureVK
+	{
+		static constexpr uint32_t kMaxName = 64;
+
+		VkImageCreateInfo ici;
+		VkImageCreateInfo resolveIci;
+		uint64_t          size;
+		uint64_t          alignment;
+		uint64_t          resolveOffset;
+		uint64_t          offset;
+		uint32_t          memoryTypeBits;
+		uint32_t          heapGeneration;
+		uint32_t          activeFrame;
+		uint16_t          last;
+		bool              hasResolve;
+		bool              bound;
+		char              name[kMaxName];
+	};
+
 	struct TextureVK
 	{
 		TextureVK()
@@ -798,6 +860,7 @@ VK_DESTROY_FUNC(DescriptorSet);
 			, m_singleMsaaDeviceMem()
 			, m_currentSingleMsaaImageLayout(VK_IMAGE_LAYOUT_UNDEFINED)
 			, m_videoDecoder(NULL)
+			, m_transient(NULL)
 		{
 		}
 
@@ -813,6 +876,12 @@ VK_DESTROY_FUNC(DescriptorSet);
 
 		void copyBufferToTexture(VkCommandBuffer _commandBuffer, VkBuffer _stagingBuffer, uint32_t _bufferImageCopyCount, VkBufferImageCopy* _bufferImageCopy);
 		void setState(VkCommandBuffer _commandBuffer, VkImageLayout _newImageLayout, bool _singleMsaaImage = false);
+
+		void transientInit(const VkImageCreateInfo& _ici, const VkMemoryRequirements& _requirements);
+		void transientInitResolve(const VkImageCreateInfo& _ici, const VkMemoryRequirements& _requirements);
+		void transientBind(VkDeviceMemory _memory, uint64_t _offset, uint32_t _heapGeneration);
+		void transientUnbind();
+		void transientFallback();
 
 		VkResult createView(uint32_t _layer, uint32_t _numLayers, uint32_t _mip, uint32_t _numMips, VkImageViewType _type, VkImageAspectFlags _aspectMask, bool _renderTarget, ::VkImageView* _view, VkFormat _format = VK_FORMAT_UNDEFINED, bool _msaa = false) const;
 
@@ -850,9 +919,10 @@ VK_DESTROY_FUNC(DescriptorSet);
 
 		ReadbackVK m_readback;
 		VideoDecoderVK* m_videoDecoder;
+		TransientTextureVK* m_transient;
 
 	private:
-		VkResult createImages(VkCommandBuffer _commandBuffer, uint64_t _external = 0);
+		VkResult createImages(VkCommandBuffer _commandBuffer, MemoryType::Enum _memoryType, uint64_t _external = 0);
 		static VkImageAspectFlags getAspectMask(VkFormat _format);
 	};
 
@@ -866,6 +936,7 @@ VK_DESTROY_FUNC(DescriptorSet);
 			, m_presentModeSwitch(false)
 			, m_surface(VK_NULL_HANDLE)
 			, m_swapChain(VK_NULL_HANDLE)
+			, m_backBufferMemory(0)
 			, m_backBufferColorIdx(0)
 			, m_lastImageRenderedSemaphore(VK_NULL_HANDLE)
 			, m_lastImageAcquiredSemaphore(VK_NULL_HANDLE)
@@ -927,6 +998,7 @@ VK_DESTROY_FUNC(DescriptorSet);
 		VkSurfaceKHR   m_surface;
 		VkSwapchainKHR m_swapChain;
 		uint32_t       m_numSwapChainImages;
+		int64_t        m_backBufferMemory;
 		VkImageLayout  m_backBufferColorImageLayout[kMaxBackBuffers];
 		VkImage        m_backBufferColorImage[kMaxBackBuffers];
 		VkImageView    m_backBufferColorImageView[kMaxBackBuffers];
@@ -1052,6 +1124,7 @@ VK_DESTROY_FUNC(DescriptorSet);
 			setAllocatorHandle(m_release, g_allocatorHandle);
 			setAllocatorHandle(m_recycleAllocs, g_allocatorHandle);
 			setAllocatorHandle(m_transientStaging, g_allocatorHandle);
+			setAllocatorHandle(m_releaseCallback, g_allocatorHandle);
 		}
 
 		VkResult init(uint32_t _queueFamily, VkQueue _queue);
@@ -1067,6 +1140,7 @@ VK_DESTROY_FUNC(DescriptorSet);
 		void release(uint64_t _handle, VkObjectType _type);
 		void recycleMemory(DeviceMemoryAllocationVK _mem);
 		void releaseTransientStaging(TransientStaging* _staging);
+		void release(void (*_fn)(void*), void* _userData);
 		void consume();
 
 		void addExternal(TextureHandle _handle);
@@ -1106,10 +1180,17 @@ VK_DESTROY_FUNC(DescriptorSet);
 			uint64_t m_handle;
 		};
 
+		struct Callback
+		{
+			void (*m_fn)(void*);
+			void* m_userData;
+		};
+
 		using ResourceArray = bx::ArrayT<Resource>;
 		ResourceArray m_release[BGFX_CONFIG_MAX_FRAME_LATENCY];
 		bx::ArrayT<DeviceMemoryAllocationVK> m_recycleAllocs[BGFX_CONFIG_MAX_FRAME_LATENCY];
 		bx::ArrayT<TransientStaging*> m_transientStaging[BGFX_CONFIG_MAX_FRAME_LATENCY];
+		bx::ArrayT<Callback> m_releaseCallback[BGFX_CONFIG_MAX_FRAME_LATENCY];
 		using ExternalTextureArray = bx::ArrayT<TextureHandle>;
 		ExternalTextureArray m_external{g_allocatorHandle};
 
