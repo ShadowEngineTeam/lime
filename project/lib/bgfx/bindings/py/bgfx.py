@@ -228,7 +228,8 @@ class VideoCodec(enum.IntEnum):
 	H264 = 0
 	H265 = 1
 	AV1 = 2
-	Count = 3
+	VP9 = 3
+	Count = 4
 
 class Topology(enum.IntEnum):
 	TriList = 0
@@ -273,6 +274,16 @@ class ViewStatsType(enum.IntEnum):
 	Compute = 1
 	Draw = 2
 	Count = 3
+
+class MemoryType(enum.IntEnum):
+	Texture = 0
+	RenderTarget = 1
+	Buffer = 2
+	UniformBuffer = 3
+	Staging = 4
+	SwapChain = 5
+	Internal = 6
+	Count = 7
 
 class ShadingRate(enum.IntEnum):
 	Rate1x1 = 0
@@ -427,6 +438,7 @@ class TextureFlags(enum.IntFlag):
 	Srgb = 0x200000000000
 	BlitDst = 0x400000000000
 	ReadBack = 0x800000000000
+	RtTransient = 0x10000000000
 	ExternalShared = 0x1000000000000
 	SrgbMutable = 0x40000000000000
 	ReservedShift = 0x3c
@@ -601,15 +613,16 @@ class CapsFlags(enum.IntFlag):
 	RendererMultithreaded = 0x1000
 	ShaderF16 = 0x2000
 	SwapChain = 0x4000
-	TextureCubeArray = 0x8000
-	TextureDirectAccess = 0x10000
-	TextureExternal = 0x20000
-	TextureExternalShared = 0x40000
-	TransparentBackbuffer = 0x80000
-	VariableRateShading = 0x100000
-	VertexAttribUint10 = 0x200000
-	VideoDecode = 0x400000
-	ViewportLayerArray = 0x800000
+	TextureAliasing = 0x8000
+	TextureCubeArray = 0x10000
+	TextureDirectAccess = 0x20000
+	TextureExternal = 0x40000
+	TextureExternalShared = 0x80000
+	TransparentBackbuffer = 0x100000
+	VariableRateShading = 0x200000
+	VertexAttribUint10 = 0x400000
+	VideoDecode = 0x800000
+	ViewportLayerArray = 0x1000000
 
 class CapsFormatFlags(enum.IntFlag):
 	TextureNone = 0x0
@@ -670,9 +683,11 @@ class PciIdFlags(enum.IntFlag):
 	Apple = 0x106b
 	Arm = 0x13b5
 	Google = 0x1ae0
+	Imagination = 0x1010
 	Intel = 0x8086
 	Microsoft = 0x1414
 	Nvidia = 0x10de
+	Qualcomm = 0x5143
 
 class CubeMapFlags(enum.IntFlag):
 	PositiveX = 0x0
@@ -909,7 +924,7 @@ Caps._fields_ = [
 	("limits", CapsLimits),
 	("colorSpace", (ctypes.c_bool * 5)),
 	("formats", (ctypes.c_uint32 * 105)),
-	("codecs", (ctypes.c_uint32 * 3)),
+	("codecs", (ctypes.c_uint32 * 4)),
 ]
 
 InternalData._fields_ = [
@@ -948,6 +963,7 @@ InitLimits._fields_ = [
 	("minTransientIbSize", ctypes.c_uint32),
 	("minUniformBufferSize", ctypes.c_uint32),
 	("minUniformCacheSize", ctypes.c_uint32),
+	("numTransientKeepFrames", ctypes.c_uint32),
 ]
 
 Init._fields_ = [
@@ -1083,6 +1099,7 @@ ViewStats._fields_ = [
 	("gpuTimeBegin", ctypes.c_int64),
 	("gpuTimeEnd", ctypes.c_int64),
 	("gpuFrameNum", ctypes.c_uint32),
+	("numCalls", ctypes.c_uint32),
 ]
 
 EncoderStats._fields_ = [
@@ -1125,13 +1142,9 @@ Stats._fields_ = [
 	("numUniforms", ctypes.c_uint16),
 	("numVertexBuffers", ctypes.c_uint16),
 	("numVertexLayouts", ctypes.c_uint16),
-	("textureMemoryUsed", ctypes.c_int64),
-	("rtMemoryUsed", ctypes.c_int64),
 	("transientVbUsed", ctypes.c_int32),
 	("transientIbUsed", ctypes.c_int32),
 	("numPrims", (ctypes.c_uint32 * 5)),
-	("gpuMemoryMax", ctypes.c_int64),
-	("gpuMemoryUsed", ctypes.c_int64),
 	("width", ctypes.c_uint16),
 	("height", ctypes.c_uint16),
 	("textWidth", ctypes.c_uint16),
@@ -1140,6 +1153,12 @@ Stats._fields_ = [
 	("viewStats", ctypes.POINTER(ViewStats)),
 	("numEncoders", ctypes.c_uint8),
 	("encoderStats", ctypes.POINTER(EncoderStats)),
+	("transientTextureMemoryUsed", ctypes.c_int64),
+	("transientTextureMemoryAliased", ctypes.c_int64),
+	("gpuMemoryMax", ctypes.c_int64),
+	("gpuMemoryUsed", ctypes.c_int64),
+	("gpuMemoryUsedByType", (ctypes.c_int64 * 7)),
+	("gpuMemoryReusable", ctypes.c_int64),
 ]
 
 VertexLayout._fields_ = [
@@ -1446,14 +1465,26 @@ def _bind(lib):
 	bgfx_create_texture_2d_scaled = lib.bgfx_create_texture_2d_scaled
 	bgfx_create_texture_2d_scaled.argtypes = [ctypes.c_int, ctypes.c_bool, ctypes.c_uint16, ctypes.c_int, ctypes.c_uint64]
 	bgfx_create_texture_2d_scaled.restype = TextureHandle
+	global bgfx_alloc_transient_texture_2d
+	bgfx_alloc_transient_texture_2d = lib.bgfx_alloc_transient_texture_2d
+	bgfx_alloc_transient_texture_2d.argtypes = [ctypes.c_uint16, ctypes.c_uint16, ctypes.c_bool, ctypes.c_uint16, ctypes.c_int, ctypes.c_uint64]
+	bgfx_alloc_transient_texture_2d.restype = TextureHandle
 	global bgfx_create_texture_3d
 	bgfx_create_texture_3d = lib.bgfx_create_texture_3d
 	bgfx_create_texture_3d.argtypes = [ctypes.c_uint16, ctypes.c_uint16, ctypes.c_uint16, ctypes.c_bool, ctypes.c_int, ctypes.c_uint64, ctypes.POINTER(Memory), ctypes.c_uint64]
 	bgfx_create_texture_3d.restype = TextureHandle
+	global bgfx_alloc_transient_texture_3d
+	bgfx_alloc_transient_texture_3d = lib.bgfx_alloc_transient_texture_3d
+	bgfx_alloc_transient_texture_3d.argtypes = [ctypes.c_uint16, ctypes.c_uint16, ctypes.c_uint16, ctypes.c_bool, ctypes.c_int, ctypes.c_uint64]
+	bgfx_alloc_transient_texture_3d.restype = TextureHandle
 	global bgfx_create_texture_cube
 	bgfx_create_texture_cube = lib.bgfx_create_texture_cube
 	bgfx_create_texture_cube.argtypes = [ctypes.c_uint16, ctypes.c_bool, ctypes.c_uint16, ctypes.c_int, ctypes.c_uint64, ctypes.POINTER(Memory), ctypes.c_uint64]
 	bgfx_create_texture_cube.restype = TextureHandle
+	global bgfx_alloc_transient_texture_cube
+	bgfx_alloc_transient_texture_cube = lib.bgfx_alloc_transient_texture_cube
+	bgfx_alloc_transient_texture_cube.argtypes = [ctypes.c_uint16, ctypes.c_bool, ctypes.c_uint16, ctypes.c_int, ctypes.c_uint64]
+	bgfx_alloc_transient_texture_cube.restype = TextureHandle
 	global bgfx_update_texture_2d
 	bgfx_update_texture_2d = lib.bgfx_update_texture_2d
 	bgfx_update_texture_2d.argtypes = [TextureHandle, ctypes.c_uint16, ctypes.c_uint8, ctypes.c_uint16, ctypes.c_uint16, ctypes.c_uint16, ctypes.c_uint16, ctypes.POINTER(Memory), ctypes.c_uint16]
@@ -1502,6 +1533,14 @@ def _bind(lib):
 	bgfx_create_frame_buffer_from_attachment = lib.bgfx_create_frame_buffer_from_attachment
 	bgfx_create_frame_buffer_from_attachment.argtypes = [ctypes.c_uint8, ctypes.POINTER(Attachment), ctypes.c_bool]
 	bgfx_create_frame_buffer_from_attachment.restype = FrameBufferHandle
+	global bgfx_alloc_transient_frame_buffer_from_handles
+	bgfx_alloc_transient_frame_buffer_from_handles = lib.bgfx_alloc_transient_frame_buffer_from_handles
+	bgfx_alloc_transient_frame_buffer_from_handles.argtypes = [ctypes.c_uint8, ctypes.POINTER(TextureHandle)]
+	bgfx_alloc_transient_frame_buffer_from_handles.restype = FrameBufferHandle
+	global bgfx_alloc_transient_frame_buffer_from_attachment
+	bgfx_alloc_transient_frame_buffer_from_attachment = lib.bgfx_alloc_transient_frame_buffer_from_attachment
+	bgfx_alloc_transient_frame_buffer_from_attachment.argtypes = [ctypes.c_uint8, ctypes.POINTER(Attachment)]
+	bgfx_alloc_transient_frame_buffer_from_attachment.restype = FrameBufferHandle
 	global bgfx_create_frame_buffer_from_swap_chain
 	bgfx_create_frame_buffer_from_swap_chain = lib.bgfx_create_frame_buffer_from_swap_chain
 	bgfx_create_frame_buffer_from_swap_chain.argtypes = [ctypes.POINTER(SwapChain)]

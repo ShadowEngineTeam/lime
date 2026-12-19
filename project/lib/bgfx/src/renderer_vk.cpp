@@ -409,9 +409,12 @@ VK_IMPORT_DEVICE
 			KHR_video_decode_h264,
 			KHR_video_decode_h265,
 			KHR_video_decode_av1,
+			KHR_video_decode_vp9,
 			NV_low_latency2,
 
 #	if BX_PLATFORM_ANDROID
+			ANDROID_external_memory_android_hardware_buffer,
+			EXT_queue_family_foreign,
 			KHR_android_surface,
 #	elif BX_PLATFORM_LINUX
 			KHR_wayland_surface,
@@ -440,46 +443,49 @@ VK_IMPORT_DEVICE
 	//
 	static Extension s_extension[] =
 	{
-		{ "VK_EXT_conservative_rasterization",      1, false, false, true,                                                          Layer::Count },
-		{ "VK_EXT_custom_border_color",             1, false, false, true,                                                          Layer::Count },
-		{ "VK_EXT_debug_report",                    1, false, false, false,                                                         Layer::Count },
-		{ "VK_EXT_debug_utils",                     1, false, false, BGFX_CONFIG_DEBUG_OBJECT_NAME || BGFX_CONFIG_DEBUG_ANNOTATION, Layer::Count },
-		{ "VK_EXT_line_rasterization",              1, false, false, true,                                                          Layer::Count },
-		{ "VK_EXT_memory_budget",                   1, false, false, true,                                                          Layer::Count },
-		{ "VK_EXT_shader_viewport_index_layer",     1, false, false, true,                                                          Layer::Count },
-		{ "VK_EXT_surface_maintenance1",            1, false, false, true,                                                          Layer::Count },
-		{ "VK_EXT_swapchain_colorspace",            1, false, false, true,                                                          Layer::Count },
-		{ "VK_EXT_swapchain_maintenance1",          1, false, false, true,                                                          Layer::Count },
-		{ "VK_EXT_validation_features",             1, false, false, false,                                                         Layer::VK_LAYER_KHRONOS_validation },
-		{ "VK_KHR_16bit_storage",                   1, false, false, true,                                                          Layer::Count },
-		{ "VK_KHR_create_renderpass2",              1, false, false, true,                                                          Layer::Count },
-		{ "VK_KHR_depth_stencil_resolve",           1, false, false, true,                                                          Layer::Count },
-		{ "VK_KHR_draw_indirect_count",             1, false, false, true,                                                          Layer::Count },
-		{ "VK_KHR_fragment_shading_rate",           1, false, false, true,                                                          Layer::Count },
-		{ "VK_KHR_get_physical_device_properties2", 1, false, false, true,                                                          Layer::Count },
-		{ "VK_KHR_get_surface_capabilities2",       1, false, false, true,                                                          Layer::Count },
-		{ "VK_KHR_present_id",                      1, false, false, false,                                                         Layer::Count },
-		{ "VK_KHR_shader_float16_int8",             1, false, false, true,                                                          Layer::Count },
-		{ "VK_KHR_surface_maintenance1",            1, false, false, true,                                                          Layer::Count },
-		{ "VK_KHR_swapchain_maintenance1",          1, false, false, true,                                                          Layer::Count },
-		{ "VK_KHR_video_queue",                     1, false, false, true,                                                          Layer::Count },
-		{ "VK_KHR_video_decode_queue",              1, false, false, true,                                                          Layer::Count },
-		{ "VK_KHR_video_decode_h264",               1, false, false, true,                                                          Layer::Count },
-		{ "VK_KHR_video_decode_h265",               1, false, false, true,                                                          Layer::Count },
-		{ "VK_KHR_video_decode_av1",                1, false, false, true,                                                          Layer::Count },
-		{ "VK_NV_low_latency2",                     2, false, false, false,                                                         Layer::Count },
+		{ "VK_EXT_conservative_rasterization",                  1, false, false, true,                                                          Layer::Count },
+		{ "VK_EXT_custom_border_color",                         1, false, false, true,                                                          Layer::Count },
+		{ "VK_EXT_debug_report",                                1, false, false, false,                                                         Layer::Count },
+		{ "VK_EXT_debug_utils",                                 1, false, false, BGFX_CONFIG_DEBUG_OBJECT_NAME || BGFX_CONFIG_DEBUG_ANNOTATION, Layer::Count },
+		{ "VK_EXT_line_rasterization",                          1, false, false, true,                                                          Layer::Count },
+		{ "VK_EXT_memory_budget",                               1, false, false, true,                                                          Layer::Count },
+		{ "VK_EXT_shader_viewport_index_layer",                 1, false, false, true,                                                          Layer::Count },
+		{ "VK_EXT_surface_maintenance1",                        1, false, false, true,                                                          Layer::Count },
+		{ "VK_EXT_swapchain_colorspace",                        1, false, false, true,                                                          Layer::Count },
+		{ "VK_EXT_swapchain_maintenance1",                      1, false, false, true,                                                          Layer::Count },
+		{ "VK_EXT_validation_features",                         1, false, false, false,                                                         Layer::VK_LAYER_KHRONOS_validation },
+		{ "VK_KHR_16bit_storage",                               1, false, false, true,                                                          Layer::Count },
+		{ "VK_KHR_create_renderpass2",                          1, false, false, true,                                                          Layer::Count },
+		{ "VK_KHR_depth_stencil_resolve",                       1, false, false, true,                                                          Layer::Count },
+		{ "VK_KHR_draw_indirect_count",                         1, false, false, true,                                                          Layer::Count },
+		{ "VK_KHR_fragment_shading_rate",                       1, false, false, true,                                                          Layer::Count },
+		{ "VK_KHR_get_physical_device_properties2",             1, false, false, true,                                                          Layer::Count },
+		{ "VK_KHR_get_surface_capabilities2",                   1, false, false, true,                                                          Layer::Count },
+		{ "VK_KHR_present_id",                                  1, false, false, false,                                                         Layer::Count },
+		{ "VK_KHR_shader_float16_int8",                         1, false, false, true,                                                          Layer::Count },
+		{ "VK_KHR_surface_maintenance1",                        1, false, false, true,                                                          Layer::Count },
+		{ "VK_KHR_swapchain_maintenance1",                      1, false, false, true,                                                          Layer::Count },
+		{ "VK_KHR_video_queue",                                 1, false, false, true,                                                          Layer::Count },
+		{ "VK_KHR_video_decode_queue",                          1, false, false, true,                                                          Layer::Count },
+		{ "VK_KHR_video_decode_h264",                           1, false, false, true,                                                          Layer::Count },
+		{ "VK_KHR_video_decode_h265",                           1, false, false, true,                                                          Layer::Count },
+		{ "VK_KHR_video_decode_av1",                            1, false, false, true,                                                          Layer::Count },
+		{ "VK_KHR_video_decode_vp9",                            1, false, false, true,                                                          Layer::Count },
+		{ "VK_NV_low_latency2",                                 2, false, false, false,                                                         Layer::Count },
 #	if BX_PLATFORM_ANDROID
-		{ VK_KHR_ANDROID_SURFACE_EXTENSION_NAME,    1, false, false, true,                                                          Layer::Count },
+		{ "VK_ANDROID_external_memory_android_hardware_buffer", 1, false, false, true,                                                          Layer::Count },
+		{ "VK_EXT_queue_family_foreign",                        1, false, false, true,                                                          Layer::Count },
+		{ VK_KHR_ANDROID_SURFACE_EXTENSION_NAME,                1, false, false, true,                                                          Layer::Count },
 #	elif BX_PLATFORM_LINUX
-		{ VK_KHR_WAYLAND_SURFACE_EXTENSION_NAME,    1, false, false, true,                                                          Layer::Count },
-		{ VK_KHR_XLIB_SURFACE_EXTENSION_NAME,       1, false, false, true,                                                          Layer::Count },
-		{ VK_KHR_XCB_SURFACE_EXTENSION_NAME,        1, false, false, true,                                                          Layer::Count },
+		{ VK_KHR_WAYLAND_SURFACE_EXTENSION_NAME,                1, false, false, true,                                                          Layer::Count },
+		{ VK_KHR_XLIB_SURFACE_EXTENSION_NAME,                   1, false, false, true,                                                          Layer::Count },
+		{ VK_KHR_XCB_SURFACE_EXTENSION_NAME,                    1, false, false, true,                                                          Layer::Count },
 #	elif BX_PLATFORM_WINDOWS
-		{ VK_KHR_WIN32_SURFACE_EXTENSION_NAME,      1, false, false, true,                                                          Layer::Count },
+		{ VK_KHR_WIN32_SURFACE_EXTENSION_NAME,                  1, false, false, true,                                                          Layer::Count },
 #	elif BX_PLATFORM_OSX
-		{ VK_MVK_MACOS_SURFACE_EXTENSION_NAME,      1, false, false, true,                                                          Layer::Count },
+		{ VK_MVK_MACOS_SURFACE_EXTENSION_NAME,                  1, false, false, true,                                                          Layer::Count },
 #	elif BX_PLATFORM_NX
-		{ VK_NN_VI_SURFACE_EXTENSION_NAME,          1, false, false, true,                                                          Layer::Count },
+		{ VK_NN_VI_SURFACE_EXTENSION_NAME,                      1, false, false, true,                                                          Layer::Count },
 #	endif
 	};
 	static_assert(Extension::Count == BX_COUNTOF(s_extension) );
@@ -1375,17 +1381,12 @@ VK_IMPORT_DEVICE
 		return false;
 	}
 
-	uint32_t getPhysicalDeviceRank(VkPhysicalDevice _physicalDevice, uint32_t _instanceApiVersion, bool _canPresent)
+	VkDriverId getDriverId(VkPhysicalDevice _physicalDevice, const VkPhysicalDeviceProperties& _pdp, uint32_t _instanceApiVersion)
 	{
-		VkPhysicalDeviceProperties pdp;
-		vkGetPhysicalDeviceProperties(_physicalDevice, &pdp);
-
-		VkDriverId driverId = VkDriverId(0);
-
 		if (true
 		&&  NULL != vkGetPhysicalDeviceProperties2KHR
 		&&  VK_API_VERSION_1_2 <= _instanceApiVersion
-		&&  VK_API_VERSION_1_2 <= pdp.apiVersion
+		&&  VK_API_VERSION_1_2 <= _pdp.apiVersion
 		   )
 		{
 			VkPhysicalDeviceDriverProperties driverProperties =
@@ -1406,8 +1407,19 @@ VK_IMPORT_DEVICE
 			};
 
 			vkGetPhysicalDeviceProperties2KHR(_physicalDevice, &pdp2);
-			driverId = driverProperties.driverID;
+
+			return driverProperties.driverID;
 		}
+
+		return VkDriverId(0);
+	}
+
+	uint32_t getPhysicalDeviceRank(VkPhysicalDevice _physicalDevice, uint32_t _instanceApiVersion, bool _canPresent)
+	{
+		VkPhysicalDeviceProperties pdp;
+		vkGetPhysicalDeviceProperties(_physicalDevice, &pdp);
+
+		const VkDriverId driverId = getDriverId(_physicalDevice, pdp, _instanceApiVersion);
 
 		const bool layered = false
 			|| VK_DRIVER_ID_MESA_DOZEN                    == driverId
@@ -1494,6 +1506,10 @@ VK_IMPORT_DEVICE
 			VkPhysicalDevice16BitStorageFeatures storage16BitFeatures = {};
 			VkPhysicalDeviceTimelineSemaphoreFeatures timelineSemaphoreFeatures = {};
 			VkPhysicalDevicePresentIdFeaturesKHR presentIdFeatures = {};
+			VkPhysicalDeviceVideoDecodeVP9FeaturesKHR videoDecodeVp9Features = {};
+#if BX_PLATFORM_ANDROID
+			VkPhysicalDeviceSamplerYcbcrConversionFeatures samplerYcbcrConversionFeatures = {};
+#endif // BX_PLATFORM_ANDROID
 			VkPhysicalDeviceVulkan12Features vulkan12Features = {};
 			bool vulkan12FeaturesChained = false;
 			bool shaderOutputLayer       = false;
@@ -2027,14 +2043,22 @@ VK_IMPORT_INSTANCE
 				m_deviceShadingRateImageProperties = {};
 				m_deviceShadingRateImageProperties.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_FRAGMENT_SHADING_RATE_PROPERTIES_KHR;
 
-				if (vkGetPhysicalDeviceProperties2KHR) {
-					VkPhysicalDeviceProperties2KHR pdp2;
-					pdp2.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_PROPERTIES_2;
-					pdp2.pNext = &m_deviceShadingRateImageProperties;
+				if (NULL != vkGetPhysicalDeviceProperties2KHR)
+				{
+					VkPhysicalDeviceProperties2KHR pdp2 =
+					{
+						.sType      = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_PROPERTIES_2,
+						.pNext      = s_extension[Extension::KHR_fragment_shading_rate].m_supported
+							? &m_deviceShadingRateImageProperties
+							: NULL
+							,
+						.properties = {},
+					};
 
 					vkGetPhysicalDeviceProperties2KHR(m_physicalDevice, &pdp2);
 					m_deviceProperties = pdp2.properties;
-				} else
+				}
+				else
 				{
 					vkGetPhysicalDeviceProperties(m_physicalDevice, &m_deviceProperties);
 				}
@@ -2172,6 +2196,73 @@ VK_IMPORT_INSTANCE
 						nextFeatures = &fragmentShadingRate;
 					}
 				}
+
+				if (s_extension[Extension::KHR_video_decode_vp9].m_supported)
+				{
+					videoDecodeVp9Features =
+					{
+						.sType          = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_VIDEO_DECODE_VP9_FEATURES_KHR,
+						.pNext          = NULL,
+						.videoDecodeVP9 = VK_FALSE,
+					};
+
+					if (NULL != vkGetPhysicalDeviceFeatures2KHR)
+					{
+						VkPhysicalDeviceFeatures2KHR deviceFeatures2 =
+						{
+							.sType    = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_FEATURES_2_KHR,
+							.pNext    = &videoDecodeVp9Features,
+							.features = {},
+						};
+
+						vkGetPhysicalDeviceFeatures2KHR(m_physicalDevice, &deviceFeatures2);
+					}
+
+					if (videoDecodeVp9Features.videoDecodeVP9)
+					{
+						videoDecodeVp9Features.pNext = (void*)nextFeatures;
+						nextFeatures = &videoDecodeVp9Features;
+					}
+					else
+					{
+						s_extension[Extension::KHR_video_decode_vp9].m_supported = false;
+					}
+				}
+
+#if BX_PLATFORM_ANDROID
+				if (s_extension[Extension::ANDROID_external_memory_android_hardware_buffer].m_supported)
+				{
+					samplerYcbcrConversionFeatures =
+					{
+						.sType                  = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_SAMPLER_YCBCR_CONVERSION_FEATURES,
+						.pNext                  = NULL,
+						.samplerYcbcrConversion = VK_FALSE,
+					};
+
+					if (NULL != vkGetPhysicalDeviceFeatures2KHR)
+					{
+						VkPhysicalDeviceFeatures2KHR deviceFeatures2 =
+						{
+							.sType    = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_FEATURES_2_KHR,
+							.pNext    = &samplerYcbcrConversionFeatures,
+							.features = {},
+						};
+
+						vkGetPhysicalDeviceFeatures2KHR(m_physicalDevice, &deviceFeatures2);
+					}
+
+					if (samplerYcbcrConversionFeatures.samplerYcbcrConversion
+					&&  s_extension[Extension::EXT_queue_family_foreign].m_supported)
+					{
+						samplerYcbcrConversionFeatures.pNext = (void*)nextFeatures;
+						nextFeatures = &samplerYcbcrConversionFeatures;
+					}
+					else
+					{
+						s_extension[Extension::ANDROID_external_memory_android_hardware_buffer].m_supported = false;
+					}
+				}
+#endif // BX_PLATFORM_ANDROID
 
 				{
 					bool lowLatencySupported = true
@@ -2337,7 +2428,13 @@ VK_IMPORT_INSTANCE
 					| BGFX_CAPS_TRANSPARENT_BACKBUFFER
 					| BGFX_CAPS_VERTEX_ATTRIB_UINT10
 					| (m_deviceFeatures.geometryShader ? BGFX_CAPS_PRIMITIVE_ID : 0)
+					| BGFX_CAPS_TEXTURE_ALIASING
 					);
+
+				m_transientAliasing   = true;
+				m_transientKeepFrames = _init.limits.numTransientKeepFrames;
+				m_transientPlaced.setCount(BGFX_CONFIG_MAX_TEXTURES);
+				m_transientPlaced.clear(true);
 
 				g_caps.supported |= 0
 					| (s_extension[Extension::EXT_conservative_rasterization ].m_supported ? BGFX_CAPS_CONSERVATIVE_RASTER  : 0)
@@ -2734,6 +2831,7 @@ VK_IMPORT_DEVICE
 						.videoDecodeQueue       = m_videoDecodeQueue,
 						.globalQueue            = m_globalQueue,
 						.vendorId               = uint16_t(m_deviceProperties.vendorID),
+						.driverId               = getDriverId(m_physicalDevice, m_deviceProperties, m_instanceApiVersion),
 					});
 			}
 
@@ -2763,10 +2861,11 @@ VK_IMPORT_DEVICE
 			errorState = ErrorState::CommandQueueCreated;
 
 			m_presentElapsed = 0;
+			m_backBufferPresented = false;
 
 			{
 				m_mainSwapChain = _init.swapChain;
-				m_reset &= ~BGFX_RESET_INTERNAL_FORCE;
+				m_reset = _init.reset & ~BGFX_RESET_INTERNAL_FORCE;
 
 				m_numWindows = 0;
 
@@ -3071,6 +3170,13 @@ VK_IMPORT_DEVICE
 			m_memoryLru.evictAll();
 			m_memoryAllocator.shutdown();
 
+			if (VK_NULL_HANDLE != m_transientMemory)
+			{
+				m_heapAllocated[m_memoryProperties.memoryTypes[m_transientMemoryType].heapIndex] -= int64_t(m_transientMemorySize);
+				memoryTrack(MemoryType::RenderTarget, -int64_t(m_transientMemorySize) );
+				vkDestroy(m_transientMemory);
+			}
+
 			vkDestroy(m_pipelineCache);
 			vkDestroy(m_lowLatencySemaphore);
 
@@ -3148,6 +3254,8 @@ VK_IMPORT_DEVICE
 			}
 
 			int64_t start = bx::getHPCounter();
+
+			m_backBufferPresented = m_backBuffer.m_needPresent;
 
 			for (uint16_t ii = 0; ii < m_numWindows; ++ii)
 			{
@@ -3504,6 +3612,12 @@ VK_IMPORT_DEVICE
 			FrameBufferVK& frameBuffer = m_frameBuffers[_handle.idx];
 			if (m_fbh.idx == _handle.idx)
 			{
+				// Its attachments must not stay in their attachment layout.
+				if (!frameBuffer.isSwapChain() )
+				{
+					leaveFrameBuffer(frameBuffer);
+				}
+
 				m_fbh = BGFX_INVALID_HANDLE;
 				m_readOnlyDepthLayout = VK_IMAGE_LAYOUT_UNDEFINED;
 			}
@@ -3757,6 +3871,11 @@ VK_IMPORT_DEVICE
 				break;
 
 			case Handle::Texture:
+				if (NULL != m_textures[_handle.idx].m_transient)
+				{
+					bx::strCopy(m_textures[_handle.idx].m_transient->name, TransientTextureVK::kMaxName, bx::StringView(_name, _len) );
+				}
+
 				setDebugObjectName(m_device, m_textures[_handle.idx].m_textureImage, "%.*s", _len, _name);
 
 				if (VK_NULL_HANDLE != m_textures[_handle.idx].m_singleMsaaImage)
@@ -3793,8 +3912,44 @@ VK_IMPORT_DEVICE
 			}
 		}
 
-		void submitBlitBatch(BlitState& _bs, uint16_t _view);
+		void submitBlitBatch(BlitState& _bs, uint16_t _view, uint16_t _limit);
 		void submitBlit(BlitState& _bs, uint16_t _view);
+
+		struct TransientPlace
+		{
+			uint64_t size;
+			uint64_t alignment;
+			uint64_t offset;
+			uint32_t memoryTypeBits;
+			uint16_t handle;
+			uint16_t first;
+			uint16_t last;
+		};
+
+		using TextureBits = bx::FixedBitArrayT<BGFX_CONFIG_MAX_TEXTURES>;
+
+		void transientPlace(const Frame* _render);
+		void transientMemoryCreate(uint64_t _size, int32_t _memoryType, TextureBits& _changed);
+		void transientActivate(uint16_t _pos);
+
+		uint16_t transientNextFirst() const
+		{
+			return m_transientNext < m_transientPlaces.getCount()
+				? m_transientPlaces[m_transientNext].first
+				: UINT16_MAX
+				;
+		}
+
+		bool isTransientDead(const TextureVK& _texture) const
+		{
+			return true
+				&& NULL != _texture.m_transient
+				&& (false
+					|| _texture.m_transient->activeFrame != m_transientFrame
+					|| _texture.m_transient->last        <  m_transientPos
+					)
+				;
+		}
 
 		void submitUniformCache(UniformCacheState& _ucs, uint16_t _view);
 
@@ -3990,6 +4145,20 @@ VK_IMPORT_DEVICE
 
 			if (!m_backBuffer.isSwapChain() )
 			{
+				const bool vsyncChanged = !!( (_reset ^ m_reset) & BGFX_RESET_VSYNC);
+
+				m_reset = _reset & ~BGFX_RESET_INTERNAL_FORCE;
+
+				if (vsyncChanged)
+				{
+					for (uint16_t ii = 0; ii < m_numWindows; ++ii)
+					{
+						FrameBufferVK& frameBuffer = getFrameBuffer(m_windows[ii]);
+						const SwapChain desc = frameBuffer.m_swapChain.m_desc;
+						frameBuffer.update(m_commandBuffer, desc);
+					}
+				}
+
 				if (m_mainSwapChain.width  != _swapChain.width
 				||  m_mainSwapChain.height != _swapChain.height)
 				{
@@ -4158,32 +4327,7 @@ VK_IMPORT_DEVICE
 
 			if (!oldFrameBuffer.isSwapChain()
 			&&  m_fbh.idx != _fbh.idx)			{
-				oldFrameBuffer.resolve();
-
-				for (uint8_t ii = 0, num = oldFrameBuffer.m_num; ii < num; ++ii)
-				{
-					TextureVK& texture = m_textures[oldFrameBuffer.m_texture[ii].idx];
-					texture.setState(m_commandBuffer, texture.m_sampledLayout);
-					if (VK_NULL_HANDLE != texture.m_singleMsaaImage)
-					{
-						texture.setState(m_commandBuffer, texture.m_sampledLayout, true);
-					}
-				}
-
-				if (isValid(oldFrameBuffer.m_depth) )
-				{
-					TextureVK& texture = m_textures[oldFrameBuffer.m_depth.idx];
-					const bool writeOnly  = 0 != (texture.m_flags&BGFX_TEXTURE_RT_WRITE_ONLY);
-
-					if (!writeOnly)
-					{
-						texture.setState(m_commandBuffer, texture.m_sampledLayout);
-						if (VK_NULL_HANDLE != texture.m_singleMsaaImage)
-						{
-							texture.setState(m_commandBuffer, texture.m_sampledLayout, true);
-						}
-					}
-				}
+				leaveFrameBuffer(oldFrameBuffer);
 			}
 
 			m_readOnlyDepthLayout = VK_IMAGE_LAYOUT_UNDEFINED;
@@ -4233,8 +4377,9 @@ VK_IMPORT_DEVICE
 						);
 				}
 
-				const bool block = !isValid(_fbh)
-					|| NULL == m_backBuffer.m_swapChain.m_nwh
+				const bool block = false
+					|| !isValid(_fbh)
+					|| !m_backBufferPresented
 					;
 
 				int64_t start = bx::getHPCounter();
@@ -4244,6 +4389,43 @@ VK_IMPORT_DEVICE
 
 			newFrameBuffer.markDirty();
 			m_fbh = _fbh;
+		}
+
+		void leaveFrameBuffer(FrameBufferVK& oldFrameBuffer)
+		{
+			oldFrameBuffer.resolve();
+
+			for (uint8_t ii = 0, num = oldFrameBuffer.m_num; ii < num; ++ii)
+			{
+				TextureVK& texture = m_textures[oldFrameBuffer.m_texture[ii].idx];
+
+				if (isTransientDead(texture) )
+				{
+					continue;
+				}
+
+				texture.setState(m_commandBuffer, texture.m_sampledLayout);
+				if (VK_NULL_HANDLE != texture.m_singleMsaaImage)
+				{
+					texture.setState(m_commandBuffer, texture.m_sampledLayout, true);
+				}
+			}
+
+			if (isValid(oldFrameBuffer.m_depth) )
+			{
+				TextureVK& texture = m_textures[oldFrameBuffer.m_depth.idx];
+				const bool writeOnly  = 0 != (texture.m_flags&BGFX_TEXTURE_RT_WRITE_ONLY);
+
+				if (!writeOnly
+				&&  !isTransientDead(texture) )
+				{
+					texture.setState(m_commandBuffer, texture.m_sampledLayout);
+					if (VK_NULL_HANDLE != texture.m_singleMsaaImage)
+					{
+						texture.setState(m_commandBuffer, texture.m_sampledLayout, true);
+					}
+				}
+			}
 		}
 
 		void setDebugWireframe(bool _wireframe)
@@ -4257,7 +4439,7 @@ VK_IMPORT_DEVICE
 			}
 		}
 
-		void setBlendState(VkPipelineColorBlendStateCreateInfo& _desc, uint64_t _state, uint32_t _rgba = 0)
+		void setBlendState(VkPipelineColorBlendStateCreateInfo& _desc, const FrameBufferVK& _frameBuffer, uint64_t _state, uint32_t _rgba = 0)
 		{
 			VkPipelineColorBlendAttachmentState* bas = const_cast<VkPipelineColorBlendAttachmentState*>(_desc.pAttachments);
 
@@ -4292,10 +4474,9 @@ VK_IMPORT_DEVICE
 				bas->colorWriteMask = writeMask;
 			}
 
-			const FrameBufferVK& frameBuffer = getFrameBuffer(m_fbh);
 
-			const uint32_t numAttachments = NULL == frameBuffer.m_nwh
-				? frameBuffer.m_num
+			const uint32_t numAttachments = NULL == _frameBuffer.m_nwh
+				? _frameBuffer.m_num
 				: 1
 				;
 
@@ -4330,13 +4511,13 @@ VK_IMPORT_DEVICE
 				}
 			}
 
-			if (!frameBuffer.isSwapChain() )
+			if (!_frameBuffer.isSwapChain() )
 			{
 				VkPipelineColorBlendAttachmentState* attachments = const_cast<VkPipelineColorBlendAttachmentState*>(_desc.pAttachments);
 
 				for (uint32_t ii = 0; ii < numAttachments; ++ii)
 				{
-					if (isIntegerFormat(TextureFormat::Enum(m_textures[frameBuffer.m_texture[ii].idx].m_textureFormat) ) )
+					if (isIntegerFormat(TextureFormat::Enum(m_textures[_frameBuffer.m_texture[ii].idx].m_textureFormat) ) )
 					{
 						attachments[ii].blendEnable = VK_FALSE;
 					}
@@ -5483,35 +5664,46 @@ VK_IMPORT_DEVICE
 				return pipeline;
 			}
 
-			VkComputePipelineCreateInfo cpci;
-			cpci.sType = VK_STRUCTURE_TYPE_COMPUTE_PIPELINE_CREATE_INFO;
-			cpci.pNext = NULL;
-			cpci.flags = 0;
+			PipelineRequestVK  immediate;
+			PipelineRequestVK* request = pipelineRequest(hash, immediate);
 
-			cpci.stage.sType  = VK_STRUCTURE_TYPE_PIPELINE_SHADER_STAGE_CREATE_INFO;
-			cpci.stage.pNext  = NULL;
-			cpci.stage.flags  = 0;
-			cpci.stage.stage  = VK_SHADER_STAGE_COMPUTE_BIT;
-			cpci.stage.module = program.m_vsh->m_module;
-			cpci.stage.pName  = "main";
-			cpci.stage.pSpecializationInfo = NULL;
+			if (NULL == request)
+			{
+				return VK_NULL_HANDLE;
+			}
 
-			cpci.layout             = program.m_pipelineLayout;
-			cpci.basePipelineHandle = VK_NULL_HANDLE;
-			cpci.basePipelineIndex  = 0;
+			*request =
+			{
+				.m_hash            = hash,
+				.m_state           = 0,
+				.m_stencil         = 0,
+				.m_rgba            = 0,
+				.m_sampleMask      = UINT32_MAX,
+				.m_depthBias       = 0,
+				.m_slopeScale      = 0.0f,
+				.m_biasClamp       = 0.0f,
+				.m_fbh             = BGFX_INVALID_HANDLE,
+				.m_program         = _program,
+				.m_numStreams      = 0,
+				.m_numInstanceData = 0,
+				.m_depthClamp      = false,
+				.m_compute         = true,
+				.m_layouts         = {},
+				.m_cachedData      = NULL,
+				.m_cachedSize      = 0,
+				.m_cache           = VK_NULL_HANDLE,
+				.m_pipeline        = VK_NULL_HANDLE,
+				.m_result          = VK_SUCCESS,
+			};
 
-			const VkResult result = vkCreateComputePipelines(m_device, m_pipelineCache, 1, &cpci, m_allocatorCb, &pipeline);
+			if (m_pipelineRequestsDeferred)
+			{
+				return VK_NULL_HANDLE;
+			}
 
-			BGFX_FATAL(VK_SUCCESS == result && VK_NULL_HANDLE != pipeline
-				, Fatal::InvalidShader
-				, "Failed to create compute PSO! vkCreateComputePipelines failed %d: %s."
-				, result
-				, getName(result)
-				);
+			createPipeline(*request);
 
-			m_pipelineStateCache.add(hash, pipeline);
-
-			return pipeline;
+			return finishPipeline(*request);
 		}
 
 		VkPipeline getPipeline(uint64_t _state, uint32_t _rgba, uint64_t _stencil, uint8_t _numStreams, const VertexLayout** _layouts, ProgramHandle _program, uint8_t _numInstanceData, bool _depthClamp = false, int32_t _depthBias = 0, float _slopeScale = 0.0f, float _biasClamp = 0.0f, uint32_t _sampleMask = UINT32_MAX)
@@ -5537,22 +5729,25 @@ VK_IMPORT_DEVICE
 
 			const FrameBufferVK& frameBuffer = getFrameBuffer(m_fbh);
 
-			PipelineMru key;
-			key.state           = _state;
-			key.stencil         = _stencil;
-			key.rgba            = _rgba;
-			key.sampleMask      = _sampleMask;
-			key.vshHash         = program.m_vsh->m_hash;
-			key.fshHash         = NULL != program.m_fsh ? program.m_fsh->m_hash : 0;
-			key.renderPassHash  = frameBuffer.m_renderPassHashKey;
-			key.depthBias       = _depthBias;
-			key.slopeScale      = _slopeScale;
-			key.biasClamp       = _biasClamp;
-			key.pipeline        = VK_NULL_HANDLE;
-			key.program         = _program.idx;
-			key.numStreams      = _numStreams;
-			key.numInstanceData = _numInstanceData;
-			key.depthClamp      = _depthClamp;
+			PipelineMru key
+			{
+				.state           = _state,
+				.stencil         = _stencil,
+				.rgba            = _rgba,
+				.sampleMask      = _sampleMask,
+				.vshHash         = program.m_vsh->m_hash,
+				.fshHash         = NULL != program.m_fsh ? program.m_fsh->m_hash : 0,
+				.renderPassHash  = frameBuffer.m_renderPassHashKey,
+				.layoutHash      = {},
+				.depthBias       = _depthBias,
+				.slopeScale      = _slopeScale,
+				.biasClamp       = _biasClamp,
+				.pipeline        = VK_NULL_HANDLE,
+				.program         = _program.idx,
+				.numStreams      = _numStreams,
+				.numInstanceData = _numInstanceData,
+				.depthClamp      = _depthClamp,
+			};
 
 			for (uint32_t ii = 0; ii < _numStreams; ++ii)
 			{
@@ -5617,16 +5812,135 @@ VK_IMPORT_DEVICE
 				return pipeline;
 			}
 
+			PipelineRequestVK  immediate;
+			PipelineRequestVK* request = pipelineRequest(hash, immediate);
+
+			if (NULL == request)
+			{
+				return VK_NULL_HANDLE;
+			}
+
+			*request =
+			{
+				.m_hash            = hash,
+				.m_state           = _state,
+				.m_stencil         = _stencil,
+				.m_rgba            = _rgba,
+				.m_sampleMask      = _sampleMask,
+				.m_depthBias       = _depthBias,
+				.m_slopeScale      = _slopeScale,
+				.m_biasClamp       = _biasClamp,
+				.m_fbh             = m_fbh,
+				.m_program         = _program,
+				.m_numStreams      = _numStreams,
+				.m_numInstanceData = _numInstanceData,
+				.m_depthClamp      = _depthClamp,
+				.m_compute         = false,
+				.m_layouts         = {},
+				.m_cachedData      = NULL,
+				.m_cachedSize      = 0,
+				.m_cache           = VK_NULL_HANDLE,
+				.m_pipeline        = VK_NULL_HANDLE,
+				.m_result          = VK_SUCCESS,
+			};
+
+			for (uint8_t ii = 0; ii < _numStreams; ++ii)
+			{
+				request->m_layouts[ii] = _layouts[ii];
+			}
+
+			if (m_pipelineRequestsDeferred)
+			{
+				return VK_NULL_HANDLE;
+			}
+
+			readPipelineCache(*request);
+			createPipeline(*request);
+			pipeline = finishPipeline(*request);
+			pipelineMruAdd(key, pipeline);
+
+			return pipeline;
+		}
+
+		PipelineRequestVK* pipelineRequest(uint32_t _hash, PipelineRequestVK& _immediate)
+		{
+			if (!m_pipelineRequestsDeferred)
+			{
+				return &_immediate;
+			}
+
+			for (uint32_t ii = 0; ii < m_numPipelineRequests; ++ii)
+			{
+				if (_hash == m_pipelineRequests[ii].m_hash)
+				{
+					return NULL;
+				}
+			}
+
+			return m_numPipelineRequests < BX_COUNTOF(m_pipelineRequests)
+				? &m_pipelineRequests[m_numPipelineRequests++]
+				: NULL
+				;
+		}
+
+		void readPipelineCache(PipelineRequestVK& _request)
+		{
+			const uint32_t length = g_callback->cacheReadSize(_request.m_hash);
+
+			if (0 == length)
+			{
+				return;
+			}
+
+			_request.m_cachedData = bx::allocPtr(g_allocatorBlk, length);
+
+			if (g_callback->cacheRead(_request.m_hash, _request.m_cachedData, length) )
+			{
+				BX_TRACE("Loading cached pipeline state (size %d).", length);
+				_request.m_cachedSize = length;
+			}
+		}
+
+		void createPipeline(PipelineRequestVK& _request)
+		{
+			const ProgramVK& program = m_program[_request.m_program.idx];
+
+			if (_request.m_compute)
+			{
+				VkComputePipelineCreateInfo cpci;
+				cpci.sType = VK_STRUCTURE_TYPE_COMPUTE_PIPELINE_CREATE_INFO;
+				cpci.pNext = NULL;
+				cpci.flags = 0;
+
+				cpci.stage.sType  = VK_STRUCTURE_TYPE_PIPELINE_SHADER_STAGE_CREATE_INFO;
+				cpci.stage.pNext  = NULL;
+				cpci.stage.flags  = 0;
+				cpci.stage.stage  = VK_SHADER_STAGE_COMPUTE_BIT;
+				cpci.stage.module = program.m_vsh->m_module;
+				cpci.stage.pName  = "main";
+				cpci.stage.pSpecializationInfo = NULL;
+
+				cpci.layout             = program.m_pipelineLayout;
+				cpci.basePipelineHandle = VK_NULL_HANDLE;
+				cpci.basePipelineIndex  = 0;
+
+				_request.m_result = vkCreateComputePipelines(m_device, m_pipelineCache, 1, &cpci, m_allocatorCb, &_request.m_pipeline);
+
+				return;
+			}
+
+			const FrameBufferVK& frameBuffer = getFrameBuffer(_request.m_fbh);
+
 			VkPipelineColorBlendAttachmentState blendAttachmentState[BGFX_CONFIG_MAX_FRAME_BUFFER_ATTACHMENTS];
 			VkPipelineColorBlendStateCreateInfo colorBlendState;
 			colorBlendState.pAttachments = blendAttachmentState;
-			setBlendState(colorBlendState, _state, _rgba);
+			setBlendState(colorBlendState, frameBuffer, _request.m_state, _request.m_rgba);
 
 			VkPipelineInputAssemblyStateCreateInfo inputAssemblyState;
 			inputAssemblyState.sType = VK_STRUCTURE_TYPE_PIPELINE_INPUT_ASSEMBLY_STATE_CREATE_INFO;
 			inputAssemblyState.pNext = NULL;
 			inputAssemblyState.flags = 0;
-			inputAssemblyState.topology = s_primInfo[(_state&BGFX_STATE_PT_MASK) >> BGFX_STATE_PT_SHIFT].m_topology;
+			inputAssemblyState.topology = s_primInfo[(_request.m_state&BGFX_STATE_PT_MASK) >> BGFX_STATE_PT_SHIFT].m_topology;
 			inputAssemblyState.primitiveRestartEnable = (false
 				|| VK_PRIMITIVE_TOPOLOGY_TRIANGLE_STRIP == inputAssemblyState.topology
 				|| VK_PRIMITIVE_TOPOLOGY_LINE_STRIP     == inputAssemblyState.topology
@@ -5636,7 +5950,7 @@ VK_IMPORT_DEVICE
 				;
 
 			VkPipelineRasterizationStateCreateInfo rasterizationState;
-			setRasterizerState(rasterizationState, _state, m_wireframe, _depthClamp, _depthBias, _slopeScale, _biasClamp);
+			setRasterizerState(rasterizationState, _request.m_state, m_wireframe, _request.m_depthClamp, _request.m_depthBias, _request.m_slopeScale, _request.m_biasClamp);
 
 			VkBaseInStructure* nextRasterizationState = (VkBaseInStructure*)&rasterizationState;
 
@@ -5645,7 +5959,7 @@ VK_IMPORT_DEVICE
 			{
 				nextRasterizationState->pNext = (VkBaseInStructure*)&conservativeRasterizationState;
 				nextRasterizationState = (VkBaseInStructure*)&conservativeRasterizationState;
-				setConservativeRasterizerState(conservativeRasterizationState, _state);
+				setConservativeRasterizerState(conservativeRasterizationState, _request.m_state);
 			}
 
 			VkPipelineRasterizationLineStateCreateInfoEXT lineRasterizationState;
@@ -5654,11 +5968,11 @@ VK_IMPORT_DEVICE
 			{
 				nextRasterizationState->pNext = (VkBaseInStructure*)&lineRasterizationState;
 				nextRasterizationState = (VkBaseInStructure*)&lineRasterizationState;
-				setLineRasterizerState(lineRasterizationState, _state);
+				setLineRasterizerState(lineRasterizationState, _request.m_state);
 			}
 
 			VkPipelineDepthStencilStateCreateInfo depthStencilState;
-			setDepthStencilState(depthStencilState, _state, _stencil);
+			setDepthStencilState(depthStencilState, _request.m_state, _request.m_stencil);
 
 			VkVertexInputBindingDescription  inputBinding[BGFX_CONFIG_MAX_VERTEX_STREAMS + 1];
 			VkVertexInputAttributeDescription inputAttrib[Attrib::Count + BGFX_CONFIG_MAX_INSTANCE_DATA_COUNT];
@@ -5666,7 +5980,7 @@ VK_IMPORT_DEVICE
 			VkPipelineVertexInputStateCreateInfo vertexInputState;
 			vertexInputState.pVertexBindingDescriptions   = inputBinding;
 			vertexInputState.pVertexAttributeDescriptions = inputAttrib;
-			setInputLayout(vertexInputState, _numStreams, _layouts, program, _numInstanceData);
+			setInputLayout(vertexInputState, _request.m_numStreams, _request.m_layouts, program, _request.m_numInstanceData);
 
 			const VkDynamicState dynamicStates[] =
 			{
@@ -5724,9 +6038,9 @@ VK_IMPORT_DEVICE
 			multisampleState.rasterizationSamples  = frameBuffer.m_sampler.Sample;
 			multisampleState.sampleShadingEnable   = VK_FALSE;
 			multisampleState.minSampleShading      = 0.0f;
-			const VkSampleMask sampleMask          = _sampleMask;
-			multisampleState.pSampleMask           = UINT32_MAX == _sampleMask ? NULL : &sampleMask;
-			multisampleState.alphaToCoverageEnable = !!(BGFX_STATE_BLEND_ALPHA_TO_COVERAGE & _state);
+			const VkSampleMask sampleMask          = _request.m_sampleMask;
+			multisampleState.pSampleMask           = UINT32_MAX == _request.m_sampleMask ? NULL : &sampleMask;
+			multisampleState.alphaToCoverageEnable = !!(BGFX_STATE_BLEND_ALPHA_TO_COVERAGE & _request.m_state);
 			multisampleState.alphaToOneEnable      = VK_FALSE;
 
 			VkGraphicsPipelineCreateInfo graphicsPipeline;
@@ -5750,76 +6064,198 @@ VK_IMPORT_DEVICE
 			graphicsPipeline.basePipelineHandle = VK_NULL_HANDLE;
 			graphicsPipeline.basePipelineIndex  = 0;
 
-			uint32_t length = g_callback->cacheReadSize(hash);
-			bool cached = length > 0;
-
-			void* cachedData = NULL;
-
-			VkPipelineCacheCreateInfo pcci;
-			pcci.sType = VK_STRUCTURE_TYPE_PIPELINE_CACHE_CREATE_INFO;
-			pcci.pNext = NULL;
-			pcci.flags = 0;
-			pcci.initialDataSize = 0;
-			pcci.pInitialData    = NULL;
-
-			if (cached)
+			const VkPipelineCacheCreateInfo pcci =
 			{
-				cachedData = bx::allocPtr(g_allocatorBlk, length);
-				if (g_callback->cacheRead(hash, cachedData, length) )
-				{
-					BX_TRACE("Loading cached pipeline state (size %d).", length);
-					bx::MemoryReader reader(cachedData, length);
+				.sType           = VK_STRUCTURE_TYPE_PIPELINE_CACHE_CREATE_INFO,
+				.pNext           = NULL,
+				.flags           = 0,
+				.initialDataSize = _request.m_cachedSize,
+				.pInitialData    = _request.m_cachedData,
+			};
 
-					pcci.initialDataSize = (size_t)reader.remaining();
-					pcci.pInitialData    = reader.getDataPtr();
-				}
+			_request.m_result = vkCreatePipelineCache(m_device, &pcci, m_allocatorCb, &_request.m_cache);
+
+			if (VK_SUCCESS == _request.m_result)
+			{
+				_request.m_result = vkCreateGraphicsPipelines(
+					  m_device
+					, _request.m_cache
+					, 1
+					, &graphicsPipeline
+					, m_allocatorCb
+					, &_request.m_pipeline
+					);
 			}
+		}
 
-			VkPipelineCache cache;
-			VK_CHECK(vkCreatePipelineCache(m_device, &pcci, m_allocatorCb, &cache) );
-
-			const VkResult result = vkCreateGraphicsPipelines(
-				  m_device
-				, cache
-				, 1
-				, &graphicsPipeline
-				, m_allocatorCb
-				, &pipeline
-				);
-
-			BGFX_FATAL(VK_SUCCESS == result && VK_NULL_HANDLE != pipeline
+		VkPipeline finishPipeline(PipelineRequestVK& _request)
+		{
+			BGFX_FATAL(VK_SUCCESS == _request.m_result && VK_NULL_HANDLE != _request.m_pipeline
 				, Fatal::InvalidShader
-				, "Failed to create graphics PSO! vkCreateGraphicsPipelines failed %d: %s."
-				, result
-				, getName(result)
+				, "Failed to create %s PSO! %s failed %d: %s."
+				, _request.m_compute ? "compute" : "graphics"
+				, _request.m_compute ? "vkCreateComputePipelines" : "vkCreateGraphicsPipelines"
+				, _request.m_result
+				, getName(_request.m_result)
 				);
 
-			m_pipelineStateCache.add(hash, pipeline);
-			pipelineMruAdd(key, pipeline);
+			m_pipelineStateCache.add(_request.m_hash, _request.m_pipeline);
 
-			size_t dataSize;
-			VK_CHECK(vkGetPipelineCacheData(m_device, cache, &dataSize, NULL) );
-
-			if (0 < dataSize)
+			if (VK_NULL_HANDLE != _request.m_cache)
 			{
-				if (length < dataSize)
+				size_t dataSize;
+				VK_CHECK(vkGetPipelineCacheData(m_device, _request.m_cache, &dataSize, NULL) );
+
+				if (0 < dataSize)
 				{
-					cachedData = bx::reallocPtr(g_allocatorBlk, cachedData, dataSize);
+					_request.m_cachedData = bx::reallocPtr(g_allocatorBlk, _request.m_cachedData, dataSize);
+
+					VK_CHECK(vkGetPipelineCacheData(m_device, _request.m_cache, &dataSize, _request.m_cachedData) );
+					g_callback->cacheWrite(_request.m_hash, _request.m_cachedData, (uint32_t)dataSize);
 				}
 
-				VK_CHECK(vkGetPipelineCacheData(m_device, cache, &dataSize, cachedData) );
-				g_callback->cacheWrite(hash, cachedData, (uint32_t)dataSize);
+				VK_CHECK(vkMergePipelineCaches(m_device, m_pipelineCache, 1, &_request.m_cache) );
+				vkDestroy(_request.m_cache);
 			}
 
-			VK_CHECK(vkMergePipelineCaches(m_device, m_pipelineCache, 1, &cache) );
-			vkDestroy(cache);
-
-			if (NULL != cachedData)
+			if (NULL != _request.m_cachedData)
 			{
-				bx::freePtr(cachedData);
+				bx::freePtr(_request.m_cachedData);
+				_request.m_cachedData = NULL;
 			}
 
-			return pipeline;
+			return _request.m_pipeline;
+		}
+
+		void requestPipelines(Frame* _render)
+		{
+			const FrameBufferHandle fbh = m_fbh;
+			m_pipelineRequestsDeferred = true;
+
+			SortKey key;
+			uint16_t view = UINT16_MAX;
+			const View* renderView = NULL;
+			uint64_t stateMask   = UINT64_MAX;
+			uint64_t stencilMask = UINT64_MAX;
+
+			for (uint32_t item = 0, numItems = _render->m_numRenderItems; item < numItems; ++item)
+			{
+				const bool isCompute = key.decode(_render->m_sortKeys[item], _render->m_viewRemap);
+
+				if (!isValid(key.m_program) )
+				{
+					continue;
+				}
+
+				if (isCompute)
+				{
+					getPipeline(key.m_program);
+					continue;
+				}
+
+				if (view != key.m_view)
+				{
+					view       = key.m_view;
+					renderView = &_render->view(view);
+					m_fbh      = renderView->m_fbh;
+
+					stateMask = isValid(m_fbh)
+						? getAttachmentStateMask(m_frameBuffers[m_fbh.idx].m_attachment, m_frameBuffers[m_fbh.idx].m_numTh)
+						: UINT64_MAX
+						;
+
+					stencilMask = isValid(m_fbh)
+						? getAttachmentStencilMask(m_frameBuffers[m_fbh.idx].m_attachment, m_frameBuffers[m_fbh.idx].m_numTh)
+						: UINT64_MAX
+						;
+				}
+
+				const RenderDraw& draw = _render->m_renderItem[_render->m_sortValues[item] ].draw;
+
+				const FrameBufferVK& frameBuffer = getFrameBuffer(m_fbh);
+
+				if (0 == draw.m_streamMask
+				||  VK_NULL_HANDLE == frameBuffer.m_renderPass
+				|| (!frameBuffer.isSwapChain() && !frameBuffer.isRenderable() ) )
+				{
+					continue;
+				}
+
+				const VertexLayout* layouts[BGFX_CONFIG_MAX_VERTEX_STREAMS];
+				uint8_t numStreams = 0;
+
+				if (UINT32_MAX != draw.m_streamMask)
+				{
+					for (bx::BitMaskToIndexIteratorT it(draw.m_streamMask)
+						; !it.isDone()
+						; it.next(), numStreams++
+						)
+					{
+						const uint8_t idx = it.getIndex();
+						const VertexBufferVK& vb = m_vertexBuffers[draw.m_stream[idx].m_handle.idx];
+						const uint16_t decl = isValid(draw.m_stream[idx].m_layoutHandle)
+							? draw.m_stream[idx].m_layoutHandle.idx
+							: vb.m_layoutHandle.idx
+							;
+						layouts[numStreams] = &m_vertexLayouts[decl];
+					}
+				}
+
+				const DepthControl& depthControl = (UINT16_MAX != draw.m_depthBias)
+					? _render->m_frameCache.m_depthBiasCache.m_cache[draw.m_depthBias]
+					: renderView->m_depthBias
+					;
+
+				getPipeline(
+					  draw.m_stateFlags & stateMask
+					, draw.m_rgba
+					, draw.m_stencil & stencilMask
+					, numStreams
+					, layouts
+					, key.m_program
+					, uint8_t(draw.m_instanceDataStride/16)
+					, depthControl.m_depthClamp
+					, depthControl.m_constant
+					, depthControl.m_slopeScale
+					, depthControl.m_clamp
+					, renderView->m_sampleMask & draw.m_sampleMask
+					);
+			}
+
+			m_pipelineRequestsDeferred = false;
+			m_fbh = fbh;
+
+			if (0 == m_numPipelineRequests)
+			{
+				return;
+			}
+
+			for (uint32_t ii = 0; ii < m_numPipelineRequests; ++ii)
+			{
+				if (!m_pipelineRequests[ii].m_compute)
+				{
+					readPipelineCache(m_pipelineRequests[ii]);
+				}
+			}
+
+			parallelFor(m_numPipelineRequests, 1, createPipelines, this);
+
+			for (uint32_t ii = 0; ii < m_numPipelineRequests; ++ii)
+			{
+				finishPipeline(m_pipelineRequests[ii]);
+			}
+
+			m_numPipelineRequests = 0;
+		}
+
+		static void createPipelines(uint32_t _begin, uint32_t _end, void* _userData)
+		{
+			RendererContextVK& context = *(RendererContextVK*)_userData;
+
+			for (uint32_t ii = _begin; ii < _end; ++ii)
+			{
+				context.createPipeline(context.m_pipelineRequests[ii]);
+			}
 		}
 
 		void resetDescriptorPools(uint32_t _frame)
@@ -6437,7 +6873,19 @@ VK_IMPORT_DEVICE
 			return -1;
 		}
 
-		VkResult allocateMemory(const VkMemoryRequirements* requirements, VkMemoryPropertyFlags propertyFlags, DeviceMemoryAllocationVK* memory, bool _forcePrivateDeviceAllocation)
+		void memoryTrack(MemoryType::Enum _type, int64_t _size)
+		{
+			m_memoryUsed[_type] += _size;
+		}
+
+		void memoryRetype(DeviceMemoryAllocationVK& _memory, MemoryType::Enum _type)
+		{
+			memoryTrack(_memory.memoryType, -int64_t(_memory.size) );
+			memoryTrack(_type, int64_t(_memory.size) );
+			_memory.memoryType = _type;
+		}
+
+		VkResult allocateMemory(const VkMemoryRequirements* requirements, VkMemoryPropertyFlags propertyFlags, DeviceMemoryAllocationVK* memory, bool _forcePrivateDeviceAllocation, MemoryType::Enum _type)
 		{
 			BGFX_PROFILER_SCOPE("RendererContextVK::allocateMemory", kColorResource);
 
@@ -6457,6 +6905,7 @@ VK_IMPORT_DEVICE
 				bool found = m_memoryLru.find(bx::narrowCast<uint32_t>(requirements->size), memoryType, memory);
 				if (found)
 				{
+					memoryRetype(*memory, _type);
 					return VK_SUCCESS;
 				}
 			}
@@ -6483,6 +6932,7 @@ VK_IMPORT_DEVICE
 					memory->size = bx::narrowCast<uint32_t>(ma.allocationSize);
 					memory->offset = 0;
 					memory->blockIdx = DeviceMemoryAllocationVK::kDedicated;
+					memory->memoryType = _type;
 					memory->data = NULL;
 					result = vkAllocateMemory(m_device, &ma, m_allocatorCb, &memory->mem);
 				}
@@ -6493,6 +6943,7 @@ VK_IMPORT_DEVICE
 			if (VK_SUCCESS == result)
 			{
 				m_heapAllocated[m_memoryProperties.memoryTypes[memory->memoryTypeIndex].heapIndex] += memory->size;
+				memoryTrack(_type, memory->size);
 			}
 			else
 			{
@@ -6521,7 +6972,7 @@ VK_IMPORT_DEVICE
 			}
 		}
 
-		VkResult allocateHostMemory(const VkMemoryRequirements* _requirements, VkMemoryPropertyFlags _flags, DeviceMemoryAllocationVK* _memory, bool _forcePrivateDeviceAllocation)
+		VkResult allocateHostMemory(const VkMemoryRequirements* _requirements, VkMemoryPropertyFlags _flags, DeviceMemoryAllocationVK* _memory, bool _forcePrivateDeviceAllocation, MemoryType::Enum _type)
 		{
 			if (m_memoryAllocator.m_persistentMap
 			&&  _requirements->size <= MemoryAllocatorVK::kMaxBlockSize)
@@ -6529,16 +6980,16 @@ VK_IMPORT_DEVICE
 				const int32_t memoryType = selectMemoryType(_requirements->memoryTypeBits, _flags, 0);
 
 				if (0 <= memoryType
-				&&  VK_SUCCESS == m_memoryAllocator.alloc(*_requirements, memoryType, MemoryKindVK::Host, _memory) )
+				&&  VK_SUCCESS == m_memoryAllocator.alloc(*_requirements, memoryType, MemoryKindVK::Host, _type, _memory) )
 				{
 					return VK_SUCCESS;
 				}
 			}
 
-			return allocateMemory(_requirements, _flags, _memory, _forcePrivateDeviceAllocation);
+			return allocateMemory(_requirements, _flags, _memory, _forcePrivateDeviceAllocation, _type);
 		}
 
-		VkResult allocateDeviceLocalMemory(const VkMemoryRequirements* _requirements, MemoryKindVK::Enum _kind, DeviceMemoryAllocationVK* _memory)
+		VkResult allocateDeviceLocalMemory(const VkMemoryRequirements* _requirements, MemoryKindVK::Enum _kind, MemoryType::Enum _type, DeviceMemoryAllocationVK* _memory)
 		{
 			BGFX_PROFILER_SCOPE("RendererContextVK::allocateDeviceLocalMemory", kColorResource);
 
@@ -6547,13 +6998,13 @@ VK_IMPORT_DEVICE
 				const int32_t memoryType = selectMemoryType(_requirements->memoryTypeBits, VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT, 0);
 
 				if (0 <= memoryType
-				&&  VK_SUCCESS == m_memoryAllocator.alloc(*_requirements, memoryType, _kind, _memory) )
+				&&  VK_SUCCESS == m_memoryAllocator.alloc(*_requirements, memoryType, _kind, _type, _memory) )
 				{
 					return VK_SUCCESS;
 				}
 			}
 
-			return allocateMemory(_requirements, VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT, _memory, false);
+			return allocateMemory(_requirements, VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT, _memory, false, _type);
 		}
 
 		VkResult createHostBuffer(uint32_t _size, VkMemoryPropertyFlags _flags, ::VkBuffer* _buffer, DeviceMemoryAllocationVK* _memory, bool _forcePrivateDeviceAllocation, const void* _data = NULL)
@@ -6582,12 +7033,12 @@ VK_IMPORT_DEVICE
 			VkMemoryRequirements mr;
 			vkGetBufferMemoryRequirements(m_device, *_buffer, &mr);
 
-			result = allocateHostMemory(&mr, _flags, _memory, _forcePrivateDeviceAllocation);
+			result = allocateHostMemory(&mr, _flags, _memory, _forcePrivateDeviceAllocation, MemoryType::Staging);
 
 			if (VK_SUCCESS != result
 			&&  (_flags & VK_MEMORY_PROPERTY_HOST_CACHED_BIT) )
 			{
-				result = allocateHostMemory(&mr, _flags & ~VK_MEMORY_PROPERTY_HOST_CACHED_BIT, _memory, _forcePrivateDeviceAllocation);
+				result = allocateHostMemory(&mr, _flags & ~VK_MEMORY_PROPERTY_HOST_CACHED_BIT, _memory, _forcePrivateDeviceAllocation, MemoryType::Staging);
 			}
 
 			if (VK_SUCCESS != result)
@@ -6710,11 +7161,28 @@ VK_IMPORT_DEVICE
 		uint16_t m_numWindows;
 		FrameBufferHandle m_windows[BGFX_CONFIG_MAX_FRAME_BUFFERS];
 		int64_t m_presentElapsed;
+		bool m_backBufferPresented;
 
 		MemoryLruVK m_memoryLru;
 		MemoryAllocatorVK m_memoryAllocator;
 		TransientStagingVK m_transientStaging[kMaxTransientStaging];
 		int64_t m_heapAllocated[VK_MAX_MEMORY_HEAPS] = {};
+
+		bool                       m_transientAliasing    = false;
+		VkDeviceMemory             m_transientMemory      = VK_NULL_HANDLE;
+		uint64_t                   m_transientMemorySize  = 0;
+		int64_t                    m_transientUsed        = 0;
+		int64_t                    m_transientNeeded      = 0;
+		int32_t                    m_transientMemoryType  = -1;
+		uint32_t                   m_transientGeneration  = 0;
+		uint32_t                   m_transientOversized   = 0;
+		uint32_t                   m_transientKeepFrames  = 0;
+		uint32_t                   m_transientFrame       = 0;
+		uint32_t                   m_transientNext        = 0;
+		uint16_t                   m_transientPos         = UINT16_MAX;
+		TextureBits                m_transientPlaced;
+		bx::ArrayT<TransientPlace> m_transientPlaces{g_allocatorHandle};
+		int64_t m_memoryUsed[MemoryType::Count] = {};
 
 		ChunkedScratchBufferVK m_uniformScratchBuffer;
 		StagingScratchBufferVK m_scratchStagingBuffer[BGFX_CONFIG_MAX_FRAME_LATENCY];
@@ -6756,6 +7224,10 @@ VK_IMPORT_DEVICE
 		HandleArenaT<FrameBufferVK,  BGFX_CONFIG_MAX_FRAME_BUFFERS>  m_frameBuffers;
 
 		Matrix4 m_predefinedUniforms[PredefinedUniform::Count];
+
+		PipelineRequestVK m_pipelineRequests[64];
+		uint32_t m_numPipelineRequests      = 0;
+		bool     m_pipelineRequestsDeferred = false;
 
 		struct PipelineMru
 		{
@@ -6916,6 +7388,21 @@ VK_IMPORT_DEVICE
 		_renderer->release(_obj);
 	}
 
+	void videoRelease(RendererContextVK* _renderer, VkImage& _obj)
+	{
+		_renderer->release(_obj);
+	}
+
+	void videoRelease(RendererContextVK* _renderer, VkDeviceMemory& _obj)
+	{
+		_renderer->release(_obj);
+	}
+
+	void videoReleaseCallback(RendererContextVK* _renderer, void (*_fn)(void*), void* _userData)
+	{
+		_renderer->m_cmd.release(_fn, _userData);
+	}
+
 	RendererContextI* rendererCreate(const Init& _init)
 	{
 		s_renderVK = BX_NEW_PTR(g_allocatorBlk, RendererContextVK);
@@ -6997,11 +7484,14 @@ VK_DESTROY
 	static void freeDeviceMemory(DeviceMemoryAllocationVK& _alloc)
 	{
 		s_renderVK->m_heapAllocated[s_renderVK->m_memoryProperties.memoryTypes[_alloc.memoryTypeIndex].heapIndex] -= _alloc.size;
+		s_renderVK->memoryTrack(_alloc.memoryType, -int64_t(_alloc.size) );
 		vkDestroy(_alloc.mem);
 	}
 
 	void MemoryLruVK::recycle(DeviceMemoryAllocationVK& _alloc)
 	{
+		s_renderVK->memoryRetype(_alloc, MemoryType::Internal);
+
 		if (kMaxEntries == lru.getNumHandles() )
 		{
 			// Evict LRU
@@ -7105,6 +7595,23 @@ VK_DESTROY
 		totalSizeCached = 0;
 	}
 
+	uint64_t MemoryLruVK::getCached(uint32_t _memoryTypeBits) const
+	{
+		uint64_t cached = 0;
+
+		for (uint16_t slot = lru.getFront(); UINT16_MAX != slot; slot = lru.getNext(slot) )
+		{
+			const DeviceMemoryAllocationVK& alloc = entries[slot];
+
+			if (0 != (_memoryTypeBits & (UINT32_C(1) << alloc.memoryTypeIndex) ) )
+			{
+				cached += alloc.size;
+			}
+		}
+
+		return cached;
+	}
+
 	MemoryAllocatorVK::MemoryAllocatorVK()
 	{
 		bx::memSet(m_allocator, 0, sizeof(m_allocator) );
@@ -7175,6 +7682,7 @@ VK_DESTROY
 		++m_numSlabs[_memoryTypeIndex][_kind];
 
 		s_renderVK->m_heapAllocated[s_renderVK->m_memoryProperties.memoryTypes[_memoryTypeIndex].heapIndex] += _size;
+		s_renderVK->memoryTrack(MemoryType::Internal, _size);
 
 		_allocator.addSlab(bx::Blk(uint64_t(slabIdx + 1) << kSlabShift, _size, 0, false, bx::AllocatorOp::Allocate) );
 
@@ -7194,12 +7702,13 @@ VK_DESTROY
 		}
 
 		s_renderVK->m_heapAllocated[s_renderVK->m_memoryProperties.memoryTypes[slab.memoryTypeIndex].heapIndex] -= slab.size;
+		s_renderVK->memoryTrack(MemoryType::Internal, -int64_t(slab.size) );
 
 		vkDestroy(slab.mem);
 		m_slabHandle.free(_slabIdx);
 	}
 
-	VkResult MemoryAllocatorVK::alloc(const VkMemoryRequirements& _requirements, int32_t _memoryTypeIndex, MemoryKindVK::Enum _kind, DeviceMemoryAllocationVK* _alloc)
+	VkResult MemoryAllocatorVK::alloc(const VkMemoryRequirements& _requirements, int32_t _memoryTypeIndex, MemoryKindVK::Enum _kind, MemoryType::Enum _type, DeviceMemoryAllocationVK* _alloc)
 	{
 		Allocator*& allocator = m_allocator[_memoryTypeIndex][_kind];
 
@@ -7241,6 +7750,7 @@ VK_DESTROY
 		_alloc->memoryTypeIndex = _memoryTypeIndex;
 		_alloc->blockIdx        = blk.bookKeeping;
 		_alloc->slabIdx         = slabIdx;
+		_alloc->memoryType      = MemoryType::Internal;
 		_alloc->data            = NULL != m_slab[slabIdx].data
 			? m_slab[slabIdx].data + _alloc->offset
 			: NULL
@@ -7248,11 +7758,16 @@ VK_DESTROY
 
 		blk.invalidate();
 
+		s_renderVK->memoryRetype(*_alloc, _type);
+
 		return VK_SUCCESS;
 	}
 
 	void MemoryAllocatorVK::free(const DeviceMemoryAllocationVK& _alloc)
 	{
+		s_renderVK->memoryTrack(_alloc.memoryType, -int64_t(_alloc.size) );
+		s_renderVK->memoryTrack(MemoryType::Internal, int64_t(_alloc.size) );
+
 		const Slab& slab = m_slab[_alloc.slabIdx];
 		Allocator& allocator = *m_allocator[slab.memoryTypeIndex][slab.kind];
 
@@ -7277,7 +7792,32 @@ VK_DESTROY
 		}
 	}
 
-	void StagingScratchBufferVK::create(uint32_t _size, uint32_t _count, VkBufferUsageFlags usage, uint32_t _align)
+	uint64_t MemoryAllocatorVK::getFree(uint32_t _memoryTypeBits) const
+	{
+		uint64_t freeBytes = 0;
+
+		for (uint32_t ii = 0; ii < VK_MAX_MEMORY_TYPES; ++ii)
+		{
+			if (0 == (_memoryTypeBits & (UINT32_C(1) << ii) ) )
+			{
+				continue;
+			}
+
+			for (uint32_t jj = 0; jj < MemoryKindVK::Count; ++jj)
+			{
+				const Allocator* allocator = m_allocator[ii][jj];
+
+				if (NULL != allocator)
+				{
+					freeBytes += allocator->getTotal() - allocator->getUsed();
+				}
+			}
+		}
+
+		return freeBytes;
+	}
+
+	void StagingScratchBufferVK::create(uint32_t _size, uint32_t _count, VkBufferUsageFlags usage, uint32_t _align, MemoryType::Enum _type)
 	{
 		const VkAllocationCallbacks* allocatorCb = s_renderVK->m_allocatorCb;
 		const VkDevice device = s_renderVK->m_device;
@@ -7310,12 +7850,12 @@ VK_DESTROY
 			);
 
 		VkMemoryPropertyFlags flags = VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT | VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT;
-		VkResult result = s_renderVK->allocateMemory(&mr, flags, &m_deviceMem, true);
+		VkResult result = s_renderVK->allocateMemory(&mr, flags, &m_deviceMem, true, _type);
 
 		if (VK_SUCCESS != result)
 		{
 			flags &= ~VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT;
-			VK_CHECK(s_renderVK->allocateMemory(&mr, flags, &m_deviceMem, true) );
+			VK_CHECK(s_renderVK->allocateMemory(&mr, flags, &m_deviceMem, true, _type) );
 		}
 
 		m_size = (uint32_t)mr.size;
@@ -7332,7 +7872,7 @@ VK_DESTROY
 		const VkPhysicalDeviceLimits& deviceLimits = s_renderVK->m_deviceProperties.limits;
 		const uint32_t align = uint32_t(deviceLimits.minUniformBufferOffsetAlignment);
 
-		create(_size, _count, VK_BUFFER_USAGE_UNIFORM_BUFFER_BIT, align);
+		create(_size, _count, VK_BUFFER_USAGE_UNIFORM_BUFFER_BIT, align, MemoryType::UniformBuffer);
 	}
 
 	void StagingScratchBufferVK::createStaging(uint32_t _size)
@@ -7340,7 +7880,7 @@ VK_DESTROY
 		const VkPhysicalDeviceLimits& deviceLimits = s_renderVK->m_deviceProperties.limits;
 		const uint32_t align = uint32_t(deviceLimits.optimalBufferCopyOffsetAlignment);
 
-		create(_size, 1, VK_BUFFER_USAGE_TRANSFER_SRC_BIT | VK_BUFFER_USAGE_TRANSFER_DST_BIT, align);
+		create(_size, 1, VK_BUFFER_USAGE_TRANSFER_SRC_BIT | VK_BUFFER_USAGE_TRANSFER_DST_BIT, align, MemoryType::Staging);
 	}
 
 	void StagingScratchBufferVK::destroy()
@@ -7441,12 +7981,12 @@ VK_DESTROY
 			);
 
 		VkMemoryPropertyFlags flags = VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT | VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT;
-		VkResult result = s_renderVK->allocateMemory(&mr, flags, &_chunk.deviceMem, true);
+		VkResult result = s_renderVK->allocateMemory(&mr, flags, &_chunk.deviceMem, true, MemoryType::UniformBuffer);
 
 		if (VK_SUCCESS != result)
 		{
 			flags &= ~VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT;
-			VK_CHECK(s_renderVK->allocateMemory(&mr, flags, &_chunk.deviceMem, true) );
+			VK_CHECK(s_renderVK->allocateMemory(&mr, flags, &_chunk.deviceMem, true, MemoryType::UniformBuffer) );
 		}
 
 		BX_ASSERT(mr.size >= m_chunkSize, "Memory requirement is smaller than the requested chunk size.");
@@ -7518,7 +8058,7 @@ VK_DESTROY
 		VkMemoryRequirements mr;
 		vkGetBufferMemoryRequirements(device, m_buffer, &mr);
 
-		VK_CHECK(s_renderVK->allocateDeviceLocalMemory(&mr, MemoryKindVK::Buffer, &m_deviceMem) );
+		VK_CHECK(s_renderVK->allocateDeviceLocalMemory(&mr, MemoryKindVK::Buffer, MemoryType::Buffer, &m_deviceMem) );
 
 		VK_CHECK(vkBindBufferMemory(device, m_buffer, m_deviceMem.mem, m_deviceMem.offset) );
 
@@ -8639,6 +9179,53 @@ VK_DESTROY
 			);
 	}
 
+	struct ReadDepthVK
+	{
+		const uint8_t* m_depthPlane;
+		const uint8_t* m_stencilPlane;
+		uint8_t*       m_data;
+		uint32_t       m_width;
+		uint32_t       m_texelSize;
+		uint32_t       m_dstPitch;
+	};
+
+	static void readDepthRows(uint32_t _begin, uint32_t _end, void* _userData)
+	{
+		const ReadDepthVK& read = *(const ReadDepthVK*)_userData;
+
+		for (uint32_t yy = _begin; yy < _end; ++yy)
+		{
+			const uint8_t* depthRow   = read.m_depthPlane   + yy * read.m_width * 4;
+			const uint8_t* stencilRow = read.m_stencilPlane + yy * read.m_width;
+			uint8_t*       dstRow     = read.m_data         + yy * read.m_dstPitch;
+
+			for (uint32_t xx = 0; xx < read.m_width; ++xx)
+			{
+				uint8_t* texel = dstRow + xx * read.m_texelSize;
+
+				if (4 == read.m_texelSize)
+				{
+					uint32_t depth;
+					bx::memCopy(&depth, depthRow + xx * 4, 4);
+
+					texel[0] = uint8_t(depth      );
+					texel[1] = uint8_t(depth >>  8);
+					texel[2] = uint8_t(depth >> 16);
+					texel[3] = stencilRow[xx];
+				}
+				else
+				{
+					bx::memCopy(texel, depthRow + xx * 4, 4);
+
+					texel[4] = stencilRow[xx];
+					texel[5] = 0;
+					texel[6] = 0;
+					texel[7] = 0;
+				}
+			}
+		}
+	}
+
 	void ReadbackVK::readback(const DeviceMemoryAllocationVK& _memory, void* _data, VkImageAspectFlags _aspect, uint8_t _mip) const
 	{
 		BGFX_PROFILER_SCOPE("ReadbackVK::readback", kColorResource);
@@ -8660,41 +9247,18 @@ VK_DESTROY
 		if (isDepthStencilAspect(_aspect, m_format) )
 		{
 			const uint32_t mipWidth = bx::max(1, m_width >> _mip);
-			const uint8_t* depthPlane   = src;
-			const uint8_t* stencilPlane = src + mipWidth * mipHeight * 4;
-			const uint32_t texelSize    = blockInfo.blockSize;
 
-			for (uint32_t yy = 0; yy < mipHeight; ++yy)
+			ReadDepthVK read =
 			{
-				const uint8_t* depthRow   = depthPlane   + yy * mipWidth * 4;
-				const uint8_t* stencilRow = stencilPlane + yy * mipWidth;
-				uint8_t*       dstRow     = (uint8_t*)_data + yy * rowPitch;
+				.m_depthPlane   = src,
+				.m_stencilPlane = src + mipWidth * mipHeight * 4,
+				.m_data         = (uint8_t*)_data,
+				.m_width        = mipWidth,
+				.m_texelSize    = blockInfo.blockSize,
+				.m_dstPitch     = rowPitch,
+			};
 
-				for (uint32_t xx = 0; xx < mipWidth; ++xx)
-				{
-					uint8_t* texel = dstRow + xx * texelSize;
-
-					if (4 == texelSize)
-					{
-						uint32_t depth;
-						bx::memCopy(&depth, depthRow + xx * 4, 4);
-
-						texel[0] = uint8_t(depth      );
-						texel[1] = uint8_t(depth >>  8);
-						texel[2] = uint8_t(depth >> 16);
-						texel[3] = stencilRow[xx];
-					}
-					else
-					{
-						bx::memCopy(texel, depthRow + xx * 4, 4);
-
-						texel[4] = stencilRow[xx];
-						texel[5] = 0;
-						texel[6] = 0;
-						texel[7] = 0;
-					}
-				}
-			}
+			parallelFor(mipHeight, 64, readDepthRows, &read);
 		}
 		else
 		{
@@ -8726,7 +9290,7 @@ VK_DESTROY
 		m_numMips = 1;
 		m_numSides = 1;
 
-		VkResult result = createImages(_commandBuffer);
+		VkResult result = createImages(_commandBuffer, MemoryType::SwapChain);
 
 		if (VK_SUCCESS == result)
 		{
@@ -8740,7 +9304,7 @@ VK_DESTROY
 		return result;
 	}
 
-	VkResult TextureVK::createImages(VkCommandBuffer _commandBuffer, uint64_t _external)
+	VkResult TextureVK::createImages(VkCommandBuffer _commandBuffer, MemoryType::Enum _memoryType, uint64_t _external)
 	{
 		BGFX_PROFILER_SCOPE("TextureVK::createImages", kColorResource);
 
@@ -8852,6 +9416,13 @@ VK_DESTROY
 			m_flags &= ~BGFX_TEXTURE_RT_TRANSIENT;
 		}
 
+		const bool aliased = true
+			&& 0 != (m_flags & BGFX_TEXTURE_INTERNAL_TRANSIENT)
+			&& s_renderVK->m_transientAliasing
+			&& !transient
+			&& 0 == _external
+			;
+
 		BX_ASSERT(1 == m_sampler.Count || ici.mipLevels <= 1
 			, "Can't create multisample image with mip chain."
 			);
@@ -8878,27 +9449,34 @@ VK_DESTROY
 			VkMemoryRequirements imageMemReq;
 			vkGetImageMemoryRequirements(device, m_textureImage, &imageMemReq);
 
-			result = transient
-				? s_renderVK->allocateMemory(&imageMemReq, VK_MEMORY_PROPERTY_LAZILY_ALLOCATED_BIT, &m_textureDeviceMem, false)
-				: VK_ERROR_UNKNOWN
-				;
-
-			if (VK_SUCCESS != result)
+			if (aliased)
 			{
-				result = s_renderVK->allocateDeviceLocalMemory(&imageMemReq, MemoryKindVK::Image, &m_textureDeviceMem);
+				transientInit(ici, imageMemReq);
 			}
-
-			if (VK_SUCCESS != result)
+			else
 			{
-				BX_TRACE("Create texture image error: allocateMemory failed %d: %s.", result, getName(result) );
-				return result;
-			}
+				result = transient
+					? s_renderVK->allocateMemory(&imageMemReq, VK_MEMORY_PROPERTY_LAZILY_ALLOCATED_BIT, &m_textureDeviceMem, false, _memoryType)
+					: VK_ERROR_UNKNOWN
+					;
 
-			result = vkBindImageMemory(device, m_textureImage, m_textureDeviceMem.mem, m_textureDeviceMem.offset);
-			if (VK_SUCCESS != result)
-			{
-				BX_TRACE("Create texture image error: vkBindImageMemory failed %d: %s.", result, getName(result) );
-				return result;
+				if (VK_SUCCESS != result)
+				{
+					result = s_renderVK->allocateDeviceLocalMemory(&imageMemReq, MemoryKindVK::Image, _memoryType, &m_textureDeviceMem);
+				}
+
+				if (VK_SUCCESS != result)
+				{
+					BX_TRACE("Create texture image error: allocateMemory failed %d: %s.", result, getName(result) );
+					return result;
+				}
+
+				result = vkBindImageMemory(device, m_textureImage, m_textureDeviceMem.mem, m_textureDeviceMem.offset);
+				if (VK_SUCCESS != result)
+				{
+					BX_TRACE("Create texture image error: vkBindImageMemory failed %d: %s.", result, getName(result) );
+					return result;
+				}
 			}
 		}
 
@@ -8926,7 +9504,13 @@ VK_DESTROY
 			VkMemoryRequirements imageMemReq_resolve;
 			vkGetImageMemoryRequirements(device, m_singleMsaaImage, &imageMemReq_resolve);
 
-			result = s_renderVK->allocateDeviceLocalMemory(&imageMemReq_resolve, MemoryKindVK::Image, &m_singleMsaaDeviceMem);
+			if (aliased)
+			{
+				transientInitResolve(ici_resolve, imageMemReq_resolve);
+				return result;
+			}
+
+			result = s_renderVK->allocateDeviceLocalMemory(&imageMemReq_resolve, MemoryKindVK::Image, _memoryType, &m_singleMsaaDeviceMem);
 			if (VK_SUCCESS != result)
 			{
 				BX_TRACE("Create texture image error: allocateMemory failed %d: %s.", result, getName(result) );
@@ -9052,7 +9636,7 @@ VK_DESTROY
 				, swizzle ? " (swizzle BGRA8 -> RGBA8)" : ""
 				);
 
-			VK_CHECK(createImages(_commandBuffer, _external) );
+			VK_CHECK(createImages(_commandBuffer, 0 != (m_flags & BGFX_TEXTURE_RT_MASK) ? MemoryType::RenderTarget : MemoryType::Texture, _external) );
 
 			if (isVideoDecodeDst)
 			{
@@ -9252,7 +9836,8 @@ VK_DESTROY
 					s_renderVK->recycleMemory(stagingBuffer.m_deviceMem);
 				}
 			}
-			else if (0 == _external)
+			else if (0 == _external
+			&&       NULL == m_transient)
 			{
 				setState(_commandBuffer, m_sampledLayout);
 			}
@@ -9303,9 +9888,144 @@ VK_DESTROY
 			s_renderVK->recycleMemory(m_singleMsaaDeviceMem);
 		}
 
+		m_textureDeviceMem    = {};
+		m_singleMsaaDeviceMem = {};
+
 		m_aspectFlags = VK_IMAGE_ASPECT_NONE;
 		m_currentImageLayout = VK_IMAGE_LAYOUT_UNDEFINED;
 		m_currentSingleMsaaImageLayout = VK_IMAGE_LAYOUT_UNDEFINED;
+
+		if (NULL != m_transient)
+		{
+			s_renderVK->m_transientPlaced.set(s_renderVK->m_textures.indexOf(*this), false);
+			bx::deletePtr(m_transient);
+			m_transient = NULL;
+		}
+	}
+
+	void TextureVK::transientInit(const VkImageCreateInfo& _ici, const VkMemoryRequirements& _requirements)
+	{
+		m_transient = BX_NEW_PTR(g_allocatorBlk, TransientTextureVK);
+
+		TransientTextureVK& tt = *m_transient;
+		tt.ici            = _ici;
+		tt.resolveIci     = _ici;
+		tt.size           = _requirements.size;
+		tt.alignment      = _requirements.alignment;
+		tt.resolveOffset  = 0;
+		tt.offset         = UINT64_MAX;
+		tt.memoryTypeBits = _requirements.memoryTypeBits;
+		tt.heapGeneration = 0;
+		tt.activeFrame    = UINT32_MAX;
+		tt.last           = 0;
+		tt.hasResolve     = false;
+		tt.bound          = false;
+		tt.name[0]        = '\0';
+	}
+
+	void TextureVK::transientInitResolve(const VkImageCreateInfo& _ici, const VkMemoryRequirements& _requirements)
+	{
+		TransientTextureVK& tt = *m_transient;
+		tt.resolveIci      = _ici;
+		tt.resolveOffset   = bx::alignUp(tt.size, size_t(_requirements.alignment) );
+		tt.size            = tt.resolveOffset + _requirements.size;
+		tt.alignment       = bx::max<uint64_t>(tt.alignment, _requirements.alignment);
+		tt.memoryTypeBits &= _requirements.memoryTypeBits;
+		tt.hasResolve      = true;
+	}
+
+	void TextureVK::transientBind(VkDeviceMemory _memory, uint64_t _offset, uint32_t _heapGeneration)
+	{
+		TransientTextureVK& tt = *m_transient;
+
+		if (tt.bound)
+		{
+			transientUnbind();
+		}
+
+		const VkDevice device = s_renderVK->m_device;
+
+		VK_CHECK(vkBindImageMemory(device, m_textureImage, _memory, _offset) );
+
+		if (tt.hasResolve)
+		{
+			VK_CHECK(vkBindImageMemory(device, m_singleMsaaImage, _memory, _offset + tt.resolveOffset) );
+		}
+
+		m_currentImageLayout           = VK_IMAGE_LAYOUT_UNDEFINED;
+		m_currentSingleMsaaImageLayout = VK_IMAGE_LAYOUT_UNDEFINED;
+		m_readback.create(m_textureImage, m_width, m_height, TextureFormat::Enum(m_textureFormat) );
+
+		tt.offset         = _offset;
+		tt.heapGeneration = _heapGeneration;
+		tt.bound          = true;
+	}
+
+	void TextureVK::transientUnbind()
+	{
+		TransientTextureVK& tt = *m_transient;
+
+		if (!tt.bound)
+		{
+			return;
+		}
+
+		const VkDevice device = s_renderVK->m_device;
+		const VkAllocationCallbacks* allocatorCb = s_renderVK->m_allocatorCb;
+
+		s_renderVK->m_imageViewCache.invalidateWithParent(s_renderVK->m_textures.indexOf(*this) );
+
+		s_renderVK->release(m_textureImage);
+		VK_CHECK(vkCreateImage(device, &tt.ici, allocatorCb, &m_textureImage) );
+
+		if (tt.hasResolve)
+		{
+			s_renderVK->release(m_singleMsaaImage);
+			VK_CHECK(vkCreateImage(device, &tt.resolveIci, allocatorCb, &m_singleMsaaImage) );
+		}
+
+		m_currentImageLayout           = VK_IMAGE_LAYOUT_UNDEFINED;
+		m_currentSingleMsaaImageLayout = VK_IMAGE_LAYOUT_UNDEFINED;
+		m_readback.create(m_textureImage, m_width, m_height, TextureFormat::Enum(m_textureFormat) );
+
+		if ('\0' != tt.name[0])
+		{
+			setDebugObjectName(device, m_textureImage, "%s", tt.name);
+
+			if (tt.hasResolve)
+			{
+				setDebugObjectName(device, m_singleMsaaImage, "%s", tt.name);
+			}
+		}
+
+		tt.offset = UINT64_MAX;
+		tt.bound  = false;
+	}
+
+	void TextureVK::transientFallback()
+	{
+		transientUnbind();
+
+		const VkDevice device = s_renderVK->m_device;
+		const MemoryType::Enum memoryType = 0 != (m_flags & BGFX_TEXTURE_RT_MASK)
+			? MemoryType::RenderTarget
+			: MemoryType::Texture
+			;
+
+		VkMemoryRequirements requirements;
+		vkGetImageMemoryRequirements(device, m_textureImage, &requirements);
+		VK_CHECK(s_renderVK->allocateDeviceLocalMemory(&requirements, MemoryKindVK::Image, memoryType, &m_textureDeviceMem) );
+		VK_CHECK(vkBindImageMemory(device, m_textureImage, m_textureDeviceMem.mem, m_textureDeviceMem.offset) );
+
+		if (m_transient->hasResolve)
+		{
+			vkGetImageMemoryRequirements(device, m_singleMsaaImage, &requirements);
+			VK_CHECK(s_renderVK->allocateDeviceLocalMemory(&requirements, MemoryKindVK::Image, memoryType, &m_singleMsaaDeviceMem) );
+			VK_CHECK(vkBindImageMemory(device, m_singleMsaaImage, m_singleMsaaDeviceMem.mem, m_singleMsaaDeviceMem.offset) );
+		}
+
+		bx::deletePtr(m_transient);
+		m_transient = NULL;
 	}
 
 	void TextureVK::update(VkCommandBuffer _commandBuffer, uint8_t _side, uint8_t _mip, const Rect& _rect, uint16_t _z, uint16_t _depth, uint16_t _pitch, const Memory* _mem)
@@ -10882,6 +11602,14 @@ VK_DESTROY
 			return result;
 		}
 
+		m_backBufferMemory = int64_t(m_numSwapChainImages)
+			* m_sci.imageExtent.width
+			* m_sci.imageExtent.height
+			* bimg::getBitsPerPixel(bimg::TextureFormat::Enum(m_colorFormat) )
+			/ 8
+			;
+		s_renderVK->memoryTrack(MemoryType::SwapChain, m_backBufferMemory);
+
 		VkImageViewCreateInfo ivci;
 		ivci.sType = VK_STRUCTURE_TYPE_IMAGE_VIEW_CREATE_INFO;
 		ivci.pNext = NULL;
@@ -10979,6 +11707,9 @@ VK_DESTROY
 
 		release(m_swapChain);
 		m_numSwapChainImages = 0;
+
+		s_renderVK->memoryTrack(MemoryType::SwapChain, -m_backBufferMemory);
+		m_backBufferMemory = 0;
 	}
 
 	VkResult SwapChainVK::createAttachments(VkCommandBuffer _commandBuffer)
@@ -11950,6 +12681,21 @@ VK_DESTROY
 	{
 		BGFX_PROFILER_SCOPE("FrameBufferVK::postReset", kColorFrame);
 
+		for (uint8_t ii = 0; ii < m_numTh; ++ii)
+		{
+			const TextureVK& texture = s_renderVK->m_textures[m_attachment[ii].handle.idx];
+
+			if (NULL != texture.m_transient
+			&&  !texture.m_transient->bound)
+			{
+				m_depth              = BGFX_INVALID_HANDLE;
+				m_num                = 0;
+				m_framebuffer        = VK_NULL_HANDLE;
+				m_currentFramebuffer = VK_NULL_HANDLE;
+				return;
+			}
+		}
+
 		if (m_numTh > 0)
 		{
 			const VkDevice device = s_renderVK->m_device;
@@ -12046,6 +12792,11 @@ VK_DESTROY
 				{
 					TextureVK& texture = s_renderVK->m_textures[at.handle.idx];
 
+					if (s_renderVK->isTransientDead(texture) )
+					{
+						continue;
+					}
+
 					const bool resolved = false
 						|| 0 != (m_resolved & (1<<ii) )
 						|| 0 != (texture.m_flags & BGFX_TEXTURE_RT_TRANSIENT)
@@ -12138,9 +12889,8 @@ VK_DESTROY
 
 	bool FrameBufferVK::isRenderable() const
 	{
-		return false
-			|| (NULL == m_nwh && m_currentFramebuffer != VK_NULL_HANDLE)
-			|| m_swapChain.m_needPresent
+		return m_currentFramebuffer != VK_NULL_HANDLE
+			&& (NULL == m_nwh || m_swapChain.m_needPresent)
 			;
 	}
 
@@ -12303,6 +13053,12 @@ VK_DESTROY
 			m_currentFence = commandList.m_fence;
 
 			s_renderVK->m_occlusionQuery.reset(m_currentFrameInFlight, m_activeCommandBuffer);
+
+			for (TextureHandle th : m_external)
+			{
+				TextureVK& texture = s_renderVK->m_textures[th.idx];
+				texture.setState(m_activeCommandBuffer, texture.m_sampledLayout);
+			}
 		}
 
 		if (NULL != _outCommandBuffer)
@@ -12451,6 +13207,11 @@ VK_DESTROY
 		m_transientStaging[m_currentFrameInFlight].add(_staging);
 	}
 
+	void CommandQueueVK::release(void (*_fn)(void*), void* _userData)
+	{
+		m_releaseCallback[m_currentFrameInFlight].add({ .m_fn = _fn, .m_userData = _userData });
+	}
+
 	void CommandQueueVK::consume()
 	{
 		BGFX_PROFILER_SCOPE("CommandQueueVK::consume", kColorResource);
@@ -12504,6 +13265,13 @@ VK_DESTROY
 		}
 
 		m_release[m_consumeIndex].clear();
+
+		for (const Callback& callback : m_releaseCallback[m_consumeIndex])
+		{
+			callback.m_fn(callback.m_userData);
+		}
+
+		m_releaseCallback[m_consumeIndex].clear();
 	}
 
 	void CommandQueueVK::addExternal(TextureHandle _handle)
@@ -12533,7 +13301,7 @@ VK_DESTROY
 			;
 	}
 
-	void RendererContextVK::submitBlitBatch(BlitState& _bs, uint16_t _view)
+	void RendererContextVK::submitBlitBatch(BlitState& _bs, uint16_t _view, uint16_t _limit)
 	{
 		constexpr uint32_t kMaxItems = 128;
 		VkImageLayout srcLayouts[kMaxItems];
@@ -12544,6 +13312,7 @@ VK_DESTROY
 		BlitState bs0 = _bs;
 
 		while (bs0.hasItem(_view)
+		&&     bs0.m_key.m_view < _limit
 		&&     numItems < kMaxItems)
 		{
 			const uint32_t item = numItems++;
@@ -12978,7 +13747,301 @@ VK_DESTROY
 
 		while (_bs.hasItem(_view) )
 		{
-			submitBlitBatch(_bs, _view);
+			transientActivate(_bs.m_key.m_view);
+			submitBlitBatch(_bs, _view, transientNextFirst() );
+		}
+	}
+
+	struct TransientFrameBufferResetVK
+	{
+		void operator()(FrameBufferVK& _frameBuffer) const
+		{
+			if (_frameBuffer.isSwapChain() )
+			{
+				return;
+			}
+
+			for (uint32_t ii = 0, num = _frameBuffer.m_numTh; ii < num; ++ii)
+			{
+				const TextureHandle handle = _frameBuffer.m_attachment[ii].handle;
+
+				if (isValid(handle)
+				&&  changed->get(handle.idx) )
+				{
+					_frameBuffer.preReset();
+					_frameBuffer.postReset();
+					return;
+				}
+			}
+		}
+
+		const RendererContextVK::TextureBits* changed;
+	};
+
+	static int32_t transientPlaceSizeCompare(const void* _lhs, const void* _rhs)
+	{
+		using TransientPlace = RendererContextVK::TransientPlace;
+		const TransientPlace& lhs = *(const TransientPlace*)_lhs;
+		const TransientPlace& rhs = *(const TransientPlace*)_rhs;
+
+		if (lhs.size != rhs.size)
+		{
+			return lhs.size > rhs.size ? -1 : 1;
+		}
+
+		return int32_t(lhs.handle) - int32_t(rhs.handle);
+	}
+
+	static int32_t transientPlaceFirstCompare(const void* _lhs, const void* _rhs)
+	{
+		using TransientPlace = RendererContextVK::TransientPlace;
+		const TransientPlace& lhs = *(const TransientPlace*)_lhs;
+		const TransientPlace& rhs = *(const TransientPlace*)_rhs;
+
+		if (lhs.first != rhs.first)
+		{
+			return int32_t(lhs.first) - int32_t(rhs.first);
+		}
+
+		return int32_t(lhs.handle) - int32_t(rhs.handle);
+	}
+
+	void RendererContextVK::transientPlace(const Frame* _render)
+	{
+		m_transientPlaces.clear();
+		m_transientNext = 0;
+		++m_transientFrame;
+
+		uint32_t memoryTypeBits = UINT32_MAX;
+
+		for (uint32_t ii = 0, num = _render->m_transientLifetimes.getCount(); ii < num; ++ii)
+		{
+			const TransientLifetime& lifetime = _render->m_transientLifetimes[ii];
+			TextureVK& texture = m_textures[lifetime.handle];
+
+			if (NULL == texture.m_transient)
+			{
+				continue;
+			}
+
+			texture.m_transient->last = lifetime.last;
+			memoryTypeBits &= texture.m_transient->memoryTypeBits;
+
+			m_transientPlaces.add(
+				{
+					.size           = texture.m_transient->size,
+					.alignment      = texture.m_transient->alignment,
+					.offset         = 0,
+					.memoryTypeBits = texture.m_transient->memoryTypeBits,
+					.handle         = lifetime.handle,
+					.first          = lifetime.first,
+					.last           = lifetime.last,
+				});
+		}
+
+		uint32_t numPlaces = m_transientPlaces.getCount();
+		bx::quickSort(m_transientPlaces.getPtr(), numPlaces, sizeof(TransientPlace), transientPlaceSizeCompare);
+
+		int32_t memoryType = 0 < numPlaces
+			? selectMemoryType(memoryTypeBits, VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT)
+			: m_transientMemoryType
+			;
+
+		if (0 < numPlaces
+		&&  0 > memoryType)
+		{
+			memoryType = selectMemoryType(m_transientPlaces[0].memoryTypeBits, VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT);
+
+			for (uint32_t ii = numPlaces; 0 < ii; --ii)
+			{
+				const TransientPlace& place = m_transientPlaces[ii - 1];
+
+				if (0 == (place.memoryTypeBits & (1u << memoryType) ) )
+				{
+					m_transientPlaced.set(place.handle, false);
+					m_textures[place.handle].transientFallback();
+					m_transientPlaces.remove(ii - 1, bx::kOrdered);
+				}
+			}
+
+			numPlaces = m_transientPlaces.getCount();
+		}
+
+		uint64_t heapSize = 0;
+		m_transientUsed   = 0;
+
+		for (uint32_t ii = 0; ii < numPlaces; ++ii)
+		{
+			TransientPlace& at = m_transientPlaces[ii];
+
+			for (bool moved = true; moved;)
+			{
+				moved = false;
+
+				for (uint32_t jj = 0; jj < ii; ++jj)
+				{
+					const TransientPlace& placed = m_transientPlaces[jj];
+
+					if (true
+					&&  at.first      <= placed.last
+					&&  placed.first  <= at.last
+					&&  at.offset     <  placed.offset + placed.size
+					&&  placed.offset <  at.offset + at.size)
+					{
+						at.offset = bx::alignUp(placed.offset + placed.size, size_t(at.alignment) );
+						moved     = true;
+					}
+				}
+			}
+
+			heapSize = bx::max(heapSize, uint64_t(bx::alignUp(at.offset + at.size, size_t(at.alignment) ) ) );
+			m_transientUsed += int64_t(bx::alignUp(at.size, size_t(at.alignment) ) );
+		}
+
+		m_transientNeeded = int64_t(heapSize);
+
+		TextureBits changed;
+		changed.setCount(BGFX_CONFIG_MAX_TEXTURES);
+		changed.clear(true);
+
+		const bool oversized = true
+			&& 0 != m_transientKeepFrames
+			&& 2*heapSize < m_transientMemorySize
+			;
+
+		m_transientOversized = oversized ? m_transientOversized + 1 : 0;
+
+		if (heapSize > m_transientMemorySize
+		||  memoryType != m_transientMemoryType
+		||  m_transientOversized > m_transientKeepFrames)
+		{
+			transientMemoryCreate(heapSize, memoryType, changed);
+			m_transientOversized = 0;
+		}
+
+		for (uint32_t ii = 0; ii < numPlaces; ++ii)
+		{
+			const TransientPlace& place = m_transientPlaces[ii];
+			TextureVK& texture = m_textures[place.handle];
+			const TransientTextureVK& tt = *texture.m_transient;
+
+			if (!tt.bound
+			||  tt.heapGeneration != m_transientGeneration
+			||  tt.offset         != place.offset)
+			{
+				texture.transientBind(m_transientMemory, place.offset, m_transientGeneration);
+				m_transientPlaced.set(place.handle, true);
+				changed.set(place.handle, true);
+			}
+		}
+
+		if (changed.begin() != changed.end() )
+		{
+			m_frameBuffers.each(TransientFrameBufferResetVK{ .changed = &changed });
+		}
+
+		bx::quickSort(m_transientPlaces.getPtr(), numPlaces, sizeof(TransientPlace), transientPlaceFirstCompare);
+	}
+
+	void RendererContextVK::transientMemoryCreate(uint64_t _size, int32_t _memoryType, TextureBits& _changed)
+	{
+		for (uint32_t handle : m_transientPlaced)
+		{
+			m_textures[uint16_t(handle)].transientUnbind();
+			_changed.set(handle, true);
+		}
+
+		m_transientPlaced.clear(true);
+
+		if (VK_NULL_HANDLE != m_transientMemory)
+		{
+			m_heapAllocated[m_memoryProperties.memoryTypes[m_transientMemoryType].heapIndex] -= int64_t(m_transientMemorySize);
+			memoryTrack(MemoryType::RenderTarget, -int64_t(m_transientMemorySize) );
+			release(m_transientMemory);
+		}
+
+		m_transientMemorySize = 0;
+		m_transientMemoryType = _memoryType;
+		++m_transientGeneration;
+
+		if (0 == _size)
+		{
+			return;
+		}
+
+		VkMemoryAllocateInfo mai;
+		mai.sType           = VK_STRUCTURE_TYPE_MEMORY_ALLOCATE_INFO;
+		mai.pNext           = NULL;
+		mai.allocationSize  = bx::alignUp(_size, size_t(MemoryAllocatorVK::kMinSlabSize) );
+		mai.memoryTypeIndex = uint32_t(_memoryType);
+
+		const VkResult result = vkAllocateMemory(m_device, &mai, m_allocatorCb, &m_transientMemory);
+		BGFX_FATAL(VK_SUCCESS == result, Fatal::UnableToCreateTexture, "Failed to allocate transient texture memory (%" PRIu64 " bytes): %d.", mai.allocationSize, result);
+
+		m_transientMemorySize = mai.allocationSize;
+		m_heapAllocated[m_memoryProperties.memoryTypes[_memoryType].heapIndex] += int64_t(m_transientMemorySize);
+		memoryTrack(MemoryType::RenderTarget, int64_t(m_transientMemorySize) );
+	}
+
+	void RendererContextVK::transientActivate(uint16_t _pos)
+	{
+		constexpr uint32_t kMaxBarriers = 32;
+		VkImageMemoryBarrier barrier[kMaxBarriers];
+		uint32_t numBarriers = 0;
+
+		for (uint32_t num = m_transientPlaces.getCount(); m_transientNext < num && m_transientPlaces[m_transientNext].first <= _pos; ++m_transientNext)
+		{
+			TextureVK& texture = m_textures[m_transientPlaces[m_transientNext].handle];
+			TransientTextureVK& tt = *texture.m_transient;
+			tt.activeFrame = m_transientFrame;
+
+			const VkImageLayout layout = 0 != (tt.ici.usage & VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT)
+				? VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL
+				: 0 != (tt.ici.usage & VK_IMAGE_USAGE_DEPTH_STENCIL_ATTACHMENT_BIT)
+				? VK_IMAGE_LAYOUT_DEPTH_STENCIL_ATTACHMENT_OPTIMAL
+				: texture.m_sampledLayout
+				;
+
+			for (uint32_t ii = 0, numImages = tt.hasResolve ? 2 : 1; ii < numImages; ++ii)
+			{
+				if (kMaxBarriers == numBarriers)
+				{
+					vkCmdPipelineBarrier(m_commandBuffer, VK_PIPELINE_STAGE_ALL_COMMANDS_BIT, VK_PIPELINE_STAGE_ALL_COMMANDS_BIT, 0, 0, NULL, 0, NULL, numBarriers, barrier);
+					numBarriers = 0;
+				}
+
+				const bool resolve = 1 == ii;
+
+				barrier[numBarriers] =
+				{
+					.sType               = VK_STRUCTURE_TYPE_IMAGE_MEMORY_BARRIER,
+					.pNext               = NULL,
+					.srcAccessMask       = VK_ACCESS_MEMORY_WRITE_BIT,
+					.dstAccessMask       = VK_ACCESS_MEMORY_READ_BIT | VK_ACCESS_MEMORY_WRITE_BIT,
+					.oldLayout           = VK_IMAGE_LAYOUT_UNDEFINED,
+					.newLayout           = resolve ? texture.m_sampledLayout : layout,
+					.srcQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED,
+					.dstQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED,
+					.image               = resolve ? texture.m_singleMsaaImage : texture.m_textureImage,
+					.subresourceRange    =
+					{
+						.aspectMask     = texture.m_aspectFlags,
+						.baseMipLevel   = 0,
+						.levelCount     = VK_REMAINING_MIP_LEVELS,
+						.baseArrayLayer = 0,
+						.layerCount     = VK_REMAINING_ARRAY_LAYERS,
+					},
+				};
+				++numBarriers;
+			}
+
+			texture.m_currentImageLayout           = layout;
+			texture.m_currentSingleMsaaImageLayout = tt.hasResolve ? texture.m_sampledLayout : VK_IMAGE_LAYOUT_UNDEFINED;
+		}
+
+		if (0 < numBarriers)
+		{
+			vkCmdPipelineBarrier(m_commandBuffer, VK_PIPELINE_STAGE_ALL_COMMANDS_BIT, VK_PIPELINE_STAGE_ALL_COMMANDS_BIT, 0, 0, NULL, 0, NULL, numBarriers, barrier);
 		}
 	}
 
@@ -13087,7 +14150,6 @@ VK_DESTROY
 		bx::memSet(&pipelineState, 0, sizeof(PipelineState) );
 
 		VkIndexType currentIndexFormat = VK_INDEX_TYPE_MAX_ENUM;
-		SortKey key;
 		uint16_t view = UINT16_MAX;
 		const View* renderView = &_render->view(0);
 		char viewName[BGFX_CONFIG_MAX_VIEW_NAME] = "";
@@ -13095,22 +14157,11 @@ VK_DESTROY
 
 		UniformCacheState ucs(_render);
 		BlitState bs(_render);
+		RenderItemIterator rii(_render);
 
 		uint64_t blendFactor = UINT64_MAX;
 
-		bool wasCompute     = false;
-		bool viewHasScissor = false;
-		bool restoreScissor = false;
-		Rect viewScissorRect;
-		viewScissorRect.clear();
-
 		bool isFrameBufferValid = false;
-
-		uint32_t statsNumPrimsSubmitted[BX_COUNTOF(s_primInfo)] = {};
-		uint32_t statsNumPrimsRendered[BX_COUNTOF(s_primInfo)] = {};
-		uint32_t statsNumInstances[BX_COUNTOF(s_primInfo)] = {};
-		uint32_t statsNumIndices = 0;
-		uint32_t statsKeyType[2] = {};
 
 		const uint64_t f0 = BGFX_STATE_BLEND_FACTOR;
 		const uint64_t f1 = BGFX_STATE_BLEND_INV_FACTOR;
@@ -13148,27 +14199,27 @@ VK_DESTROY
 
 		m_occlusionQuery.flush(_render);
 
+		if (0 == (_render->m_debug&(BGFX_DEBUG_IFH|BGFX_DEBUG_WIREFRAME) )
+		&&  _render->m_flush)
+		{
+			requestPipelines(_render);
+		}
+
 		if (0 == (_render->m_debug&BGFX_DEBUG_IFH) )
 		{
 			viewState.m_rect = _render->view(0).m_rect;
 
-			int32_t numItems = _render->m_numRenderItems;
-			for (int32_t item = 0; item < numItems;)
+			transientPlace(_render);
+			m_transientPos = 0;
+
+			while (rii.next() )
 			{
-				const uint64_t encodedKey = _render->m_sortKeys[item];
-				const bool isCompute = key.decode(encodedKey, _render->m_viewRemap);
-				statsKeyType[isCompute]++;
-
-				const bool viewChanged = 0
-					|| key.m_view != view
-					|| item == numItems
-					;
-
-				const uint32_t itemIdx       = _render->m_sortValues[item];
-				const RenderItem& renderItem = _render->m_renderItem[itemIdx];
-				const uint32_t bindIdx       = isCompute ? renderItem.compute.m_bindIdx : renderItem.draw.m_bindIdx;
-				const RenderBind& renderBind = _render->m_renderBind[bindIdx];
-				++item;
+				const SortKey&    key         = rii.m_key;
+				const bool        isCompute   = rii.m_isCompute;
+				const bool        viewChanged = rii.m_viewChanged;
+				const RenderItem& renderItem  = *rii.m_renderItem;
+				const uint32_t    bindIdx     = rii.m_bindIdx;
+				const RenderBind& renderBind  = *rii.m_renderBind;
 
 				if (viewChanged)
 				{
@@ -13177,6 +14228,18 @@ VK_DESTROY
 					viewState.setView(*renderView);
 					currentProgram = BGFX_INVALID_HANDLE;
 					hasPredefined = false;
+					m_transientPos = _render->m_viewOrder[view];
+
+					if (transientNextFirst() <= m_transientPos)
+					{
+						if (beginRenderPass)
+						{
+							vkCmdEndRenderPass(m_commandBuffer);
+							beginRenderPass = false;
+						}
+
+						transientActivate(m_transientPos);
+					}
 
 					if (renderView->m_fbh.idx != fbh.idx)
 					{
@@ -13202,11 +14265,11 @@ VK_DESTROY
 				}
 
 				if (!isCompute
-				&& (viewChanged || wasCompute) )
+				&& (viewChanged || rii.m_wasCompute) )
 				{
-					if (wasCompute)
+					if (rii.m_wasCompute)
 					{
-						wasCompute = false;
+						rii.m_wasCompute = false;
 						currentBindHash = 0;
 					}
 
@@ -13222,17 +14285,17 @@ VK_DESTROY
 
 					if (viewChanged)
 					{
-						if (item > 1)
+						if (0 < rii.m_item)
 						{
-							profiler.end();
+							profiler.end(rii.m_item);
 						}
 
-						profiler.blit(this, bs, view);
-						profiler.begin(view, ViewStatsType::Draw);
+						profiler.blit(this, bs, view, rii.m_item);
+						profiler.begin(view, ViewStatsType::Draw, rii.m_item);
 					}
 					else
 					{
-						profiler.setType(ViewStatsType::Draw);
+						profiler.setType(ViewStatsType::Draw, rii.m_item);
 					}
 
 					if (beginRenderPass && bs.hasItem(view) )
@@ -13285,9 +14348,9 @@ VK_DESTROY
 						getFrameBuffer(m_fbh).m_resolveArea.expand(renderArea);
 
 						Rect scissorRect = renderView->m_scissor;
-						viewHasScissor  = !scissorRect.isZero();
-						viewScissorRect = viewHasScissor ? scissorRect : renderArea;
-						restoreScissor = false;
+						rii.m_viewHasScissor  = !scissorRect.isZero();
+						rii.m_viewScissorRect = rii.m_viewHasScissor ? scissorRect : renderArea;
+						rii.m_restoreScissor = false;
 
 						rpbi.framebuffer = beginRenderPass
 							? fb.m_currentFramebuffer
@@ -13309,10 +14372,10 @@ VK_DESTROY
 						vkCmdSetViewport(m_commandBuffer, 0, 1, &vp);
 
 						VkRect2D rc;
-						rc.offset.x      = viewScissorRect.m_x;
-						rc.offset.y      = viewScissorRect.m_y;
-						rc.extent.width  = viewScissorRect.m_width;
-						rc.extent.height = viewScissorRect.m_height;
+						rc.offset.x      = rii.m_viewScissorRect.m_x;
+						rc.offset.y      = rii.m_viewScissorRect.m_y;
+						rc.extent.width  = rii.m_viewScissorRect.m_width;
+						rc.extent.height = rii.m_viewScissorRect.m_height;
 						vkCmdSetScissor(m_commandBuffer, 0, 1, &rc);
 
 						if (!beginRenderPass)
@@ -13439,7 +14502,7 @@ VK_DESTROY
 							if (BGFX_CLEAR_NONE != clr.m_flags)
 							{
 								Rect clearRect;
-								clearRect.setIntersect(renderArea, viewScissorRect);
+								clearRect.setIntersect(renderArea, rii.m_viewScissorRect);
 								clearQuad(clearRect, clr, _render->m_colorPalette);
 
 							}
@@ -13464,9 +14527,9 @@ VK_DESTROY
 
 				if (isCompute)
 				{
-					if (!wasCompute)
+					if (!rii.m_wasCompute)
 					{
-						wasCompute = true;
+						rii.m_wasCompute = true;
 						currentBindHash = 0;
 
 						BGFX_VK_PROFILER_END();
@@ -13482,13 +14545,13 @@ VK_DESTROY
 
 					if (viewChanged)
 					{
-						if (item > 1)
+						if (0 < rii.m_item)
 						{
-							profiler.end();
+							profiler.end(rii.m_item);
 						}
 
-						profiler.blit(this, bs, view);
-						profiler.begin(view, ViewStatsType::Compute);
+						profiler.blit(this, bs, view, rii.m_item);
+						profiler.begin(view, ViewStatsType::Compute, rii.m_item);
 
 						submitUniformCache(ucs, view);
 						submitBlit(bs, view);
@@ -13651,7 +14714,7 @@ VK_DESTROY
 					if (occluded
 					||  !isFrameBufferValid
 					||  0 == draw.m_streamMask
-					||  _render->m_frameCache.isZeroArea(viewScissorRect, draw.m_scissor) )
+					||  _render->m_frameCache.isZeroArea(rii.m_viewScissorRect, draw.m_scissor) )
 					{
 						continue;
 					}
@@ -13840,23 +14903,23 @@ VK_DESTROY
 
 						if (UINT16_MAX == scissor)
 						{
-							if (restoreScissor
-							||  viewHasScissor)
+							if (rii.m_restoreScissor
+							||  rii.m_viewHasScissor)
 							{
-								restoreScissor = false;
+								rii.m_restoreScissor = false;
 								VkRect2D rc;
-								rc.offset.x      = viewScissorRect.m_x;
-								rc.offset.y      = viewScissorRect.m_y;
-								rc.extent.width  = viewScissorRect.m_width;
-								rc.extent.height = viewScissorRect.m_height;
+								rc.offset.x      = rii.m_viewScissorRect.m_x;
+								rc.offset.y      = rii.m_viewScissorRect.m_y;
+								rc.extent.width  = rii.m_viewScissorRect.m_width;
+								rc.extent.height = rii.m_viewScissorRect.m_height;
 								vkCmdSetScissor(m_commandBuffer, 0, 1, &rc);
 							}
 						}
 						else
 						{
-							restoreScissor = true;
+							rii.m_restoreScissor = true;
 							Rect scissorRect;
-							scissorRect.setIntersect(viewScissorRect, _render->m_frameCache.m_rectCache.m_cache[scissor]);
+							scissorRect.setIntersect(rii.m_viewScissorRect, _render->m_frameCache.m_rectCache.m_cache[scissor]);
 
 							VkRect2D rc;
 							rc.offset.x      = scissorRect.m_x;
@@ -14008,11 +15071,13 @@ VK_DESTROY
 					uint32_t numPrimsSubmitted = 0;
 					uint32_t numIndices = 0;
 
+					const bool isIndirect = isValid(draw.m_indirectBuffer);
+
 					if (!isValid(draw.m_indexBuffer) )
 					{
-						numPrimsSubmitted = numVertices / prim.m_div - prim.m_sub;
+						numPrimsSubmitted = isIndirect ? 0 : numVertices / prim.m_div - prim.m_sub;
 
-						if (isValid(draw.m_indirectBuffer) )
+						if (isIndirect)
 						{
 							if (isValid(draw.m_numIndirectBuffer) )
 							{
@@ -14060,7 +15125,7 @@ VK_DESTROY
 							: draw.m_numIndices
 							;
 
-						numPrimsSubmitted = numIndices / prim.m_div - prim.m_sub;
+						numPrimsSubmitted = isIndirect ? 0 : numIndices / prim.m_div - prim.m_sub;
 
 						if (currentState.m_indexBuffer.idx != draw.m_indexBuffer.idx
 						||  currentIndexFormat != indexFormat)
@@ -14076,7 +15141,7 @@ VK_DESTROY
 								);
 						}
 
-						if (isValid(draw.m_indirectBuffer) )
+						if (isIndirect)
 						{
 							if (isValid(draw.m_numIndirectBuffer) )
 							{
@@ -14116,10 +15181,10 @@ VK_DESTROY
 
 					uint32_t numPrimsRendered  = numPrimsSubmitted*draw.m_numInstances;
 
-					statsNumPrimsSubmitted[primIndex] += numPrimsSubmitted;
-					statsNumPrimsRendered[primIndex]  += numPrimsRendered;
-					statsNumInstances[primIndex]      += draw.m_numInstances;
-					statsNumIndices                   += numIndices;
+					rii.m_numPrimsSubmitted[primIndex] += numPrimsSubmitted;
+					rii.m_numPrimsRendered[primIndex]  += numPrimsRendered;
+					rii.m_numInstances[primIndex]      += isIndirect ? 0 : draw.m_numInstances;
+					rii.m_numIndices                   += isIndirect ? 0 : numIndices;
 
 					if (hasOcclusionQuery)
 					{
@@ -14134,15 +15199,16 @@ VK_DESTROY
 				beginRenderPass = false;
 			}
 
-			if (wasCompute)
+			if (rii.m_wasCompute)
 			{
 				setViewType(viewName, "C");
 				BGFX_VK_PROFILER_END();
 				BGFX_VK_PROFILER_BEGIN(view, kColorCompute);
 			}
 
-			profiler.blit(this, bs, BGFX_CONFIG_MAX_VIEWS);
+			profiler.blit(this, bs, BGFX_CONFIG_MAX_VIEWS, _render->m_numRenderItems);
 			submitBlit(bs, BGFX_CONFIG_MAX_VIEWS);
+			m_transientPos = UINT16_MAX;
 
 			if (0 < _render->m_numRenderItems)
 			{
@@ -14150,7 +15216,7 @@ VK_DESTROY
 				capture();
 				captureElapsed += bx::getHPCounter();
 
-				profiler.end();
+				profiler.end(_render->m_numRenderItems);
 			}
 		}
 
@@ -14230,15 +15296,36 @@ VK_DESTROY
 		perfStats.gpuTimeBegin  = result.m_begin;
 		perfStats.gpuTimeEnd    = result.m_end;
 		perfStats.gpuTimerFreq  = m_gpuTimer.m_frequency;
-		perfStats.numDraw       = statsKeyType[0];
-		perfStats.numCompute    = statsKeyType[1];
+		perfStats.numDraw       = rii.m_numKeyType[0];
+		perfStats.numCompute    = rii.m_numKeyType[1];
 		perfStats.numBlit       = _render->m_numBlitItems;
 		perfStats.numBlitRepack = _render->m_numBlitRepack;
 		perfStats.maxGpuLatency = maxGpuLatency;
 		perfStats.gpuFrameNum   = result.m_frameNum;
-		bx::memCopy(perfStats.numPrims, statsNumPrimsRendered, sizeof(perfStats.numPrims) );
+		bx::memCopy(perfStats.numPrims, rii.m_numPrimsRendered, sizeof(perfStats.numPrims) );
 		perfStats.gpuMemoryMax  = gpuMemoryAvailable;
 		perfStats.gpuMemoryUsed = gpuMemoryUsed;
+		bx::memCopy(perfStats.gpuMemoryUsedByType, m_memoryUsed, sizeof(perfStats.gpuMemoryUsedByType) );
+
+		uint32_t deviceLocalTypes = 0;
+
+		for (uint32_t ii = 0; ii < m_memoryProperties.memoryTypeCount; ++ii)
+		{
+			const uint32_t heapIndex = m_memoryProperties.memoryTypes[ii].heapIndex;
+
+			if (!!(m_memoryProperties.memoryHeaps[heapIndex].flags & VK_MEMORY_HEAP_DEVICE_LOCAL_BIT) )
+			{
+				deviceLocalTypes |= UINT32_C(1) << ii;
+			}
+		}
+
+		perfStats.gpuMemoryReusable = int64_t(m_memoryAllocator.getFree(deviceLocalTypes) + m_memoryLru.getCached(deviceLocalTypes) );
+
+		if (m_transientAliasing)
+		{
+			perfStats.transientTextureMemoryUsed    = m_transientUsed;
+			perfStats.transientTextureMemoryAliased = m_transientNeeded;
+		}
 
 		LatencyReport latencyReport;
 		if (getLatencyReport(latencyReport) )
@@ -14325,8 +15412,8 @@ VK_DESTROY
 				double elapsedCpuMs = double(frameTime)*toMs;
 				tvm.printf(10, pos++, 0x8b, "   Submitted: %5d (draw %5d, compute %4d) / Binds %d / CPU %7.4f [ms] %c GPU %7.4f [ms] (latency %d) "
 					, _render->m_numRenderItems
-					, statsKeyType[0]
-					, statsKeyType[1]
+					, rii.m_numKeyType[0]
+					, rii.m_numKeyType[1]
 					, _render->m_numRenderBinds
 					, elapsedCpuMs
 					, elapsedCpuMs > maxGpuElapsed ? '>' : '<'
@@ -14338,9 +15425,9 @@ VK_DESTROY
 				{
 					tvm.printf(10, pos++, 0x8b, "   %9s: %7d (#inst: %5d), submitted: %7d "
 						, getName(Topology::Enum(ii) )
-						, statsNumPrimsRendered[ii]
-						, statsNumInstances[ii]
-						, statsNumPrimsSubmitted[ii]
+						, rii.m_numPrimsRendered[ii]
+						, rii.m_numInstances[ii]
+						, rii.m_numPrimsSubmitted[ii]
 						);
 				}
 
@@ -14349,7 +15436,7 @@ VK_DESTROY
 					tvm.printf(tvm.m_width-27, 0, 0x4f, " [F11 - RenderDoc capture] ");
 				}
 
-				tvm.printf(10, pos++, 0x8b, "      Indices: %7d ", statsNumIndices);
+				tvm.printf(10, pos++, 0x8b, "      Indices: %7d ", rii.m_numIndices);
 				tvm.printf(10, pos++, 0x8b, "     DVB size: %7d ", _render->m_vboffset);
 				tvm.printf(10, pos++, 0x8b, "     DIB size: %7d ", _render->m_iboffset);
 

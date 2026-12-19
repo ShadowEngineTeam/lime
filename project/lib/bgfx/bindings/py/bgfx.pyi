@@ -452,7 +452,9 @@ class VideoCodec(enum.IntEnum):
 	H265 = 1
 	# AV1.
 	AV1 = 2
-	Count = 3
+	# VP9.
+	VP9 = 3
+	Count = 4
 
 # Primitive topology.
 class Topology(enum.IntEnum):
@@ -519,6 +521,24 @@ class ViewStatsType(enum.IntEnum):
 	# Draw calls submitted to the view.
 	Draw = 2
 	Count = 3
+
+# GPU memory types (`Stats::gpuMemoryUsedByType`):
+class MemoryType(enum.IntEnum):
+	# Textures, not render targets.
+	Texture = 0
+	# Render target and depth stencil textures, their samples and resolved copies.
+	RenderTarget = 1
+	# Vertex, index, dynamic, compute, indirect and transient buffers.
+	Buffer = 2
+	# Uniform (constant) buffers.
+	UniformBuffer = 3
+	# Upload and read back memory.
+	Staging = 4
+	# Swap chains' back buffers.
+	SwapChain = 5
+	# Descriptor heaps, query heaps, scratch, allocators' free and cached memory, and other renderer internals.
+	Internal = 6
+	Count = 7
 
 # Shading Rate.
 class ShadingRate(enum.IntEnum):
@@ -806,6 +826,10 @@ class TextureFlags(enum.IntFlag):
 	BlitDst = 0x400000000000
 	# Texture will be used for read back from GPU.
 	ReadBack = 0x800000000000
+	# Render target's contents are kept only within a render pass:
+	# not loaded, not stored (a multisampled one is still resolved).
+	# Its memory is not allocated where the renderer can do without it.
+	RtTransient = 0x10000000000
 	# Texture is shared with other device or other process.
 	ExternalShared = 0x1000000000000
 	# Texture may be sampled and rendered with either sRGB-ness,
@@ -1117,24 +1141,26 @@ class CapsFlags(enum.IntFlag):
 	ShaderF16 = 0x2000
 	# Multiple windows are supported.
 	SwapChain = 0x4000
+	# Transient textures whose uses don't overlap share memory.
+	TextureAliasing = 0x8000
 	# Cubemap texture array is supported.
-	TextureCubeArray = 0x8000
+	TextureCubeArray = 0x10000
 	# CPU direct access to GPU texture memory.
-	TextureDirectAccess = 0x10000
+	TextureDirectAccess = 0x20000
 	# External texture is supported.
-	TextureExternal = 0x20000
+	TextureExternal = 0x40000
 	# External shared texture is supported.
-	TextureExternalShared = 0x40000
+	TextureExternalShared = 0x80000
 	# Transparent back buffer supported.
-	TransparentBackbuffer = 0x80000
+	TransparentBackbuffer = 0x100000
 	# Variable Rate Shading
-	VariableRateShading = 0x100000
+	VariableRateShading = 0x200000
 	# Vertex attribute 10_10_10_2 is supported.
-	VertexAttribUint10 = 0x200000
+	VertexAttribUint10 = 0x400000
 	# Hardware video decode is supported.
-	VideoDecode = 0x400000
+	VideoDecode = 0x800000
 	# Viewport layer is available in vertex shader.
-	ViewportLayerArray = 0x800000
+	ViewportLayerArray = 0x1000000
 
 class CapsFormatFlags(enum.IntFlag):
 	# Texture format is not supported.
@@ -1258,12 +1284,16 @@ class PciIdFlags(enum.IntFlag):
 	Arm = 0x13b5
 	# Google adapter.
 	Google = 0x1ae0
+	# Imagination adapter.
+	Imagination = 0x1010
 	# Intel adapter.
 	Intel = 0x8086
 	# Microsoft adapter.
 	Microsoft = 0x1414
 	# NVIDIA adapter.
 	Nvidia = 0x10de
+	# Qualcomm adapter.
+	Qualcomm = 0x5143
 
 class CubeMapFlags(enum.IntFlag):
 	# Cubemap +x.
@@ -1525,6 +1555,13 @@ class InitLimits(ctypes.Structure):
 	# Minimum view and frame uniform cache size. This is a reservation,
 	# the cache grows on demand.
 	minUniformCacheSize: int
+	# Number of frames a transient texture or frame buffer
+	# (`bgfx::allocTransientTexture2D`, `bgfx::allocTransientFrameBuffer`)
+	# no frame allocates is kept, to be allocated again, before it's
+	# destroyed. Set to 0 to keep them for the lifetime of the context.
+	# Other values under `BGFX_CONFIG_MIN_TRANSIENT_KEEP_FRAMES` (16) are
+	# raised to it.
+	numTransientKeepFrames: int
 
 # Initialization parameters used by `bgfx::init`.
 class Init(ctypes.Structure):
@@ -1718,7 +1755,7 @@ class VideoDecoderInit(ctypes.Structure):
 	magic: int
 	# Video codec. See: `VideoCodec::Enum`.
 	codec: int
-	# Codec parameter sets (Annex B for H.264/H.265, OBUs for AV1).
+	# Codec parameter sets (Annex B for H.264/H.265, OBUs for AV1, a key frame for VP9).
 	parameterSets: Any
 	# Parameter sets size in bytes.
 	parameterSetsSize: int
@@ -1818,6 +1855,8 @@ class ViewStats(ctypes.Structure):
 	gpuTimeEnd: int
 	# Frame which generated gpuTimeBegin, gpuTimeEnd.
 	gpuFrameNum: int
+	# Number of blits, compute dispatches or draw calls submitted to the view, by type.
+	numCalls: int
 
 # Encoder stats.
 class EncoderStats(ctypes.Structure):
@@ -1903,20 +1942,12 @@ class Stats(ctypes.Structure):
 	numVertexBuffers: int
 	# Number of used vertex layouts.
 	numVertexLayouts: int
-	# Estimate of texture memory used.
-	textureMemoryUsed: int
-	# Estimate of render target memory used.
-	rtMemoryUsed: int
 	# Amount of transient vertex buffer used.
 	transientVbUsed: int
 	# Amount of transient index buffer used.
 	transientIbUsed: int
 	# Number of primitives rendered.
 	numPrims: ctypes.Array
-	# Maximum available GPU memory for application.
-	gpuMemoryMax: int
-	# Amount of GPU memory used by the application.
-	gpuMemoryUsed: int
 	# Backbuffer width in pixels.
 	width: int
 	# Backbuffer height in pixels.
@@ -1934,6 +1965,30 @@ class Stats(ctypes.Structure):
 	numEncoders: int
 	# Array of encoder stats.
 	encoderStats: _Pointer[EncoderStats]
+	# The frame's transient textures' memory
+	# (`bgfx::allocTransientTexture2D`, 3D, Cube), each its own:
+	# the renderer's sizes where it aliases them
+	# (`BGFX_CAPS_TEXTURE_ALIASING`), else an estimate.
+	transientTextureMemoryUsed: int
+	# The frame's transient textures' memory placed by their
+	# lifetimes (their first use to their last, in the views'
+	# order), sharing it where they don't overlap: the memory
+	# the renderer needed where it aliases them, else an estimate.
+	transientTextureMemoryAliased: int
+	# Maximum available GPU memory for application.
+	gpuMemoryMax: int
+	# Amount of GPU memory used by the application.
+	gpuMemoryUsed: int
+	# GPU memory allocated, by type (`bgfx::MemoryType`): what the
+	# renderer allocated where it reports it, else an estimate
+	# (textures and render targets) or -INT64_MAX (not reported).
+	gpuMemoryUsedByType: ctypes.Array
+	# GPU memory allocated but used by no resource, kept for reuse:
+	# free space in the renderer's memory pools and freed
+	# allocations it caches. Part of `gpuMemoryUsed`; new resources
+	# take it before the renderer allocates more. -INT64_MAX where
+	# the renderer does not report it.
+	gpuMemoryReusable: int
 
 # Vertex layout.
 class VertexLayout(ctypes.Structure):
@@ -2453,6 +2508,19 @@ def bgfx_create_texture_2d(
 # if back buffer resolution changes.
 def bgfx_create_texture_2d_scaled(_ratio: Union[BackbufferRatio, int], _hasMips: bool, _numLayers: int, _format: Union[TextureFormat, int], _flags: int, /) -> TextureHandle: ...
 
+# Allocate transient 2D texture. It's valid until `bgfx::frame` is called, and freed by
+# bgfx (never destroyed). Its content is undefined: the frame's first use must write all
+# of it (clear, blit, compute write).
+def bgfx_alloc_transient_texture_2d(
+	_width: int,
+	_height: int,
+	_hasMips: bool,
+	_numLayers: int,
+	_format: Union[TextureFormat, int],
+	_flags: int,
+	/,
+) -> TextureHandle: ...
+
 # Create 3D texture.
 def bgfx_create_texture_3d(
 	_width: int,
@@ -2463,6 +2531,19 @@ def bgfx_create_texture_3d(
 	_flags: int,
 	_mem: Optional[Union[Memory, _Pointer[Memory], ctypes.Array]],
 	_external: int,
+	/,
+) -> TextureHandle: ...
+
+# Allocate transient 3D texture. It's valid until `bgfx::frame` is called, and freed by
+# bgfx (never destroyed). Its content is undefined: the frame's first use must write all
+# of it (clear, blit, compute write).
+def bgfx_alloc_transient_texture_3d(
+	_width: int,
+	_height: int,
+	_depth: int,
+	_hasMips: bool,
+	_format: Union[TextureFormat, int],
+	_flags: int,
 	/,
 ) -> TextureHandle: ...
 
@@ -2477,6 +2558,11 @@ def bgfx_create_texture_cube(
 	_external: int,
 	/,
 ) -> TextureHandle: ...
+
+# Allocate transient cube texture. It's valid until `bgfx::frame` is called, and freed by
+# bgfx (never destroyed). Its content is undefined: the frame's first use must write all
+# of it (clear, blit, compute write).
+def bgfx_alloc_transient_texture_cube(_size: int, _hasMips: bool, _numLayers: int, _format: Union[TextureFormat, int], _flags: int, /) -> TextureHandle: ...
 
 # Update 2D texture.
 # 
@@ -2576,6 +2662,18 @@ def bgfx_create_frame_buffer_from_handles(_num: int, _handles: Optional[Union[Te
 # Create MRT frame buffer from texture handles with specific layer and
 # mip level.
 def bgfx_create_frame_buffer_from_attachment(_num: int, _attachment: Optional[Union[Attachment, _Pointer[Attachment], ctypes.Array]], _destroyTexture: bool, /) -> FrameBufferHandle: ...
+
+# Allocate transient MRT frame buffer from texture handles (simple). It's valid until
+# `bgfx::frame` is called, and freed by bgfx (never destroyed). Attachments can be
+# transient textures (`bgfx::allocTransientTexture2D`) allocated this frame, or textures;
+# textures are never destroyed with it.
+def bgfx_alloc_transient_frame_buffer_from_handles(_num: int, _handles: Optional[Union[TextureHandle, _Pointer[TextureHandle], ctypes.Array]], /) -> FrameBufferHandle: ...
+
+# Allocate transient MRT frame buffer from texture handles with specific layer and mip
+# level. It's valid until `bgfx::frame` is called, and freed by bgfx (never destroyed).
+# Attachments can be transient textures (`bgfx::allocTransientTexture2D`) allocated this
+# frame, or textures; textures are never destroyed with it.
+def bgfx_alloc_transient_frame_buffer_from_attachment(_num: int, _attachment: Optional[Union[Attachment, _Pointer[Attachment], ctypes.Array]], /) -> FrameBufferHandle: ...
 
 # Create a frame buffer for a window, from a full swap chain description.
 # 

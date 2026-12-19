@@ -391,6 +391,7 @@ typedef enum bgfx_video_codec
     BGFX_VIDEO_CODEC_H264,                    /** ( 0) H.264 / AVC.                   */
     BGFX_VIDEO_CODEC_H265,                    /** ( 1) H.265 / HEVC.                  */
     BGFX_VIDEO_CODEC_AV1,                     /** ( 2) AV1.                           */
+    BGFX_VIDEO_CODEC_VP9,                     /** ( 3) VP9.                           */
 
     BGFX_VIDEO_CODEC_COUNT
 
@@ -481,6 +482,24 @@ typedef enum bgfx_view_stats_type
 } bgfx_view_stats_type_t;
 
 /**
+ * GPU memory types (`Stats::gpuMemoryUsedByType`):
+ *
+ */
+typedef enum bgfx_memory_type
+{
+    BGFX_MEMORY_TYPE_TEXTURE,                 /** ( 0) Textures, not render targets.  */
+    BGFX_MEMORY_TYPE_RENDERTARGET,            /** ( 1) Render target and depth stencil textures, their samples and resolved copies. */
+    BGFX_MEMORY_TYPE_BUFFER,                  /** ( 2) Vertex, index, dynamic, compute, indirect and transient buffers. */
+    BGFX_MEMORY_TYPE_UNIFORMBUFFER,           /** ( 3) Uniform (constant) buffers.    */
+    BGFX_MEMORY_TYPE_STAGING,                 /** ( 4) Upload and read back memory.   */
+    BGFX_MEMORY_TYPE_SWAPCHAIN,               /** ( 5) Swap chains' back buffers.     */
+    BGFX_MEMORY_TYPE_INTERNAL,                /** ( 6) Descriptor heaps, query heaps, scratch, allocators' free and cached memory, and other renderer internals. */
+
+    BGFX_MEMORY_TYPE_COUNT
+
+} bgfx_memory_type_t;
+
+/**
  * Shading Rate.
  *
  */
@@ -548,6 +567,9 @@ typedef struct bgfx_allocator_vtbl_s
 typedef struct bgfx_interface_vtbl bgfx_interface_vtbl_t;
 
 /**/
+typedef void (*bgfx_job_fn_t)(uint32_t _begin, uint32_t _end, void* _userData);
+
+/**/
 typedef struct bgfx_callback_interface_s
 {
     const struct bgfx_callback_vtbl_s* vtbl;
@@ -569,6 +591,7 @@ typedef struct bgfx_callback_vtbl_s
     void (*capture_begin)(bgfx_callback_interface_t* _this, uint32_t _width, uint32_t _height, uint32_t _pitch, bgfx_texture_format_t _format, bool _yflip);
     void (*capture_end)(bgfx_callback_interface_t* _this);
     void (*capture_frame)(bgfx_callback_interface_t* _this, const void* _data, uint32_t _size);
+    void (*parallel_for)(bgfx_callback_interface_t* _this, uint32_t _num, uint32_t _grain, bgfx_job_fn_t _fn, void* _userData);
 
 } bgfx_callback_vtbl_t;
 
@@ -942,6 +965,16 @@ typedef struct bgfx_init_limits_s
      * the cache grows on demand.
      */
     uint32_t             minUniformCacheSize;
+    
+    /**
+     * Number of frames a transient texture or frame buffer
+     * (`bgfx::allocTransientTexture2D`, `bgfx::allocTransientFrameBuffer`)
+     * no frame allocates is kept, to be allocated again, before it's
+     * destroyed. Set to 0 to keep them for the lifetime of the context.
+     * Other values under `BGFX_CONFIG_MIN_TRANSIENT_KEEP_FRAMES` (16) are
+     * raised to it.
+     */
+    uint32_t             numTransientKeepFrames;
 
 } bgfx_init_limits_t;
 
@@ -1182,7 +1215,7 @@ typedef struct bgfx_video_decoder_init_s
 {
     uint32_t             magic;              /** Structure magic. Must be `BX_MAKEFOURCC('V', 'D', 'I', 0x0)`. */
     bgfx_video_codec_t   codec;              /** Video codec. See: `VideoCodec::Enum`.    */
-    const uint8_t*       parameterSets;      /** Codec parameter sets (Annex B for H.264/H.265, OBUs for AV1). */
+    const uint8_t*       parameterSets;      /** Codec parameter sets (Annex B for H.264/H.265, OBUs for AV1, a key frame for VP9). */
     uint32_t             parameterSetsSize;  /** Parameter sets size in bytes.            */
     
     /**
@@ -1295,6 +1328,7 @@ typedef struct bgfx_view_stats_s
     int64_t              gpuTimeBegin;       /** GPU begin time.                          */
     int64_t              gpuTimeEnd;         /** GPU end time.                            */
     uint32_t             gpuFrameNum;        /** Frame which generated gpuTimeBegin, gpuTimeEnd. */
+    uint32_t             numCalls;           /** Number of blits, compute dispatches or draw calls submitted to the view, by type. */
 
 } bgfx_view_stats_t;
 
@@ -1364,13 +1398,9 @@ typedef struct bgfx_stats_s
     uint16_t             numUniforms;        /** Number of used uniforms.                 */
     uint16_t             numVertexBuffers;   /** Number of used vertex buffers.           */
     uint16_t             numVertexLayouts;   /** Number of used vertex layouts.           */
-    int64_t              textureMemoryUsed;  /** Estimate of texture memory used.         */
-    int64_t              rtMemoryUsed;       /** Estimate of render target memory used.   */
     int32_t              transientVbUsed;    /** Amount of transient vertex buffer used.  */
     int32_t              transientIbUsed;    /** Amount of transient index buffer used.   */
     uint32_t             numPrims[BGFX_TOPOLOGY_COUNT]; /** Number of primitives rendered.           */
-    int64_t              gpuMemoryMax;       /** Maximum available GPU memory for application. */
-    int64_t              gpuMemoryUsed;      /** Amount of GPU memory used by the application. */
     uint16_t             width;              /** Backbuffer width in pixels.              */
     uint16_t             height;             /** Backbuffer height in pixels.             */
     uint16_t             textWidth;          /** Debug text width in characters.          */
@@ -1384,6 +1414,40 @@ typedef struct bgfx_stats_s
     bgfx_view_stats_t*   viewStats;          /** Array of View stats.                     */
     uint8_t              numEncoders;        /** Number of encoders used during frame.    */
     bgfx_encoder_stats_t* encoderStats;      /** Array of encoder stats.                  */
+    
+    /**
+     * The frame's transient textures' memory
+     * (`bgfx::allocTransientTexture2D`, 3D, Cube), each its own:
+     * the renderer's sizes where it aliases them
+     * (`BGFX_CAPS_TEXTURE_ALIASING`), else an estimate.
+     */
+    int64_t              transientTextureMemoryUsed;
+    
+    /**
+     * The frame's transient textures' memory placed by their
+     * lifetimes (their first use to their last, in the views'
+     * order), sharing it where they don't overlap: the memory
+     * the renderer needed where it aliases them, else an estimate.
+     */
+    int64_t              transientTextureMemoryAliased;
+    int64_t              gpuMemoryMax;       /** Maximum available GPU memory for application. */
+    int64_t              gpuMemoryUsed;      /** Amount of GPU memory used by the application. */
+    
+    /**
+     * GPU memory allocated, by type (`bgfx::MemoryType`): what the
+     * renderer allocated where it reports it, else an estimate
+     * (textures and render targets) or -INT64_MAX (not reported).
+     */
+    int64_t              gpuMemoryUsedByType[BGFX_MEMORY_TYPE_COUNT];
+    
+    /**
+     * GPU memory allocated but used by no resource, kept for reuse:
+     * free space in the renderer's memory pools and freed
+     * allocations it caches. Part of `gpuMemoryUsed`; new resources
+     * take it before the renderer allocates more. -INT64_MAX where
+     * the renderer does not report it.
+     */
+    int64_t              gpuMemoryReusable;
 
 } bgfx_stats_t;
 
@@ -2462,6 +2526,25 @@ BGFX_C_API bgfx_texture_handle_t bgfx_create_texture_2d(uint16_t _width, uint16_
 BGFX_C_API bgfx_texture_handle_t bgfx_create_texture_2d_scaled(bgfx_backbuffer_ratio_t _ratio, bool _hasMips, uint16_t _numLayers, bgfx_texture_format_t _format, uint64_t _flags);
 
 /**
+ * Allocate transient 2D texture. It's valid until `bgfx::frame` is called, and freed by
+ * bgfx (never destroyed). Its content is undefined: the frame's first use must write all
+ * of it (clear, blit, compute write).
+ *
+ * @param[in] _width Width.
+ * @param[in] _height Height.
+ * @param[in] _hasMips Indicates that texture contains full mip-map chain.
+ * @param[in] _numLayers Number of layers in texture array.
+ * @param[in] _format Texture format. See: `TextureFormat::Enum`.
+ * @param[in] _flags Texture creation (see `BGFX_TEXTURE_*`.), and sampler (see `BGFX_SAMPLER_*`)
+ *  flags. One of `BGFX_TEXTURE_RT*`, `BGFX_TEXTURE_COMPUTE_WRITE` or `BGFX_TEXTURE_BLIT_DST`
+ *  is required, `BGFX_TEXTURE_READ_BACK` is not allowed.
+ *
+ * @returns Texture handle, or invalid handle when no texture handle is available.
+ *
+ */
+BGFX_C_API bgfx_texture_handle_t bgfx_alloc_transient_texture_2d(uint16_t _width, uint16_t _height, bool _hasMips, uint16_t _numLayers, bgfx_texture_format_t _format, uint64_t _flags);
+
+/**
  * Create 3D texture.
  *
  * @param[in] _width Width.
@@ -2487,6 +2570,25 @@ BGFX_C_API bgfx_texture_handle_t bgfx_create_texture_2d_scaled(bgfx_backbuffer_r
 BGFX_C_API bgfx_texture_handle_t bgfx_create_texture_3d(uint16_t _width, uint16_t _height, uint16_t _depth, bool _hasMips, bgfx_texture_format_t _format, uint64_t _flags, const bgfx_memory_t* _mem, uint64_t _external);
 
 /**
+ * Allocate transient 3D texture. It's valid until `bgfx::frame` is called, and freed by
+ * bgfx (never destroyed). Its content is undefined: the frame's first use must write all
+ * of it (clear, blit, compute write).
+ *
+ * @param[in] _width Width.
+ * @param[in] _height Height.
+ * @param[in] _depth Depth.
+ * @param[in] _hasMips Indicates that texture contains full mip-map chain.
+ * @param[in] _format Texture format. See: `TextureFormat::Enum`.
+ * @param[in] _flags Texture creation (see `BGFX_TEXTURE_*`.), and sampler (see `BGFX_SAMPLER_*`)
+ *  flags. One of `BGFX_TEXTURE_RT*`, `BGFX_TEXTURE_COMPUTE_WRITE` or `BGFX_TEXTURE_BLIT_DST`
+ *  is required, `BGFX_TEXTURE_READ_BACK` is not allowed.
+ *
+ * @returns Texture handle, or invalid handle when no texture handle is available.
+ *
+ */
+BGFX_C_API bgfx_texture_handle_t bgfx_alloc_transient_texture_3d(uint16_t _width, uint16_t _height, uint16_t _depth, bool _hasMips, bgfx_texture_format_t _format, uint64_t _flags);
+
+/**
  * Create Cube texture.
  *
  * @param[in] _size Cube side size.
@@ -2508,6 +2610,24 @@ BGFX_C_API bgfx_texture_handle_t bgfx_create_texture_3d(uint16_t _width, uint16_
  *
  */
 BGFX_C_API bgfx_texture_handle_t bgfx_create_texture_cube(uint16_t _size, bool _hasMips, uint16_t _numLayers, bgfx_texture_format_t _format, uint64_t _flags, const bgfx_memory_t* _mem, uint64_t _external);
+
+/**
+ * Allocate transient cube texture. It's valid until `bgfx::frame` is called, and freed by
+ * bgfx (never destroyed). Its content is undefined: the frame's first use must write all
+ * of it (clear, blit, compute write).
+ *
+ * @param[in] _size Cube side size.
+ * @param[in] _hasMips Indicates that texture contains full mip-map chain.
+ * @param[in] _numLayers Number of layers in texture array.
+ * @param[in] _format Texture format. See: `TextureFormat::Enum`.
+ * @param[in] _flags Texture creation (see `BGFX_TEXTURE_*`.), and sampler (see `BGFX_SAMPLER_*`)
+ *  flags. One of `BGFX_TEXTURE_RT*`, `BGFX_TEXTURE_COMPUTE_WRITE` or `BGFX_TEXTURE_BLIT_DST`
+ *  is required, `BGFX_TEXTURE_READ_BACK` is not allowed.
+ *
+ * @returns Texture handle, or invalid handle when no texture handle is available.
+ *
+ */
+BGFX_C_API bgfx_texture_handle_t bgfx_alloc_transient_texture_cube(uint16_t _size, bool _hasMips, uint16_t _numLayers, bgfx_texture_format_t _format, uint64_t _flags);
 
 /**
  * Update 2D texture.
@@ -2718,6 +2838,34 @@ BGFX_C_API bgfx_frame_buffer_handle_t bgfx_create_frame_buffer_from_handles(uint
  *
  */
 BGFX_C_API bgfx_frame_buffer_handle_t bgfx_create_frame_buffer_from_attachment(uint8_t _num, const bgfx_attachment_t* _attachment, bool _destroyTexture);
+
+/**
+ * Allocate transient MRT frame buffer from texture handles (simple). It's valid until
+ * `bgfx::frame` is called, and freed by bgfx (never destroyed). Attachments can be
+ * transient textures (`bgfx::allocTransientTexture2D`) allocated this frame, or textures;
+ * textures are never destroyed with it.
+ *
+ * @param[in] _num Number of texture handles.
+ * @param[in] _handles Texture attachments.
+ *
+ * @returns Frame buffer handle, or invalid handle when no frame buffer handle is available.
+ *
+ */
+BGFX_C_API bgfx_frame_buffer_handle_t bgfx_alloc_transient_frame_buffer_from_handles(uint8_t _num, const bgfx_texture_handle_t* _handles);
+
+/**
+ * Allocate transient MRT frame buffer from texture handles with specific layer and mip
+ * level. It's valid until `bgfx::frame` is called, and freed by bgfx (never destroyed).
+ * Attachments can be transient textures (`bgfx::allocTransientTexture2D`) allocated this
+ * frame, or textures; textures are never destroyed with it.
+ *
+ * @param[in] _num Number of attachments.
+ * @param[in] _attachment Attachment texture info. See: `bgfx::Attachment`.
+ *
+ * @returns Frame buffer handle, or invalid handle when no frame buffer handle is available.
+ *
+ */
+BGFX_C_API bgfx_frame_buffer_handle_t bgfx_alloc_transient_frame_buffer_from_attachment(uint8_t _num, const bgfx_attachment_t* _attachment);
 
 /**
  * Create a frame buffer for a window, from a full swap chain description.
@@ -4679,8 +4827,11 @@ typedef enum bgfx_function_id
     BGFX_FUNCTION_ID_CREATE_TEXTURE,
     BGFX_FUNCTION_ID_CREATE_TEXTURE_2D,
     BGFX_FUNCTION_ID_CREATE_TEXTURE_2D_SCALED,
+    BGFX_FUNCTION_ID_ALLOC_TRANSIENT_TEXTURE_2D,
     BGFX_FUNCTION_ID_CREATE_TEXTURE_3D,
+    BGFX_FUNCTION_ID_ALLOC_TRANSIENT_TEXTURE_3D,
     BGFX_FUNCTION_ID_CREATE_TEXTURE_CUBE,
+    BGFX_FUNCTION_ID_ALLOC_TRANSIENT_TEXTURE_CUBE,
     BGFX_FUNCTION_ID_UPDATE_TEXTURE_2D,
     BGFX_FUNCTION_ID_UPDATE_TEXTURE_3D,
     BGFX_FUNCTION_ID_UPDATE_TEXTURE_CUBE,
@@ -4693,6 +4844,8 @@ typedef enum bgfx_function_id
     BGFX_FUNCTION_ID_CREATE_FRAME_BUFFER_SCALED,
     BGFX_FUNCTION_ID_CREATE_FRAME_BUFFER_FROM_HANDLES,
     BGFX_FUNCTION_ID_CREATE_FRAME_BUFFER_FROM_ATTACHMENT,
+    BGFX_FUNCTION_ID_ALLOC_TRANSIENT_FRAME_BUFFER_FROM_HANDLES,
+    BGFX_FUNCTION_ID_ALLOC_TRANSIENT_FRAME_BUFFER_FROM_ATTACHMENT,
     BGFX_FUNCTION_ID_CREATE_FRAME_BUFFER_FROM_SWAP_CHAIN,
     BGFX_FUNCTION_ID_UPDATE_SWAP_CHAIN,
     BGFX_FUNCTION_ID_SET_FRAME_BUFFER_NAME,
@@ -4912,8 +5065,11 @@ struct bgfx_interface_vtbl
     bgfx_texture_handle_t (*create_texture)(const bgfx_memory_t* _mem, uint64_t _flags, uint8_t _skip, bgfx_texture_info_t* _info);
     bgfx_texture_handle_t (*create_texture_2d)(uint16_t _width, uint16_t _height, bool _hasMips, uint16_t _numLayers, bgfx_texture_format_t _format, uint64_t _flags, const bgfx_memory_t* _mem, uint64_t _external);
     bgfx_texture_handle_t (*create_texture_2d_scaled)(bgfx_backbuffer_ratio_t _ratio, bool _hasMips, uint16_t _numLayers, bgfx_texture_format_t _format, uint64_t _flags);
+    bgfx_texture_handle_t (*alloc_transient_texture_2d)(uint16_t _width, uint16_t _height, bool _hasMips, uint16_t _numLayers, bgfx_texture_format_t _format, uint64_t _flags);
     bgfx_texture_handle_t (*create_texture_3d)(uint16_t _width, uint16_t _height, uint16_t _depth, bool _hasMips, bgfx_texture_format_t _format, uint64_t _flags, const bgfx_memory_t* _mem, uint64_t _external);
+    bgfx_texture_handle_t (*alloc_transient_texture_3d)(uint16_t _width, uint16_t _height, uint16_t _depth, bool _hasMips, bgfx_texture_format_t _format, uint64_t _flags);
     bgfx_texture_handle_t (*create_texture_cube)(uint16_t _size, bool _hasMips, uint16_t _numLayers, bgfx_texture_format_t _format, uint64_t _flags, const bgfx_memory_t* _mem, uint64_t _external);
+    bgfx_texture_handle_t (*alloc_transient_texture_cube)(uint16_t _size, bool _hasMips, uint16_t _numLayers, bgfx_texture_format_t _format, uint64_t _flags);
     void (*update_texture_2d)(bgfx_texture_handle_t _handle, uint16_t _layer, uint8_t _mip, uint16_t _x, uint16_t _y, uint16_t _width, uint16_t _height, const bgfx_memory_t* _mem, uint16_t _pitch);
     void (*update_texture_3d)(bgfx_texture_handle_t _handle, uint8_t _mip, uint16_t _x, uint16_t _y, uint16_t _z, uint16_t _width, uint16_t _height, uint16_t _depth, const bgfx_memory_t* _mem);
     void (*update_texture_cube)(bgfx_texture_handle_t _handle, uint16_t _layer, uint8_t _side, uint8_t _mip, uint16_t _x, uint16_t _y, uint16_t _width, uint16_t _height, const bgfx_memory_t* _mem, uint16_t _pitch);
@@ -4926,6 +5082,8 @@ struct bgfx_interface_vtbl
     bgfx_frame_buffer_handle_t (*create_frame_buffer_scaled)(bgfx_backbuffer_ratio_t _ratio, bgfx_texture_format_t _format, uint64_t _textureFlags);
     bgfx_frame_buffer_handle_t (*create_frame_buffer_from_handles)(uint8_t _num, const bgfx_texture_handle_t* _handles, bool _destroyTexture);
     bgfx_frame_buffer_handle_t (*create_frame_buffer_from_attachment)(uint8_t _num, const bgfx_attachment_t* _attachment, bool _destroyTexture);
+    bgfx_frame_buffer_handle_t (*alloc_transient_frame_buffer_from_handles)(uint8_t _num, const bgfx_texture_handle_t* _handles);
+    bgfx_frame_buffer_handle_t (*alloc_transient_frame_buffer_from_attachment)(uint8_t _num, const bgfx_attachment_t* _attachment);
     bgfx_frame_buffer_handle_t (*create_frame_buffer_from_swap_chain)(const bgfx_swap_chain_t* _desc);
     void (*update_swap_chain)(bgfx_frame_buffer_handle_t _handle, const bgfx_swap_chain_t* _desc);
     void (*set_frame_buffer_name)(bgfx_frame_buffer_handle_t _handle, const char* _name, int32_t _len);

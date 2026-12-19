@@ -76,7 +76,7 @@ extern(C++, "bgfx") package final abstract class OcclusionQueryResult{
 }
 extern(C++, "bgfx") package final abstract class VideoCodec{
 	enum Enum{
-		h264,h265,av1,count
+		h264,h265,av1,vp9,count
 	}
 }
 extern(C++, "bgfx") package final abstract class Topology{
@@ -102,6 +102,11 @@ extern(C++, "bgfx") package final abstract class ViewMode{
 extern(C++, "bgfx") package final abstract class ViewStatsType{
 	enum Enum{
 		blit,compute,draw,count
+	}
+}
+extern(C++, "bgfx") package final abstract class MemoryType{
+	enum Enum{
+		texture,renderTarget,buffer,uniformBuffer,staging,swapChain,internal,count
 	}
 }
 extern(C++, "bgfx") package final abstract class ShadingRate{

@@ -441,6 +441,11 @@ pub const TextureFlags_BlitDst: TextureFlags                = 0x0000400000000000
 /// Texture will be used for read back from GPU.
 pub const TextureFlags_ReadBack: TextureFlags               = 0x0000800000000000;
 
+/// Render target's contents are kept only within a render pass:
+/// not loaded, not stored (a multisampled one is still resolved).
+/// Its memory is not allocated where the renderer can do without it.
+pub const TextureFlags_RtTransient: TextureFlags            = 0x0000010000000000;
+
 /// Texture is shared with other device or other process.
 pub const TextureFlags_ExternalShared: TextureFlags         = 0x0001000000000000;
 
@@ -720,32 +725,35 @@ pub const CapsFlags_ShaderF16: CapsFlags              = 0x0000000000002000;
 /// Multiple windows are supported.
 pub const CapsFlags_SwapChain: CapsFlags              = 0x0000000000004000;
 
+/// Transient textures whose uses don't overlap share memory.
+pub const CapsFlags_TextureAliasing: CapsFlags        = 0x0000000000008000;
+
 /// Cubemap texture array is supported.
-pub const CapsFlags_TextureCubeArray: CapsFlags       = 0x0000000000008000;
+pub const CapsFlags_TextureCubeArray: CapsFlags       = 0x0000000000010000;
 
 /// CPU direct access to GPU texture memory.
-pub const CapsFlags_TextureDirectAccess: CapsFlags    = 0x0000000000010000;
+pub const CapsFlags_TextureDirectAccess: CapsFlags    = 0x0000000000020000;
 
 /// External texture is supported.
-pub const CapsFlags_TextureExternal: CapsFlags        = 0x0000000000020000;
+pub const CapsFlags_TextureExternal: CapsFlags        = 0x0000000000040000;
 
 /// External shared texture is supported.
-pub const CapsFlags_TextureExternalShared: CapsFlags  = 0x0000000000040000;
+pub const CapsFlags_TextureExternalShared: CapsFlags  = 0x0000000000080000;
 
 /// Transparent back buffer supported.
-pub const CapsFlags_TransparentBackbuffer: CapsFlags  = 0x0000000000080000;
+pub const CapsFlags_TransparentBackbuffer: CapsFlags  = 0x0000000000100000;
 
 /// Variable Rate Shading
-pub const CapsFlags_VariableRateShading: CapsFlags    = 0x0000000000100000;
+pub const CapsFlags_VariableRateShading: CapsFlags    = 0x0000000000200000;
 
 /// Vertex attribute 10_10_10_2 is supported.
-pub const CapsFlags_VertexAttribUint10: CapsFlags     = 0x0000000000200000;
+pub const CapsFlags_VertexAttribUint10: CapsFlags     = 0x0000000000400000;
 
 /// Hardware video decode is supported.
-pub const CapsFlags_VideoDecode: CapsFlags            = 0x0000000000400000;
+pub const CapsFlags_VideoDecode: CapsFlags            = 0x0000000000800000;
 
 /// Viewport layer is available in vertex shader.
-pub const CapsFlags_ViewportLayerArray: CapsFlags     = 0x0000000000800000;
+pub const CapsFlags_ViewportLayerArray: CapsFlags     = 0x0000000001000000;
 
 pub const CapsFormatFlags = u32;
 /// Texture format is not supported.
@@ -912,6 +920,9 @@ pub const PciIdFlags_Arm: PciIdFlags                    = 0x13b5;
 /// Google adapter.
 pub const PciIdFlags_Google: PciIdFlags                 = 0x1ae0;
 
+/// Imagination adapter.
+pub const PciIdFlags_Imagination: PciIdFlags            = 0x1010;
+
 /// Intel adapter.
 pub const PciIdFlags_Intel: PciIdFlags                  = 0x8086;
 
@@ -920,6 +931,9 @@ pub const PciIdFlags_Microsoft: PciIdFlags              = 0x1414;
 
 /// NVIDIA adapter.
 pub const PciIdFlags_Nvidia: PciIdFlags                 = 0x10de;
+
+/// Qualcomm adapter.
+pub const PciIdFlags_Qualcomm: PciIdFlags               = 0x5143;
 
 pub const CubeMapFlags = u32;
 /// Cubemap +x.
@@ -1545,6 +1559,9 @@ pub const VideoCodec = enum(c_int) {
     /// AV1.
     AV1,
 
+    /// VP9.
+    VP9,
+
     Count
 };
 
@@ -1628,6 +1645,31 @@ pub const ViewStatsType = enum(c_int) {
 
     /// Draw calls submitted to the view.
     Draw,
+
+    Count
+};
+
+pub const MemoryType = enum(c_int) {
+    /// Textures, not render targets.
+    Texture,
+
+    /// Render target and depth stencil textures, their samples and resolved copies.
+    RenderTarget,
+
+    /// Vertex, index, dynamic, compute, indirect and transient buffers.
+    Buffer,
+
+    /// Uniform (constant) buffers.
+    UniformBuffer,
+
+    /// Upload and read back memory.
+    Staging,
+
+    /// Swap chains' back buffers.
+    SwapChain,
+
+    /// Descriptor heaps, query heaps, scratch, allocators' free and cached memory, and other renderer internals.
+    Internal,
 
     Count
 };
@@ -1733,7 +1775,7 @@ pub const Caps = extern struct {
         limits: Limits,
         colorSpace: [5]bool,
         formats: [105]u32,
-        codecs: [3]u32,
+        codecs: [4]u32,
     };
 
     pub const InternalData = extern struct {
@@ -1773,6 +1815,7 @@ pub const Init = extern struct {
         minTransientIbSize: u32,
         minUniformBufferSize: u32,
         minUniformCacheSize: u32,
+        numTransientKeepFrames: u32,
     };
 
         type: RendererType,
@@ -1944,6 +1987,7 @@ pub const Init = extern struct {
         gpuTimeBegin: i64,
         gpuTimeEnd: i64,
         gpuFrameNum: u32,
+        numCalls: u32,
     };
 
     pub const EncoderStats = extern struct {
@@ -1986,13 +2030,9 @@ pub const Init = extern struct {
         numUniforms: u16,
         numVertexBuffers: u16,
         numVertexLayouts: u16,
-        textureMemoryUsed: i64,
-        rtMemoryUsed: i64,
         transientVbUsed: i32,
         transientIbUsed: i32,
         numPrims: [5]u32,
-        gpuMemoryMax: i64,
-        gpuMemoryUsed: i64,
         width: u16,
         height: u16,
         textWidth: u16,
@@ -2001,6 +2041,12 @@ pub const Init = extern struct {
         viewStats: [*c]ViewStats,
         numEncoders: u8,
         encoderStats: [*c]EncoderStats,
+        transientTextureMemoryUsed: i64,
+        transientTextureMemoryAliased: i64,
+        gpuMemoryMax: i64,
+        gpuMemoryUsed: i64,
+        gpuMemoryUsedByType: [7]i64,
+        gpuMemoryReusable: i64,
     };
 
     pub const VertexLayout = extern struct {
@@ -3281,6 +3327,20 @@ pub inline fn createTexture2DScaled(_ratio: BackbufferRatio, _hasMips: bool, _nu
 }
 extern fn bgfx_create_texture_2d_scaled(_ratio: BackbufferRatio, _hasMips: bool, _numLayers: u16, _format: TextureFormat, _flags: u64) TextureHandle;
 
+/// Allocate transient 2D texture. It's valid until `bgfx::frame` is called, and freed by
+/// bgfx (never destroyed). Its content is undefined: the frame's first use must write all
+/// of it (clear, blit, compute write).
+/// <param name="_width">Width.</param>
+/// <param name="_height">Height.</param>
+/// <param name="_hasMips">Indicates that texture contains full mip-map chain.</param>
+/// <param name="_numLayers">Number of layers in texture array.</param>
+/// <param name="_format">Texture format. See: `TextureFormat::Enum`.</param>
+/// <param name="_flags">Texture creation (see `BGFX_TEXTURE_*`.), and sampler (see `BGFX_SAMPLER_*`) flags. One of `BGFX_TEXTURE_RT*`, `BGFX_TEXTURE_COMPUTE_WRITE` or `BGFX_TEXTURE_BLIT_DST` is required, `BGFX_TEXTURE_READ_BACK` is not allowed.</param>
+pub inline fn allocTransientTexture2D(_width: u16, _height: u16, _hasMips: bool, _numLayers: u16, _format: TextureFormat, _flags: u64) TextureHandle {
+    return bgfx_alloc_transient_texture_2d(_width, _height, _hasMips, _numLayers, _format, _flags);
+}
+extern fn bgfx_alloc_transient_texture_2d(_width: u16, _height: u16, _hasMips: bool, _numLayers: u16, _format: TextureFormat, _flags: u64) TextureHandle;
+
 /// Create 3D texture.
 /// <param name="_width">Width.</param>
 /// <param name="_height">Height.</param>
@@ -3295,6 +3355,20 @@ pub inline fn createTexture3D(_width: u16, _height: u16, _depth: u16, _hasMips: 
 }
 extern fn bgfx_create_texture_3d(_width: u16, _height: u16, _depth: u16, _hasMips: bool, _format: TextureFormat, _flags: u64, _mem: [*c]const Memory, _external: u64) TextureHandle;
 
+/// Allocate transient 3D texture. It's valid until `bgfx::frame` is called, and freed by
+/// bgfx (never destroyed). Its content is undefined: the frame's first use must write all
+/// of it (clear, blit, compute write).
+/// <param name="_width">Width.</param>
+/// <param name="_height">Height.</param>
+/// <param name="_depth">Depth.</param>
+/// <param name="_hasMips">Indicates that texture contains full mip-map chain.</param>
+/// <param name="_format">Texture format. See: `TextureFormat::Enum`.</param>
+/// <param name="_flags">Texture creation (see `BGFX_TEXTURE_*`.), and sampler (see `BGFX_SAMPLER_*`) flags. One of `BGFX_TEXTURE_RT*`, `BGFX_TEXTURE_COMPUTE_WRITE` or `BGFX_TEXTURE_BLIT_DST` is required, `BGFX_TEXTURE_READ_BACK` is not allowed.</param>
+pub inline fn allocTransientTexture3D(_width: u16, _height: u16, _depth: u16, _hasMips: bool, _format: TextureFormat, _flags: u64) TextureHandle {
+    return bgfx_alloc_transient_texture_3d(_width, _height, _depth, _hasMips, _format, _flags);
+}
+extern fn bgfx_alloc_transient_texture_3d(_width: u16, _height: u16, _depth: u16, _hasMips: bool, _format: TextureFormat, _flags: u64) TextureHandle;
+
 /// Create Cube texture.
 /// <param name="_size">Cube side size.</param>
 /// <param name="_hasMips">Indicates that texture contains full mip-map chain. Ignored when `BGFX_TEXTURE_MIP_COUNT` is set in _flags.</param>
@@ -3307,6 +3381,19 @@ pub inline fn createTextureCube(_size: u16, _hasMips: bool, _numLayers: u16, _fo
     return bgfx_create_texture_cube(_size, _hasMips, _numLayers, _format, _flags, _mem, _external);
 }
 extern fn bgfx_create_texture_cube(_size: u16, _hasMips: bool, _numLayers: u16, _format: TextureFormat, _flags: u64, _mem: [*c]const Memory, _external: u64) TextureHandle;
+
+/// Allocate transient cube texture. It's valid until `bgfx::frame` is called, and freed by
+/// bgfx (never destroyed). Its content is undefined: the frame's first use must write all
+/// of it (clear, blit, compute write).
+/// <param name="_size">Cube side size.</param>
+/// <param name="_hasMips">Indicates that texture contains full mip-map chain.</param>
+/// <param name="_numLayers">Number of layers in texture array.</param>
+/// <param name="_format">Texture format. See: `TextureFormat::Enum`.</param>
+/// <param name="_flags">Texture creation (see `BGFX_TEXTURE_*`.), and sampler (see `BGFX_SAMPLER_*`) flags. One of `BGFX_TEXTURE_RT*`, `BGFX_TEXTURE_COMPUTE_WRITE` or `BGFX_TEXTURE_BLIT_DST` is required, `BGFX_TEXTURE_READ_BACK` is not allowed.</param>
+pub inline fn allocTransientTextureCube(_size: u16, _hasMips: bool, _numLayers: u16, _format: TextureFormat, _flags: u64) TextureHandle {
+    return bgfx_alloc_transient_texture_cube(_size, _hasMips, _numLayers, _format, _flags);
+}
+extern fn bgfx_alloc_transient_texture_cube(_size: u16, _hasMips: bool, _numLayers: u16, _format: TextureFormat, _flags: u64) TextureHandle;
 
 /// Update 2D texture.
 /// 
@@ -3461,6 +3548,28 @@ pub inline fn createFrameBufferFromAttachment(_num: u8, _attachment: [*c]const A
     return bgfx_create_frame_buffer_from_attachment(_num, _attachment, _destroyTexture);
 }
 extern fn bgfx_create_frame_buffer_from_attachment(_num: u8, _attachment: [*c]const Attachment, _destroyTexture: bool) FrameBufferHandle;
+
+/// Allocate transient MRT frame buffer from texture handles (simple). It's valid until
+/// `bgfx::frame` is called, and freed by bgfx (never destroyed). Attachments can be
+/// transient textures (`bgfx::allocTransientTexture2D`) allocated this frame, or textures;
+/// textures are never destroyed with it.
+/// <param name="_num">Number of texture handles.</param>
+/// <param name="_handles">Texture attachments.</param>
+pub inline fn allocTransientFrameBufferFromHandles(_num: u8, _handles: [*c]const TextureHandle) FrameBufferHandle {
+    return bgfx_alloc_transient_frame_buffer_from_handles(_num, _handles);
+}
+extern fn bgfx_alloc_transient_frame_buffer_from_handles(_num: u8, _handles: [*c]const TextureHandle) FrameBufferHandle;
+
+/// Allocate transient MRT frame buffer from texture handles with specific layer and mip
+/// level. It's valid until `bgfx::frame` is called, and freed by bgfx (never destroyed).
+/// Attachments can be transient textures (`bgfx::allocTransientTexture2D`) allocated this
+/// frame, or textures; textures are never destroyed with it.
+/// <param name="_num">Number of attachments.</param>
+/// <param name="_attachment">Attachment texture info. See: `bgfx::Attachment`.</param>
+pub inline fn allocTransientFrameBufferFromAttachment(_num: u8, _attachment: [*c]const Attachment) FrameBufferHandle {
+    return bgfx_alloc_transient_frame_buffer_from_attachment(_num, _attachment);
+}
+extern fn bgfx_alloc_transient_frame_buffer_from_attachment(_num: u8, _attachment: [*c]const Attachment) FrameBufferHandle;
 
 /// Create a frame buffer for a window, from a full swap chain description.
 /// 

@@ -199,6 +199,7 @@ namespace bgfx
 		bool warningsAreErrors;
 		bool keepIntermediate;
 		bool uses16BitTypes;
+		bool combinedSamplers;
 
 		bool optimize;
 		uint32_t optimizationLevel;
