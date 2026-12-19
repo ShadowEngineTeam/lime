@@ -12,6 +12,8 @@ Local changes on top of that commit (keep them when re-vendoring):
   src/video/android/SDL_androidvideo.c/.h: Android_GetDrawScale and Android_ShouldUseDrawScale;
     Android_SendResize sizes the buffer and the window from the scale.
   src/video/android/SDL_androidwindow.c: Android_CreateWindow sizes the window from the scale.
+  src/video/android/SDL_androidvideo.c: Android_GetWindowContentScale gives the screen density times
+    the draw scale in use, so SDL_GetWindowDisplayScale follows it (resizes recheck it).
   src/video/SDL_egl.c: SDL_EGL_CreateSurface keeps the scaled buffer size instead of passing 0, 0
     to ANativeWindow_setBuffersGeometry.
   src/video/android/SDL_androidmouse.c, SDL_androidpen.c: absolute pointer positions are scaled

@@ -108,6 +108,14 @@ static void SDLCALL Android_DrawScaleHintChanged(void *userdata, const char *nam
     Android_UnlockActivityMutex();
 }
 
+// The window is in draw-scaled pixels when the draw scale is in use, so its UI scale shrinks with it, as on iOS
+static float Android_GetWindowContentScale(SDL_VideoDevice *_this, SDL_Window *window)
+{
+    const float scale = Android_GetDrawScale();
+
+    return Android_ScreenDensity * (Android_ShouldUseDrawScale(scale) ? scale : 1.0f);
+}
+
 static SDL_VideoDevice *Android_CreateDevice(void)
 {
     SDL_VideoDevice *device;
@@ -133,6 +141,7 @@ static SDL_VideoDevice *Android_CreateDevice(void)
     device->VideoQuit = Android_VideoQuit;
 
     device->CreateSDLWindow = Android_CreateWindow;
+    device->GetWindowContentScale = Android_GetWindowContentScale;
     device->SetWindowTitle = Android_SetWindowTitle;
     device->SetWindowFullscreen = Android_SetWindowFullscreen;
     device->MinimizeWindow = Android_MinimizeWindow;
