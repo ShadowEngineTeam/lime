@@ -139,6 +139,13 @@ class Window
 	public var resizable(get, set):Bool;
 	public var scale(get, null):Float;
 	public var displayScale(get, null):Float;
+
+	/**
+		The part of the window that no notch, camera hole or system bar covers, in window
+		coordinates. The whole window where the system reports none.
+	**/
+	public var safeArea(get, never):Rectangle;
+
 	public var drawScale(get, null):Float;
 	#if (!lime_doc_gen || openfl)
 	public var stage(default, null):Stage;
@@ -330,6 +337,11 @@ class Window
 	@:noCompletion private function get_display():Display
 	{
 		return __backend.getDisplay();
+	}
+
+	@:noCompletion private function get_safeArea():Rectangle
+	{
+		return __backend.getSafeArea();
 	}
 
 	@:noCompletion private function get_displayMode():DisplayMode

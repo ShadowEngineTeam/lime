@@ -66,6 +66,7 @@ namespace lime
 		float GetOpacity();
 		double GetScale();
 		double GetDisplayScale();
+		void GetSafeArea(Rectangle *rect);
 		bool GetTextInputEnabled();
 		int GetWidth();
 		int GetX();
