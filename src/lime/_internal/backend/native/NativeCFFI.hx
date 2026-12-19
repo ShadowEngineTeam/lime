@@ -169,6 +169,7 @@ class NativeCFFI
 	private static final lime_window_get_opacity = Prime.load("lime", "lime_window_get_opacity", "od");
 	private static final lime_window_get_scale = Prime.load("lime", "lime_window_get_scale", "od");
 	private static final lime_window_get_display_scale = Prime.load("lime", "lime_window_get_display_scale", "od");
+	private static final lime_window_get_safe_area = Prime.load("lime", "lime_window_get_safe_area", "oo");
 	private static final lime_window_get_text_input_enabled = Prime.load("lime", "lime_window_get_text_input_enabled", "ob");
 	private static final lime_window_get_width = Prime.load("lime", "lime_window_get_width", "oi");
 	private static final lime_window_get_x = Prime.load("lime", "lime_window_get_x", "oi");
@@ -366,6 +367,7 @@ class NativeCFFI
 	private static final lime_window_get_opacity = CFFI.load("lime", "lime_window_get_opacity", 1);
 	private static final lime_window_get_scale = CFFI.load("lime", "lime_window_get_scale", 1);
 	private static final lime_window_get_display_scale = CFFI.load("lime", "lime_window_get_display_scale", 1);
+	private static final lime_window_get_safe_area = CFFI.load("lime", "lime_window_get_safe_area", 1);
 	private static final lime_window_get_text_input_enabled = CFFI.load("lime", "lime_window_get_text_input_enabled", 1);
 	private static final lime_window_get_width = CFFI.load("lime", "lime_window_get_width", 1);
 	private static final lime_window_get_x = CFFI.load("lime", "lime_window_get_x", 1);

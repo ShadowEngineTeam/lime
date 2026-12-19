@@ -1649,6 +1649,14 @@ namespace lime
 		return targetWindow->GetDisplayScale();
 	}
 
+	value lime_window_get_safe_area(value window)
+	{
+		Window *targetWindow = (Window *)val_data(window);
+		Rectangle rect;
+		targetWindow->GetSafeArea(&rect);
+		return rect.Value();
+	}
+
 	bool lime_window_get_text_input_enabled(value window)
 	{
 		Window *targetWindow = (Window *)val_data(window);
@@ -2103,6 +2111,7 @@ namespace lime
 	DEFINE_PRIME1(lime_window_get_mouse_lock);
 	DEFINE_PRIME1(lime_window_get_scale);
 	DEFINE_PRIME1(lime_window_get_display_scale);
+	DEFINE_PRIME1(lime_window_get_safe_area);
 	DEFINE_PRIME1(lime_window_get_text_input_enabled);
 	DEFINE_PRIME1(lime_window_get_width);
 	DEFINE_PRIME1(lime_window_get_x);

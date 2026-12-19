@@ -278,6 +278,21 @@ class NativeWindow
 		return null;
 	}
 
+	public function getSafeArea():Rectangle
+	{
+		var rect:Rectangle = new Rectangle(0, 0, parent.width, parent.height);
+
+		#if (!macro && lime_cffi)
+		if (handle != null)
+		{
+			var data:Dynamic = NativeCFFI.lime_window_get_safe_area(handle);
+			rect.setTo(data.x, data.y, data.width, data.height);
+		}
+		#end
+
+		return rect;
+	}
+
 	public function getDisplayMode():DisplayMode
 	{
 		if (handle != null)

@@ -512,6 +512,22 @@ namespace lime
 		return SDL_GetWindowDisplayScale(sdlWindow);
 	}
 
+	void Window::GetSafeArea(Rectangle *rect)
+	{
+		// In window coordinates, without notches, camera holes and system bars
+		SDL_Rect area = {0, 0, 0, 0};
+
+		if (!SDL_GetWindowSafeArea(sdlWindow, &area))
+		{
+			SDL_GetWindowSize(sdlWindow, &area.w, &area.h);
+		}
+
+		rect->x = area.x;
+		rect->y = area.y;
+		rect->width = area.w;
+		rect->height = area.h;
+	}
+
 	bool Window::GetTextInputEnabled()
 	{
 		return SDL_TextInputActive(sdlWindow);
