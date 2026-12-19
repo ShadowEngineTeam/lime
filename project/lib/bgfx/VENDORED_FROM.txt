@@ -73,6 +73,8 @@ Local changes on top of that commit (keep them when re-vendoring):
   dropped when it moved to H264Picture/H264Dpb. The compat header holds them unchanged until video_gl.cpp is ported.
 - src/video_mediacodec.cpp: AMediaCodec_getName and AMediaCodec_releaseName (API 28) are resolved with dlsym instead of
   referenced directly, because the Android build targets API 26. Without them no hardware decoder is reported on 26 and 27.
+- src/video_mediacodec.cpp: adds vk::videoDecoderGetStatus, which renderer_vk.cpp calls but the MediaCodec decoder did
+  not define (Android link error). It reports an empty status; the renderer sets `created`.
 
 No longer a local change: ShaderGL::create patching the shader source in heap memory. ed522cb has the same fix
 upstream (b0dfc53a6, with bx::allocPtr), so the local version was dropped when re-vendoring.
