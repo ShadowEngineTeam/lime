@@ -68,5 +68,11 @@ Local changes on top of that commit (keep them when re-vendoring):
   the 4.x features its driver lists as extensions. Also: the GLSL #version prefix follows s_glVersion, GL_MAX_LABEL_LENGTH
   is only read with KHR_debug, and the program binary hint needs ARB_get_program_binary. Contexts below 3.3 fail to start.
 
+- src/video_h264_compat.h, src/video_gl.cpp: the Linux VA-API decoder still uses the old H.264 helpers (computePoc,
+  parseSliceFromAccessUnit, applyMmcoUnmarkShortTerm, pickFreeDpbSlot with 5 arguments, appendShortTermRef) that video.h
+  dropped when it moved to H264Picture/H264Dpb. The compat header holds them unchanged until video_gl.cpp is ported.
+- src/video_mediacodec.cpp: AMediaCodec_getName and AMediaCodec_releaseName (API 28) are resolved with dlsym instead of
+  referenced directly, because the Android build targets API 26. Without them no hardware decoder is reported on 26 and 27.
+
 No longer a local change: ShaderGL::create patching the shader source in heap memory. ed522cb has the same fix
 upstream (b0dfc53a6, with bx::allocPtr), so the local version was dropped when re-vendoring.
