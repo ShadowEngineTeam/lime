@@ -477,8 +477,8 @@ class AndroidPlatform extends PlatformTarget
 		context.ANDROID_TARGET_SDK_VERSION = project.config.getInt("android.target-sdk-version", 37);
 		context.ANDROID_EXTENSIONS = project.config.getArrayString("android.extension");
 		context.ANDROID_PERMISSIONS = project.config.getArrayString("android.permission", []);
-		context.ANDROID_GRADLE_VERSION = project.config.getString("android.gradle-version", "9.8.2");
-		context.ANDROID_GRADLE_PLUGIN = project.config.getString("android.gradle-plugin", "9.5.0");
+		context.ANDROID_GRADLE_VERSION = project.config.getString("android.gradle-version", "9.9.4");
+		context.ANDROID_GRADLE_PLUGIN = project.config.getString("android.gradle-plugin", "9.5.3");
 		context.ANDROID_USE_ANDROIDX = project.config.getString("android.useAndroidX", "true");
 		context.ANDROID_ENABLE_JETIFIER = project.config.getString("android.enableJetifier", "false");
 		context.ANDROID_GRADLE_PROPERTIES = project.config.getKeyValueArray("android.gradle-properties");
