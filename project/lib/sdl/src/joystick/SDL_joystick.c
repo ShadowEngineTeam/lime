@@ -32,6 +32,7 @@
 #include "../video/SDL_sysvideo.h"
 #include "../sensor/SDL_sensor_c.h"
 #include "../hidapi/SDL_hidapi_c.h"
+#include "../core/macos/SDL_macos.h"
 #include "hidapi/SDL_hidapijoystick_c.h"
 
 // This is included in only one place because it has a large static list of controllers
@@ -499,6 +500,7 @@ static Uint32 initial_flightstick_devices[] = {
     MAKE_VIDPID(0x0583, 0xb012), // Padix Wireless MetalStrike
     MAKE_VIDPID(0x0583, 0xb013), // Padix USB Wireless 2.4GHZ
     MAKE_VIDPID(0x0738, 0x2221), // Saitek Pro Flight X-56 Rhino Stick
+    MAKE_VIDPID(0x0738, 0x2237), // Mad Catz V.1 Stick
     MAKE_VIDPID(0x10f5, 0x7084), // Turtle Beach VelocityOne
     MAKE_VIDPID(0x231d, 0x0126), // Gunfighter Mk.III 'Space Combat Edition' (right)
     MAKE_VIDPID(0x231d, 0x0127), // Gunfighter Mk.III 'Space Combat Edition' (left)
@@ -522,6 +524,7 @@ static Uint32 initial_gamecube_devices[] = {
     MAKE_VIDPID(0x057e, 0x0337), // Nintendo Wii U GameCube Controller Adapter
     MAKE_VIDPID(0x057e, 0x2073), // Nintendo Switch 2 NSO GameCube Controller
     MAKE_VIDPID(0x05e3, 0x0681), // Austgame GameCube to USB convertor
+    MAKE_VIDPID(0x0926, 0x2526), // Unlicensed GameCube Controller
     MAKE_VIDPID(0x0926, 0x8888), // Cyber Gadget GameCube Controller
     MAKE_VIDPID(0x0e6f, 0x0185), // PDP Wired Fight Pad Pro for Nintendo Switch
     MAKE_VIDPID(0x1a34, 0xf705), // GameCube {HuiJia USB box}
@@ -901,6 +904,7 @@ SDL_JoystickDevice *SDL_CreateJoystickDevice(SDL_JoystickDriver *driver, size_t 
     device->driver = driver;
     device->player_index = -1;
     device->steam_virtual_gamepad_slot = -1;
+    device->system_guide_button = -1;
     return device;
 }
 
@@ -1036,16 +1040,15 @@ static bool SDL_DevicesMatch(SDL_JoystickDevice *a, SDL_JoystickDevice *b)
     return false;
 }
 
-static bool SDL_DeviceHidden(SDL_JoystickDevice *device, SDL_JoystickDevice *devices)
+static SDL_JoystickDevice *SDL_DeviceHidden(SDL_JoystickDevice *device, SDL_JoystickDevice *devices)
 {
     // Check to see whether this device is hidden by a higher priority driver
-    while (devices->driver != device->driver) {
-        if (SDL_DevicesMatch(device, devices)) {
-            return true;
+    for (SDL_JoystickDevice *candidate = devices; candidate->driver != device->driver; candidate = candidate->next) {
+        if (SDL_DevicesMatch(device, candidate)) {
+            return candidate;
         }
-        devices = devices->next;
     }
-    return false;
+    return NULL;
 }
 
 static SDL_JoystickDevice *SDL_RemoveHiddenDevices(SDL_JoystickDevice *devices)
@@ -1054,8 +1057,22 @@ static SDL_JoystickDevice *SDL_RemoveHiddenDevices(SDL_JoystickDevice *devices)
     SDL_JoystickDevice *prev = NULL;
     while (device) {
         SDL_JoystickDevice *next = device->next;
-
-        if (SDL_DeviceHidden(device, devices)) {
+        SDL_JoystickDevice *hiding = SDL_DeviceHidden(device, devices);
+        if (hiding) {
+#if defined(SDL_JOYSTICK_HIDAPI) && defined(SDL_JOYSTICK_MFI)
+            if (hiding->driver == &SDL_HIDAPI_JoystickDriver &&
+                device->driver == &SDL_IOS_JoystickDriver) {
+                // The existing device hid a GCController and the system is managing the guide button
+                hiding->system_guide_button = SDL_GAMEPAD_BUTTON_GUIDE;
+            }
+#endif
+#ifdef SDL_JOYSTICK_HIDAPI
+            if (hiding->driver == &SDL_HIDAPI_JoystickDriver &&
+                device->system_guide_button >= 0) {
+                // The existing device hid a device with a system managed guide button
+                hiding->system_guide_button = SDL_GAMEPAD_BUTTON_GUIDE;
+            }
+#endif
             SDL_DestroyJoystickDevice(device);
             if (prev) {
                 prev->next = next;
@@ -1157,6 +1174,21 @@ static void SDL_ProcessPendingJoystickDevices(SDL_JoystickDevice *pending_device
             if (device) {
                 // Copy any updated state from the new device
                 old->initializing = device->initializing;
+                if (old->system_guide_button != device->system_guide_button) {
+                    old->system_guide_button = device->system_guide_button;
+                    for (SDL_Joystick *joystick = SDL_joysticks; joystick; joystick = joystick->next) {
+                        if (joystick->instance_id == old->instance_id) {
+                            joystick->system_guide_button = old->system_guide_button;
+
+                            SDL_PropertiesID props = SDL_GetJoystickProperties(joystick);
+                            if (joystick->system_guide_button >= 0) {
+                                SDL_SetBooleanProperty(props, SDL_PROP_JOYSTICK_SYSTEM_GUIDE_BUTTON_BOOLEAN, true);
+                            } else {
+                                SDL_SetBooleanProperty(props, SDL_PROP_JOYSTICK_SYSTEM_GUIDE_BUTTON_BOOLEAN, false);
+                            }
+                        }
+                    }
+                }
                 SDL_DestroyJoystickDevice(device);
                 keep = true;
             } else {
@@ -2115,10 +2147,11 @@ static bool ShouldAttemptSensorFusion(SDL_Joystick *joystick, bool *invert_senso
         }
     }
 
-    // See if this is another known wraparound gamepad
+    // See if this is another known built-in or wraparound gamepad
     if (joystick->name &&
         (SDL_strstr(joystick->name, "Backbone One") ||
-         SDL_strstr(joystick->name, "Kishi"))) {
+         SDL_strstr(joystick->name, "Kishi") ||
+         SDL_strcmp(joystick->name, "Odin Controller") == 0)) {
         return true;
     }
     if (IsROGAlly(joystick)) {
@@ -2284,6 +2317,20 @@ SDL_Joystick *SDL_OpenJoystick(SDL_JoystickID instance_id)
 #ifdef SDL_JOYSTICK_VIRTUAL
     joystick->is_virtual = (driver == &SDL_VIRTUAL_JoystickDriver);
 #endif
+    joystick->system_guide_button = device->system_guide_button;
+
+    // Set the default connection state from the bus, drivers can override this in Open()
+    Uint16 bus = SDL_GetJoystickGUIDBus(device->guid);
+    if (device->steam_virtual_gamepad_slot >= 0) {
+        // Steam virtual gamepads look like USB devices, regardless of how the real controller is connected
+        joystick->connection_state = SDL_JOYSTICK_CONNECTION_UNKNOWN;
+    } else if (bus == SDL_HARDWARE_BUS_USB) {
+        joystick->connection_state = SDL_JOYSTICK_CONNECTION_WIRED;
+    } else if (bus == SDL_HARDWARE_BUS_BLUETOOTH) {
+        joystick->connection_state = SDL_JOYSTICK_CONNECTION_WIRELESS;
+    } else {
+        joystick->connection_state = SDL_JOYSTICK_CONNECTION_UNKNOWN;
+    }
 
     if (!driver->Open(joystick, device)) {
         SDL_SetObjectValid(joystick, SDL_OBJECT_TYPE_JOYSTICK, false);
@@ -2382,6 +2429,9 @@ SDL_Joystick *SDL_OpenJoystick(SDL_JoystickID instance_id)
 
     if (device->container_id) {
         SDL_SetStringProperty(SDL_GetJoystickProperties(joystick), SDL_PROP_JOYSTICK_CONTAINER_ID_STRING, device->container_id);
+    }
+    if (joystick->system_guide_button >= 0) {
+        SDL_SetBooleanProperty(SDL_GetJoystickProperties(joystick), SDL_PROP_JOYSTICK_SYSTEM_GUIDE_BUTTON_BOOLEAN, true);
     }
 
     driver->Update(joystick);
@@ -3803,6 +3853,17 @@ void SDL_SendJoystickHat(Uint64 timestamp, SDL_Joystick *joystick, Uint8 hat, Ui
     }
 }
 
+static bool SDL_SystemGuideButtonAvailable(void)
+{
+#if defined(SDL_PLATFORM_WIN32) || defined(SDL_PLATFORM_WINGDK)
+    return WIN_SystemGuideButtonAvailable();
+#elif defined(SDL_PLATFORM_MACOS)
+    return MAC_SystemGuideButtonAvailable();
+#else
+    return true;
+#endif
+}
+
 void SDL_SendJoystickButton(Uint64 timestamp, SDL_Joystick *joystick, Uint8 button, bool down)
 {
     SDL_AssertJoysticksLocked();
@@ -3838,6 +3899,12 @@ void SDL_SendJoystickButton(Uint64 timestamp, SDL_Joystick *joystick, Uint8 butt
      * release. */
     if (SDL_PrivateJoystickShouldIgnoreEvent()) {
         if (down) {
+            return;
+        }
+    }
+
+    if (button == joystick->system_guide_button) {
+        if (down && !SDL_SystemGuideButtonAvailable()) {
             return;
         }
     }
@@ -3909,14 +3976,19 @@ bool SDL_JoystickEventsEnabled(void)
 Uint16 SDL_GetJoystickGUIDBus(SDL_GUID guid)
 {
     Uint16 *guid16 = (Uint16 *)guid.data;
+    Uint16 bus = SDL_Swap16LE(guid16[0]);
 
-    return SDL_Swap16LE(guid16[0]);
+    if ((bus < ' ' || bus == SDL_HARDWARE_BUS_VIRTUAL) && guid16[3] == 0x0000 && guid16[5] == 0x0000) {
+        // This GUID fits the standard form
+        return bus;
+    }
+    return SDL_HARDWARE_BUS_UNKNOWN;
 }
 
 void SDL_GetJoystickGUIDInfo(SDL_GUID guid, Uint16 *vendor, Uint16 *product, Uint16 *version, Uint16 *crc16)
 {
     Uint16 *guid16 = (Uint16 *)guid.data;
-    Uint16 bus = SDL_GetJoystickGUIDBus(guid);
+    Uint16 bus = SDL_Swap16LE(guid16[0]);
 
     if ((bus < ' ' || bus == SDL_HARDWARE_BUS_VIRTUAL) && guid16[3] == 0x0000 && guid16[5] == 0x0000) {
         /* This GUID fits the standard form:
@@ -4096,12 +4168,10 @@ SDL_GamepadType SDL_GetGamepadTypeFromVIDPID(Uint16 vendor, Uint16 product, cons
                (product == USB_PRODUCT_NINTENDO_SWITCH_JOYCON_RIGHT ||
                 product == USB_PRODUCT_NINTENDO_SWITCH2_JOYCON_RIGHT)) {
         if (name && SDL_strstr(name, "NES Controller") != NULL) {
-            // We don't have a type for the Nintendo Online NES Controller
-            type = SDL_GAMEPAD_TYPE_STANDARD;
+            type = SDL_GAMEPAD_TYPE_NES;
         } else {
             type = SDL_GAMEPAD_TYPE_NINTENDO_SWITCH_JOYCON_RIGHT;
         }
-
     } else if (vendor == USB_VENDOR_NINTENDO && product == USB_PRODUCT_NINTENDO_SWITCH_JOYCON_GRIP) {
         if (name && SDL_strstr(name, "(L)") != NULL) {
             type = SDL_GAMEPAD_TYPE_NINTENDO_SWITCH_JOYCON_LEFT;
@@ -4115,10 +4185,19 @@ SDL_GamepadType SDL_GetGamepadTypeFromVIDPID(Uint16 vendor, Uint16 product, cons
                (product == USB_PRODUCT_NINTENDO_SWITCH_JOYCON_PAIR ||
                 product == USB_PRODUCT_NINTENDO_SWITCH2_JOYCON_PAIR)) {
         type = SDL_GAMEPAD_TYPE_NINTENDO_SWITCH_JOYCON_PAIR;
-
+    } else if (vendor == USB_VENDOR_NINTENDO && product == USB_PRODUCT_NINTENDO_N64_CONTROLLER) {
+        type = SDL_GAMEPAD_TYPE_N64;
+    } else if (vendor == USB_VENDOR_NINTENDO && product == USB_PRODUCT_NINTENDO_SNES_CONTROLLER) {
+        type = SDL_GAMEPAD_TYPE_SNES;
+    } else if ((vendor == USB_VENDOR_NINTENDO && product == USB_PRODUCT_NINTENDO_SEGA_GENESIS_CONTROLLER) ||
+               (vendor == USB_VENDOR_8BITDO && (product == USB_PRODUCT_8BITDO_M30_BT || product == USB_PRODUCT_8BITDO_M30))) {
+        type = SDL_GAMEPAD_TYPE_SEGA_GENESIS;
+    } else if (vendor == USB_VENDOR_NINTENDO &&
+               (product == USB_PRODUCT_NINTENDO_WII_REMOTE ||
+                product == USB_PRODUCT_NINTENDO_WII_REMOTE2)) {
+        type = SDL_GAMEPAD_TYPE_WII;
     } else if (forUI && SDL_IsJoystickGameCube(vendor, product)) {
         type = SDL_GAMEPAD_TYPE_GAMECUBE;
-
     } else {
         switch (GuessControllerType(vendor, product)) {
         case k_eControllerType_XBox360Controller:
@@ -4441,7 +4520,8 @@ bool SDL_IsJoystickGameSirController(Uint16 vendor_id, Uint16 product_id)
         return false;
     }
 
-    return (product_id == USB_PRODUCT_GAMESIR_GAMEPAD_G7_PRO_8K ||
+    return (product_id == USB_PRODUCT_GAMESIR_GAMEPAD_G7_PRO ||
+            product_id == USB_PRODUCT_GAMESIR_GAMEPAD_G7_PRO_8K ||
             product_id == USB_PRODUCT_GAMESIR_GAMEPAD_TARANTULA_8K);
 }
 
@@ -4516,6 +4596,76 @@ static bool SDL_IsJoystickDrumKit(Uint16 vendor_id, Uint16 product_id)
     return SDL_VIDPIDInList(vendor_id, product_id, &drum_devices);
 }
 
+SDL_JoystickType SDL_GetJoystickTypeForXInputSubType(SDL_XInputSubType subtype) {
+    switch (subtype) {
+    case SDL_XINPUT_SUBTYPE_GAMEPAD:
+    case SDL_XINPUT_SUBTYPE_STAGE_KIT:
+        return SDL_JOYSTICK_TYPE_GAMEPAD;
+    case SDL_XINPUT_SUBTYPE_WHEEL:
+        return SDL_JOYSTICK_TYPE_WHEEL;
+    case SDL_XINPUT_SUBTYPE_ARCADE_STICK:
+        return SDL_JOYSTICK_TYPE_ARCADE_STICK;
+    case SDL_XINPUT_SUBTYPE_FLIGHT_STICK:
+        return SDL_JOYSTICK_TYPE_FLIGHT_STICK;
+    case SDL_XINPUT_SUBTYPE_DANCE_PAD:
+        return SDL_JOYSTICK_TYPE_DANCE_PAD;
+    case SDL_XINPUT_SUBTYPE_GUITAR:
+    case SDL_XINPUT_SUBTYPE_GUITAR_ALTERNATE:
+    case SDL_XINPUT_SUBTYPE_GUITAR_BASS:
+    case SDL_XINPUT_SUBTYPE_PRO_GUITAR:
+        return SDL_JOYSTICK_TYPE_GUITAR;
+    case SDL_XINPUT_SUBTYPE_DRUMS:
+        return SDL_JOYSTICK_TYPE_DRUM_KIT;
+    case SDL_XINPUT_SUBTYPE_ARCADE_PAD:
+        return SDL_JOYSTICK_TYPE_ARCADE_PAD;
+    case SDL_XINPUT_SUBTYPE_PRO_KEYS:
+        return SDL_JOYSTICK_TYPE_GAMEPAD;
+    case SDL_XINPUT_SUBTYPE_TURNTABLE:
+        return SDL_JOYSTICK_TYPE_GAMEPAD;
+    default:
+        return SDL_JOYSTICK_TYPE_UNKNOWN;
+    }
+}
+
+SDL_JoystickType SDL_GetJoystickTypeForSantrollerSubType(SDL_SantrollerSubType santroller_type) {
+    switch (santroller_type) {
+    case SDL_SANTROLLER_SUBTYPE_BEATMANIA:
+    case SDL_SANTROLLER_SUBTYPE_POP_N_MUSIC:
+    case SDL_SANTROLLER_SUBTYPE_PROJECT_DIVA:
+        return SDL_JOYSTICK_TYPE_ARCADE_PAD;
+    case SDL_SANTROLLER_SUBTYPE_PRO_KEYS:
+    case SDL_SANTROLLER_SUBTYPE_KEYBOARDMANIA:
+        return SDL_JOYSTICK_TYPE_GAMEPAD;
+    case SDL_SANTROLLER_SUBTYPE_DJMAX:
+    case SDL_SANTROLLER_SUBTYPE_DJ_HERO_TURNTABLE:
+        return SDL_JOYSTICK_TYPE_GAMEPAD;
+    case SDL_SANTROLLER_SUBTYPE_GAMEPAD:
+    case SDL_SANTROLLER_SUBTYPE_STAGE_KIT:
+        return SDL_JOYSTICK_TYPE_GAMEPAD;
+    case SDL_SANTROLLER_SUBTYPE_DANCEPAD:
+        return SDL_JOYSTICK_TYPE_DANCE_PAD;
+    case SDL_SANTROLLER_SUBTYPE_WHEEL:
+        return SDL_JOYSTICK_TYPE_WHEEL;
+    case SDL_SANTROLLER_SUBTYPE_POWER_GIG_GUITAR:
+    case SDL_SANTROLLER_SUBTYPE_ROCK_REVOLUTION_GUITAR:
+    case SDL_SANTROLLER_SUBTYPE_GUITAR_HERO_GUITAR:
+    case SDL_SANTROLLER_SUBTYPE_ROCK_BAND_GUITAR:
+    case SDL_SANTROLLER_SUBTYPE_LIVE_GUITAR:
+    case SDL_SANTROLLER_SUBTYPE_PRO_GUITAR_MUSTANG:
+    case SDL_SANTROLLER_SUBTYPE_PRO_GUITAR_SQUIER:
+    case SDL_SANTROLLER_SUBTYPE_GUITAR_FREAKS:
+        return SDL_JOYSTICK_TYPE_GUITAR;
+    case SDL_SANTROLLER_SUBTYPE_TAIKO:
+    case SDL_SANTROLLER_SUBTYPE_GUITAR_HERO_DRUMS:
+    case SDL_SANTROLLER_SUBTYPE_ROCK_BAND_DRUMS:
+    case SDL_SANTROLLER_SUBTYPE_POWER_GIG_DRUM:
+    case SDL_SANTROLLER_SUBTYPE_DRUMMANIA:
+        return SDL_JOYSTICK_TYPE_DRUM_KIT;
+    default:
+        return SDL_JOYSTICK_TYPE_UNKNOWN;
+    }
+}
+
 static SDL_JoystickType SDL_GetJoystickGUIDType(SDL_GUID guid)
 {
     Uint16 vendor;
@@ -4549,29 +4699,7 @@ static SDL_JoystickType SDL_GetJoystickGUIDType(SDL_GUID guid)
     }
 
     if (SDL_IsJoystickXInput(guid)) {
-        // XInput GUID, get the type based on the XInput device subtype
-        switch (guid.data[15]) {
-        case 0x01: // XINPUT_DEVSUBTYPE_GAMEPAD
-            return SDL_JOYSTICK_TYPE_GAMEPAD;
-        case 0x02: // XINPUT_DEVSUBTYPE_WHEEL
-            return SDL_JOYSTICK_TYPE_WHEEL;
-        case 0x03: // XINPUT_DEVSUBTYPE_ARCADE_STICK
-            return SDL_JOYSTICK_TYPE_ARCADE_STICK;
-        case 0x04: // XINPUT_DEVSUBTYPE_FLIGHT_STICK
-            return SDL_JOYSTICK_TYPE_FLIGHT_STICK;
-        case 0x05: // XINPUT_DEVSUBTYPE_DANCE_PAD
-            return SDL_JOYSTICK_TYPE_DANCE_PAD;
-        case 0x06: // XINPUT_DEVSUBTYPE_GUITAR
-        case 0x07: // XINPUT_DEVSUBTYPE_GUITAR_ALTERNATE
-        case 0x0B: // XINPUT_DEVSUBTYPE_GUITAR_BASS
-            return SDL_JOYSTICK_TYPE_GUITAR;
-        case 0x08: // XINPUT_DEVSUBTYPE_DRUM_KIT
-            return SDL_JOYSTICK_TYPE_DRUM_KIT;
-        case 0x13: // XINPUT_DEVSUBTYPE_ARCADE_PAD
-            return SDL_JOYSTICK_TYPE_ARCADE_PAD;
-        default:
-            return SDL_JOYSTICK_TYPE_UNKNOWN;
-        }
+        return SDL_GetJoystickTypeForXInputSubType(guid.data[15]);
     }
 
     if (SDL_IsJoystickGameInput(guid)) {
@@ -4690,13 +4818,29 @@ Uint16 SDL_GetJoystickProductForID(SDL_JoystickID instance_id)
     return product;
 }
 
-Uint16 SDL_GetJoystickProductVersionForID(SDL_JoystickID instance_id)
+static Uint16 SDL_GetJoystickGUIDProductVersion(SDL_GUID guid)
 {
     Uint16 version;
-    SDL_GUID guid = SDL_GetJoystickGUIDForID(instance_id);
+
+    if (SDL_IsJoystickMFI(guid)) {
+        // The version bits are used as a signature of the controller elements
+        return 0;
+    }
+
+#ifdef SDL_JOYSTICK_ANDROID
+    if (!SDL_IsJoystickHIDAPI(guid) && !SDL_IsJoystickVIRTUAL(guid)) {
+        // The version bits are used as button and axis capability masks
+        return 0;
+    }
+#endif
 
     SDL_GetJoystickGUIDInfo(guid, NULL, NULL, &version, NULL);
     return version;
+}
+
+Uint16 SDL_GetJoystickProductVersionForID(SDL_JoystickID instance_id)
+{
+    return SDL_GetJoystickGUIDProductVersion(SDL_GetJoystickGUIDForID(instance_id));
 }
 
 SDL_JoystickType SDL_GetJoystickTypeForID(SDL_JoystickID instance_id)
@@ -4778,11 +4922,7 @@ Uint16 SDL_GetJoystickProduct(SDL_Joystick *joystick)
 
 Uint16 SDL_GetJoystickProductVersion(SDL_Joystick *joystick)
 {
-    Uint16 version;
-    SDL_GUID guid = SDL_GetJoystickGUID(joystick);
-
-    SDL_GetJoystickGUIDInfo(guid, NULL, NULL, &version, NULL);
-    return version;
+    return SDL_GetJoystickGUIDProductVersion(SDL_GetJoystickGUID(joystick));
 }
 
 Uint16 SDL_GetJoystickFirmwareVersion(SDL_Joystick *joystick)

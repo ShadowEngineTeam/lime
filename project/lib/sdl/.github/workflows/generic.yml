@@ -55,7 +55,7 @@ jobs:
       - uses: mymindstorm/setup-emsdk@v15
         if: ${{ matrix.platform.platform == 'emscripten' }}
         with:
-          version: 3.1.35
+          version: 6.0.11
       - uses: browser-actions/setup-chrome@v2
         id: setup-chrome
         if: ${{ matrix.platform.platform == 'emscripten' && matrix.platform.run-tests }}
@@ -94,6 +94,11 @@ jobs:
         with:
           arch: ${{ matrix.platform.msvc-vcvars-arch }}
           sdk: ${{ matrix.platform.msvc-vcvars-sdk }}
+      - name: 'Set up Google Dawn SDK'
+        uses: ./.github/actions/setup-dawn
+        if: ${{ matrix.platform.setup-dawn }}
+        with:
+          shell: ${{ matrix.platform.shell }}
       - name: 'Set up Nokia N-Gage SDK'
         uses: ./.github/actions/setup-ngage-sdk
         if: ${{ matrix.platform.setup-ngage-sdk-path != '' }}
@@ -303,6 +308,10 @@ jobs:
            echo "Package creation failed after $max_tries attempts."
            exit 1
           fi
+      - name: 'Run install-time tests (CMake)'
+        if: ${{ matrix.platform.run-installed-tests }}
+        run: |
+          cmake/test/test_installed.sh --prefix "${{ github.workspace }}/prefix"
       - name: 'Verify CMake configuration files'
         if: ${{ steps.install.outcome == 'success' }}
 #        shell: ${{ matrix.platform.shell }}

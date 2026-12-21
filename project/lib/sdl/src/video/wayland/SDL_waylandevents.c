@@ -324,6 +324,7 @@ static void handle_pinch_begin(void *data, struct zwp_pointer_gesture_pinch_v1 *
     SDL_WindowData *wind = Wayland_GetWindowDataForOwnedSurface(surface);
     if (wind) {
         Wayland_Seat *seat = (Wayland_Seat *)data;
+        seat->pointer.gesture_type = WAYLAND_GESTURE_TYPE_PINCH;
         seat->pointer.gesture_focus = wind;
 
         const Uint64 timestamp = GetPointerTimestamp(seat, time);
@@ -351,6 +352,7 @@ static void handle_pinch_end(void *data, struct zwp_pointer_gesture_pinch_v1 *zw
         const Uint64 timestamp = GetPointerTimestamp(seat, time);
         SDL_SendPinch(SDL_EVENT_PINCH_END, timestamp, seat->pointer.gesture_focus->sdlwindow, 0.0f, -1.0f, -1.0f, -1.0f, -1.0f);
 
+        seat->pointer.gesture_type = WAYLAND_GESTURE_TYPE_NONE;
         seat->pointer.gesture_focus = NULL;
     }
 }
@@ -361,12 +363,51 @@ static const struct zwp_pointer_gesture_pinch_v1_listener gesture_pinch_listener
     handle_pinch_end
 };
 
+static void handle_hold_begin(void *data, struct zwp_pointer_gesture_hold_v1 *zwp_pointer_gesture_hold_v1, uint32_t serial, uint32_t time, struct wl_surface *surface, uint32_t fingers)
+{
+    if (!surface) {
+        return;
+    }
+
+    SDL_WindowData *wind = Wayland_GetWindowDataForOwnedSurface(surface);
+    if (wind) {
+        Wayland_Seat *seat = (Wayland_Seat *)data;
+        seat->pointer.gesture_type = WAYLAND_GESTURE_TYPE_HOLD;
+        seat->pointer.gesture_focus = wind;
+
+        const Uint64 timestamp = GetPointerTimestamp(seat, time);
+        SDL_SendHold(SDL_EVENT_HOLD_BEGIN, timestamp, wind->sdlwindow, fingers);
+    }
+}
+
+static void handle_hold_end(void *data, struct zwp_pointer_gesture_hold_v1 *zwp_pointer_gesture_hold_v1, uint32_t serial, uint32_t time, int32_t cancelled)
+{
+    Wayland_Seat *seat = (Wayland_Seat *)data;
+
+    if (seat->pointer.gesture_focus) {
+        const Uint64 timestamp = GetPointerTimestamp(seat, time);
+        SDL_SendHold(SDL_EVENT_HOLD_END, timestamp, seat->pointer.gesture_focus->sdlwindow, 0);
+
+        seat->pointer.gesture_type = WAYLAND_GESTURE_TYPE_NONE;
+        seat->pointer.gesture_focus = NULL;
+    }
+}
+
+static const struct zwp_pointer_gesture_hold_v1_listener gesture_hold_listener = {
+    handle_hold_begin,
+    handle_hold_end
+};
+
 static void CreatePointerGestures(Wayland_Seat *seat)
 {
-    if (seat->display->zwp_pointer_gestures) {
-        if (seat->pointer.wl_pointer && !seat->pointer.gesture_pinch) {
+    if (seat->display->zwp_pointer_gestures && seat->pointer.wl_pointer) {
+        if (!seat->pointer.gesture_pinch) {
             seat->pointer.gesture_pinch = zwp_pointer_gestures_v1_get_pinch_gesture(seat->display->zwp_pointer_gestures, seat->pointer.wl_pointer);
             zwp_pointer_gesture_pinch_v1_add_listener(seat->pointer.gesture_pinch, &gesture_pinch_listener, seat);
+        }
+        if (!seat->pointer.gesture_hold) {
+            seat->pointer.gesture_hold = zwp_pointer_gestures_v1_get_hold_gesture(seat->display->zwp_pointer_gestures, seat->pointer.wl_pointer);
+            zwp_pointer_gesture_hold_v1_add_listener(seat->pointer.gesture_hold, &gesture_hold_listener, seat);
         }
     }
 }
@@ -1252,6 +1293,11 @@ static void pointer_dispatch_axis(Wayland_Seat *seat)
 
     SDL_SendMouseWheel(seat->pointer.pending_frame.timestamp_ns,
                        seat->pointer.focus->sdlwindow, seat->pointer.sdl_id, x, y, direction);
+
+    // Only send a stop if both axes have stopped.
+    if (x == 0.f && y == 0.f && seat->pointer.pending_frame.axis.have_stop) {
+        SDL_SendMouseWheelStop(seat->pointer.pending_frame.timestamp_ns, seat->pointer.focus->sdlwindow, seat->pointer.sdl_id, direction);
+    }
 }
 
 static void pointer_handle_frame(void *data, struct wl_pointer *pointer)
@@ -1311,27 +1357,26 @@ static void pointer_handle_frame(void *data, struct wl_pointer *pointer)
     SDL_zero(seat->pointer.pending_frame);
 }
 
-static void pointer_handle_axis_source(void *data, struct wl_pointer *pointer,
-                                       uint32_t axis_source)
+static void pointer_handle_axis_source(void *data, struct wl_pointer *pointer, uint32_t axis_source)
 {
     // unimplemented
 }
 
-static void pointer_handle_axis_stop(void *data, struct wl_pointer *pointer,
-                                     uint32_t time, uint32_t axis)
+static void pointer_handle_axis_stop(void *data, struct wl_pointer *pointer, uint32_t time, uint32_t axis)
 {
-    // unimplemented
+    Wayland_Seat *seat = (Wayland_Seat *)data;
+    seat->pointer.pending_frame.timestamp_ns = GetPointerTimestamp(seat, time);
+    seat->pointer.pending_frame.have_axis = true;
+    seat->pointer.pending_frame.axis.have_stop = true;
 }
 
-static void pointer_handle_axis_discrete(void *data, struct wl_pointer *pointer,
-                                         uint32_t axis, int32_t discrete)
+static void pointer_handle_axis_discrete(void *data, struct wl_pointer *pointer, uint32_t axis, int32_t discrete)
 {
     Wayland_Seat *seat = data;
     pointer_handle_axis_common(seat, SDL_WAYLAND_AXIS_EVENT_DISCRETE, axis, wl_fixed_from_int(discrete));
 }
 
-static void pointer_handle_axis_value120(void *data, struct wl_pointer *pointer,
-                                         uint32_t axis, int32_t value120)
+static void pointer_handle_axis_value120(void *data, struct wl_pointer *pointer, uint32_t axis, int32_t value120)
 {
     Wayland_Seat *seat = data;
     pointer_handle_axis_common(seat, SDL_WAYLAND_AXIS_EVENT_VALUE120, axis, wl_fixed_from_int(value120));
@@ -2425,7 +2470,11 @@ static void ReleasePointer(Wayland_Seat *seat)
 
     // End any active gestures.
     if (seat->pointer.gesture_focus) {
-        SDL_SendPinch(SDL_EVENT_PINCH_END, 0, seat->pointer.gesture_focus->sdlwindow, 0.0f, -1.0f, -1.0f, -1.0f, -1.0f);
+        if (seat->pointer.gesture_type == WAYLAND_GESTURE_TYPE_PINCH) {
+            SDL_SendPinch(SDL_EVENT_PINCH_END, 0, seat->pointer.gesture_focus->sdlwindow, 0.0f, -1.0f, -1.0f, -1.0f, -1.0f);
+        } else if (seat->pointer.gesture_type == WAYLAND_GESTURE_TYPE_HOLD) {
+            SDL_SendHold(SDL_EVENT_HOLD_END, 0, seat->pointer.gesture_focus->sdlwindow, 0);
+        }
     }
 
     // Make sure focus is removed from a surface before the pointer is destroyed.
@@ -2720,13 +2769,28 @@ static void text_input_done(void *data,
     seat->text_input.has_preedit = false;
 }
 
+static void text_input_action(void *data, struct zwp_text_input_v3 *zwp_text_input_v3, uint32_t action, uint32_t serial)
+{
+}
+
+static void text_input_language(void *data, struct zwp_text_input_v3 *zwp_text_input_v3, const char *language)
+{
+}
+
+static void text_input_preedit_hint(void *data, struct zwp_text_input_v3 *zwp_text_input_v3, uint32_t start, uint32_t end, uint32_t hint)
+{
+}
+
 static const struct zwp_text_input_v3_listener text_input_listener = {
     text_input_enter,
     text_input_leave,
     text_input_preedit_string,
     text_input_commit_string,
     text_input_delete_surrounding_text,
-    text_input_done
+    text_input_done,
+    text_input_action,      // Version 2
+    text_input_language,    // Version 2
+    text_input_preedit_hint // Version 2
 };
 
 void Wayland_InitDataDeviceManager(SDL_VideoData *display)
@@ -2852,12 +2916,20 @@ static void tablet_tool_handle_down(void *data, struct zwp_tablet_tool_v2 *tool,
 {
     Wayland_PenTool *sdltool = (Wayland_PenTool *) data;
     sdltool->frame.tool_state = WAYLAND_TABLET_TOOL_STATE_DOWN;
+    if (sdltool->frame.axes[SDL_PEN_AXIS_DISTANCE] > 0.0f) {
+        sdltool->frame.axes[SDL_PEN_AXIS_DISTANCE] = 0.0f;
+        sdltool->frame.axes_set |= (1u << SDL_PEN_AXIS_DISTANCE);
+    }
 }
 
 static void tablet_tool_handle_up(void *data, struct zwp_tablet_tool_v2 *tool)
 {
     Wayland_PenTool *sdltool = (Wayland_PenTool *) data;
     sdltool->frame.tool_state = WAYLAND_TABLET_TOOL_STATE_UP;
+    if (sdltool->frame.axes[SDL_PEN_AXIS_PRESSURE] > 0.0f) {
+        sdltool->frame.axes[SDL_PEN_AXIS_PRESSURE] = 0.0f;
+        sdltool->frame.axes_set |= (1u << SDL_PEN_AXIS_PRESSURE);
+    }
 }
 
 static void tablet_tool_handle_motion(void *data, struct zwp_tablet_tool_v2 *tool, wl_fixed_t sx_w, wl_fixed_t sy_w)
@@ -2874,23 +2946,21 @@ static void tablet_tool_handle_motion(void *data, struct zwp_tablet_tool_v2 *too
 static void tablet_tool_handle_pressure(void *data, struct zwp_tablet_tool_v2 *tool, uint32_t pressure)
 {
     Wayland_PenTool *sdltool = (Wayland_PenTool *) data;
+    if (sdltool->frame.tool_state == WAYLAND_TABLET_TOOL_STATE_UP) {
+        return;
+    }
     sdltool->frame.axes[SDL_PEN_AXIS_PRESSURE] = ((float) pressure) / 65535.0f;
     sdltool->frame.axes_set |= (1u << SDL_PEN_AXIS_PRESSURE);
-    if (pressure) {
-        sdltool->frame.axes[SDL_PEN_AXIS_DISTANCE] = 0.0f;
-        sdltool->frame.axes_set |= (1u << SDL_PEN_AXIS_DISTANCE);
-    }
 }
 
 static void tablet_tool_handle_distance(void *data, struct zwp_tablet_tool_v2 *tool, uint32_t distance)
 {
     Wayland_PenTool *sdltool = (Wayland_PenTool *) data;
+    if (sdltool->frame.tool_state == WAYLAND_TABLET_TOOL_STATE_DOWN) {
+        return;
+    }
     sdltool->frame.axes[SDL_PEN_AXIS_DISTANCE] = ((float) distance) / 65535.0f;
     sdltool->frame.axes_set |= (1u << SDL_PEN_AXIS_DISTANCE);
-    if (distance) {
-        sdltool->frame.axes[SDL_PEN_AXIS_PRESSURE] = 0.0f;
-        sdltool->frame.axes_set |= (1u << SDL_PEN_AXIS_PRESSURE);
-    }
 }
 
 static void tablet_tool_handle_tilt(void *data, struct zwp_tablet_tool_v2 *tool, wl_fixed_t xtilt, wl_fixed_t ytilt)
@@ -3221,12 +3291,26 @@ static void UpdateRelativePointer(Wayland_Seat *seat)
              */
             if (seat->pointer.focus->sdlwindow->flags & SDL_WINDOW_MOUSE_RELATIVE_MODE) {
                 if (seat->keyboard.wl_keyboard) {
-                    relative_focus = seat->keyboard.focus == seat->pointer.focus;
+                    SDL_WindowData *kb_focus = seat->keyboard.focus;
+                    if (kb_focus) {
+                        SDL_Window *sdl_focus = kb_focus->sdlwindow;
+                        if (sdl_focus->keyboard_focus) {
+                            kb_focus = sdl_focus->keyboard_focus->internal;
+                        }
+                    }
+                    relative_focus = kb_focus == seat->pointer.focus;
                 } else {
                     relative_focus = seat->pointer.focus->keyboard_focus_count != 0;
                 }
             } else {
                 relative_focus = SDL_GetMouse()->warp_emulation_active;
+            }
+
+            // The capture flag is cleared when relative mode is active.
+            if (relative_focus) {
+                seat->pointer.focus->sdlwindow->flags &= ~SDL_WINDOW_MOUSE_CAPTURE;
+            } else if (seat->pointer.buttons_pressed) {
+                seat->pointer.focus->sdlwindow->flags |= SDL_WINDOW_MOUSE_CAPTURE;
             }
         }
 
@@ -3322,7 +3406,7 @@ void Wayland_UpdatePointerGrab(Wayland_Seat *seat)
             SDL_Window *window = w->sdlwindow;
 
             // Don't confine the pointer if the window doesn't have input focus, or it shouldn't be confined.
-            if (!(window->flags & SDL_WINDOW_INPUT_FOCUS) ||
+            if (!(window->flags & SDL_WINDOW_INPUT_FOCUS) || SDL_IsMousePassthroughWindow(window) ||
                 (!(window->flags & SDL_WINDOW_MOUSE_GRABBED) && SDL_RectEmpty(&window->mouse_rect))) {
                 return;
             }

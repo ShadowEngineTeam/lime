@@ -438,6 +438,12 @@ static SDL_JoystickDevice *CreateGameInputDevice(IGameInputDevice *pDevice)
         device->name = product_string;
         product_string = NULL;
 
+        if (GAMEINPUT_InternalIsGamepad(pDevice) &&
+            IsXInputGameInputDevice(pDevice, vendor, product)) {
+            // The Xbox Nexus button can be used to open the Xbox Game Bar
+            device->system_guide_button = SDL_GAMEPAD_BUTTON_GUIDE;
+        }
+
 #if GAMEINPUT_API_VERSION >= 4
         char pnpPath[256];
         pDevice->GetPnpPath(sizeof(pnpPath), pnpPath);
@@ -779,6 +785,9 @@ static bool GAMEINPUT_JoystickOpen(SDL_Joystick *joystick, SDL_JoystickDevice *d
         joystick->nhats = info->controllerSwitchCount;
 #endif // GAMEINPUT_API_VERSION >= 4
     }
+
+    // We don't know whether this controller is wired or wireless
+    joystick->connection_state = SDL_JOYSTICK_CONNECTION_UNKNOWN;
 
 #if GAMEINPUT_API_VERSION >= 4
     supportedRumbleMotors = pDevice->GetSupportedRumbleMotors();

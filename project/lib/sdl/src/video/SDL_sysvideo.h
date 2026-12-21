@@ -24,6 +24,7 @@
 #define SDL_sysvideo_h_
 
 #include <SDL3/SDL_vulkan.h>
+#include <SDL3/SDL_wgpu.h>
 
 #include "SDL_surface_c.h"
 
@@ -201,7 +202,8 @@ typedef enum
     VIDEO_DEVICE_CAPS_FULLSCREEN_ONLY = 0x08,
     VIDEO_DEVICE_CAPS_SENDS_DISPLAY_CHANGES = 0x10,
     VIDEO_DEVICE_CAPS_SENDS_HDR_CHANGES = 0x20,
-    VIDEO_DEVICE_CAPS_SLOW_FRAMEBUFFER = 0x40
+    VIDEO_DEVICE_CAPS_SLOW_FRAMEBUFFER = 0x40,
+    VIDEO_DEVICE_CAPS_WINDOWS_CANT_LOSE_FOCUS = 0x80
 } DeviceCaps;
 
 // Fullscreen operations
@@ -303,6 +305,7 @@ struct SDL_VideoDevice
     float (*GetWindowContentScale)(SDL_VideoDevice *_this, SDL_Window *window);
     void (*GetWindowSizeInPixels)(SDL_VideoDevice *_this, SDL_Window *window, int *w, int *h);
     bool (*SetWindowOpacity)(SDL_VideoDevice *_this, SDL_Window *window, float opacity);
+    bool (*SetWindowMousePassthrough)(SDL_VideoDevice *_this, SDL_Window *window, bool passthrough);
     bool (*SetWindowParent)(SDL_VideoDevice *_this, SDL_Window *window, SDL_Window *parent);
     bool (*SetWindowModal)(SDL_VideoDevice *_this, SDL_Window *window, bool modal);
     void (*ShowWindow)(SDL_VideoDevice *_this, SDL_Window *window);
@@ -369,6 +372,13 @@ struct SDL_VideoDevice
     SDL_MetalView (*Metal_CreateView)(SDL_VideoDevice *_this, SDL_Window *window);
     void (*Metal_DestroyView)(SDL_VideoDevice *_this, SDL_MetalView view);
     void *(*Metal_GetLayer)(SDL_VideoDevice *_this, SDL_MetalView view);
+
+    /* * * */
+    /*
+     * Experimental WebGPU support
+     */
+    bool (*WGPU_CreateSurface)(SDL_VideoDevice *_this, SDL_Window *window, WGPUInstance instance, WGPUSurface *surface);
+    void (*WGPU_DestroySurface)(WGPUSurface surface);
 
     /* * * */
     /*
@@ -521,10 +531,6 @@ struct SDL_VideoDevice
     struct SDL_EGL_VideoData *egl_data;
 #endif
 
-#if defined(SDL_VIDEO_OPENGL_ES) || defined(SDL_VIDEO_OPENGL_ES2)
-    struct SDL_PrivateGLESData *gles_data;
-#endif
-
     /* * * */
     // The function used to dispose of this structure
     void (*free)(SDL_VideoDevice *_this);
@@ -564,7 +570,6 @@ extern VideoBootStrap VIVANTE_bootstrap;
 extern VideoBootStrap Emscripten_bootstrap;
 extern VideoBootStrap OFFSCREEN_bootstrap;
 extern VideoBootStrap QNX_bootstrap;
-extern VideoBootStrap OPENVR_bootstrap;
 extern VideoBootStrap DOSVESA_bootstrap;
 
 extern bool SDL_UninitializedVideo(void);
@@ -629,6 +634,7 @@ extern bool SDL_UpdateFullscreenMode(SDL_Window *window, SDL_FullscreenOp fullsc
 extern SDL_Window *SDL_GetToplevelForKeyboardFocus(void);
 
 extern bool SDL_ShouldAllowTopmost(void);
+extern bool SDL_WindowsCantLoseFocus(void);
 
 extern void SDL_ToggleDragAndDropSupport(void);
 
@@ -642,5 +648,7 @@ extern int SDL_GetTextInputKeyboardMargin(SDL_PropertiesID props);
 
 extern void SDL_SendScreenKeyboardShown(void);
 extern void SDL_SendScreenKeyboardHidden(void);
+
+extern bool SDL_IsMousePassthroughWindow(SDL_Window *window);
 
 #endif // SDL_sysvideo_h_

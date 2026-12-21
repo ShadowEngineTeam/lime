@@ -88,6 +88,7 @@ static jmethodID midGetManifestEnvironmentVariables;
 static jmethodID midIsAndroidTV;
 static jmethodID midIsChromebook;
 static jmethodID midIsDeXMode;
+static jmethodID midIsGooglePlayOnPC;
 static jmethodID midIsTablet;
 static jmethodID midOpenURL;
 static jmethodID midRequestPermission;
@@ -142,6 +143,7 @@ static jclass mControllerManagerClass;
 static jmethodID midDetectDevices;
 static jmethodID midJoystickSetLED;
 static jmethodID midJoystickSetSensorsEnabled;
+static jmethodID midJoystickSendPowerInfo;
 #endif // SDL_ANDROID_NEED_CONTROLLER_MANAGER
 
 #ifndef SDL_HAPTIC_DISABLED
@@ -430,15 +432,11 @@ static JNINativeMethod SDLAudioManager_tab[] = {
 JNIEXPORT void JNICALL SDL_JAVA_CONTROLLER_INTERFACE(nativeSetupJNI)(
     JNIEnv *env, jclass jcls);
 
-JNIEXPORT jboolean JNICALL SDL_JAVA_CONTROLLER_INTERFACE(onNativePadDown)(
+JNIEXPORT jboolean JNICALL SDL_JAVA_CONTROLLER_INTERFACE(onNativeButton)(
     JNIEnv *env, jclass jcls,
-    jint device_id, jint keycode, jint scancode);
+    jint device_id, jint keycode, jint scancode, jboolean down);
 
-JNIEXPORT jboolean JNICALL SDL_JAVA_CONTROLLER_INTERFACE(onNativePadUp)(
-    JNIEnv *env, jclass jcls,
-    jint device_id, jint keycode, jint scancode);
-
-JNIEXPORT void JNICALL SDL_JAVA_CONTROLLER_INTERFACE(onNativeJoy)(
+JNIEXPORT void JNICALL SDL_JAVA_CONTROLLER_INTERFACE(onNativeAxis)(
     JNIEnv *env, jclass jcls,
     jint device_id, jint axis, jfloat value);
 
@@ -446,15 +444,20 @@ JNIEXPORT void JNICALL SDL_JAVA_CONTROLLER_INTERFACE(onNativeHat)(
     JNIEnv *env, jclass jcls,
     jint device_id, jint hat_id, jint x, jint y);
 
-JNIEXPORT void JNICALL SDL_JAVA_CONTROLLER_INTERFACE(onNativeJoySensor)(
+JNIEXPORT void JNICALL SDL_JAVA_CONTROLLER_INTERFACE(onNativeSensor)(
     JNIEnv *env, jclass jcls,
     jint device_id, jint sensor_type, jlong sensor_timestamp, jfloat x, jfloat y, jfloat z);
+
+JNIEXPORT void JNICALL SDL_JAVA_CONTROLLER_INTERFACE(onNativePowerInfo)(
+    JNIEnv *env, jclass jcls,
+    jint device_id, jint state, jint percent);
 
 JNIEXPORT void JNICALL SDL_JAVA_CONTROLLER_INTERFACE(nativeAddJoystick)(
     JNIEnv *env, jclass jcls,
     jint device_id, jstring device_name, jstring device_desc, jint vendor_id, jint product_id,
     jint button_mask, jint naxes, jint axis_mask, jint nhats,
-    jboolean can_rumble, jboolean has_rgb_led, jboolean has_accelerometer, jboolean has_gyroscope);
+    jboolean can_rumble, jboolean has_rgb_led, jboolean has_accelerometer, jboolean has_gyroscope,
+    jboolean is_usb);
 
 JNIEXPORT void JNICALL SDL_JAVA_CONTROLLER_INTERFACE(nativeRemoveJoystick)(
     JNIEnv *env, jclass jcls,
@@ -474,12 +477,12 @@ JNIEXPORT void JNICALL SDL_JAVA_CONTROLLER_INTERFACE(nativeRemoveHaptic)(
 #ifdef SDL_ANDROID_NEED_CONTROLLER_MANAGER
 static JNINativeMethod SDLControllerManager_tab[] = {
     { "nativeSetupJNI", "()V", SDL_JAVA_CONTROLLER_INTERFACE(nativeSetupJNI) },
-    { "onNativePadDown", "(III)Z", SDL_JAVA_CONTROLLER_INTERFACE(onNativePadDown) },
-    { "onNativePadUp", "(III)Z", SDL_JAVA_CONTROLLER_INTERFACE(onNativePadUp) },
-    { "onNativeJoy", "(IIF)V", SDL_JAVA_CONTROLLER_INTERFACE(onNativeJoy) },
+    { "onNativeButton", "(IIIZ)Z", SDL_JAVA_CONTROLLER_INTERFACE(onNativeButton) },
+    { "onNativeAxis", "(IIF)V", SDL_JAVA_CONTROLLER_INTERFACE(onNativeAxis) },
     { "onNativeHat", "(IIII)V", SDL_JAVA_CONTROLLER_INTERFACE(onNativeHat) },
-    { "onNativeJoySensor", "(IIJFFF)V", SDL_JAVA_CONTROLLER_INTERFACE(onNativeJoySensor) },
-    { "nativeAddJoystick", "(ILjava/lang/String;Ljava/lang/String;IIIIIIZZZZ)V", SDL_JAVA_CONTROLLER_INTERFACE(nativeAddJoystick) },
+    { "onNativeSensor", "(IIJFFF)V", SDL_JAVA_CONTROLLER_INTERFACE(onNativeSensor) },
+    { "onNativePowerInfo", "(III)V", SDL_JAVA_CONTROLLER_INTERFACE(onNativePowerInfo) },
+    { "nativeAddJoystick", "(ILjava/lang/String;Ljava/lang/String;IIIIIIZZZZZ)V", SDL_JAVA_CONTROLLER_INTERFACE(nativeAddJoystick) },
     { "nativeRemoveJoystick", "(I)V", SDL_JAVA_CONTROLLER_INTERFACE(nativeRemoveJoystick) },
 #ifndef SDL_HAPTIC_DISABLED
     { "nativeAddHaptic", "(ILjava/lang/String;)V", SDL_JAVA_CONTROLLER_INTERFACE(nativeAddHaptic) },
@@ -656,6 +659,7 @@ JNIEXPORT void JNICALL SDL_JAVA_INTERFACE(nativeSetupJNI)(JNIEnv *env, jclass cl
     midIsAndroidTV = (*env)->GetStaticMethodID(env, mActivityClass, "isAndroidTV", "()Z");
     midIsChromebook = (*env)->GetStaticMethodID(env, mActivityClass, "isChromebook", "()Z");
     midIsDeXMode = (*env)->GetStaticMethodID(env, mActivityClass, "isDeXMode", "()Z");
+    midIsGooglePlayOnPC = (*env)->GetStaticMethodID(env, mActivityClass, "isGooglePlayOnPC", "()Z");
     midIsTablet = (*env)->GetStaticMethodID(env, mActivityClass, "isTablet", "()Z");
     midOpenURL = (*env)->GetStaticMethodID(env, mActivityClass, "openURL", "(Ljava/lang/String;)Z");
     midRequestPermission = (*env)->GetStaticMethodID(env, mActivityClass, "requestPermission", "(Ljava/lang/String;I)V");
@@ -675,6 +679,7 @@ JNIEXPORT void JNICALL SDL_JAVA_INTERFACE(nativeSetupJNI)(JNIEnv *env, jclass cl
         !midIsAndroidTV ||
         !midIsChromebook ||
         !midIsDeXMode ||
+        !midIsGooglePlayOnPC ||
         !midIsTablet ||
         !midOpenURL ||
         !midRequestPermission ||
@@ -839,6 +844,8 @@ JNIEXPORT void JNICALL SDL_JAVA_CONTROLLER_INTERFACE(nativeSetupJNI)(JNIEnv *env
                                               "joystickSetLED", "(IIII)V");
     midJoystickSetSensorsEnabled = (*env)->GetStaticMethodID(env, mControllerManagerClass,
                                               "joystickSetSensorsEnabled", "(IZ)V");
+    midJoystickSendPowerInfo = (*env)->GetStaticMethodID(env, mControllerManagerClass,
+                                              "joystickSendPowerInfo", "(I)V");
 #ifndef SDL_HAPTIC_DISABLED
     midDetectHapticDevices = (*env)->GetStaticMethodID(env, mControllerManagerClass,
                                                      "detectHapticDevices", "()V");
@@ -850,7 +857,7 @@ JNIEXPORT void JNICALL SDL_JAVA_CONTROLLER_INTERFACE(nativeSetupJNI)(JNIEnv *env
                                               "hapticStop", "(I)V");
 #endif // !SDL_HAPTIC_DISABLED
 
-    if (!midDetectDevices || !midJoystickSetLED || !midJoystickSetSensorsEnabled
+    if (!midDetectDevices || !midJoystickSetLED || !midJoystickSetSensorsEnabled || !midJoystickSendPowerInfo
 #ifndef SDL_HAPTIC_DISABLED
         || !midDetectHapticDevices || !midHapticRun || !midHapticRumble || !midHapticStop
 #endif
@@ -1042,37 +1049,25 @@ static void RemoveLifecycleEvent(int index)
 }
 
 #ifdef SDL_ANDROID_NEED_CONTROLLER_MANAGER
-// Paddown
-JNIEXPORT jboolean JNICALL SDL_JAVA_CONTROLLER_INTERFACE(onNativePadDown)(
+// Button
+JNIEXPORT jboolean JNICALL SDL_JAVA_CONTROLLER_INTERFACE(onNativeButton)(
     JNIEnv *env, jclass jcls,
-    jint device_id, jint keycode, jint scancode)
+    jint device_id, jint keycode, jint scancode, jboolean down)
 {
 #ifdef SDL_JOYSTICK_ANDROID
-    return Android_OnPadDown(device_id, keycode, scancode);
+    return Android_OnJoyButton(device_id, keycode, scancode, down);
 #else
     return false;
 #endif // SDL_JOYSTICK_ANDROID
 }
 
-// Padup
-JNIEXPORT jboolean JNICALL SDL_JAVA_CONTROLLER_INTERFACE(onNativePadUp)(
-    JNIEnv *env, jclass jcls,
-    jint device_id, jint keycode, jint scancode)
-{
-#ifdef SDL_JOYSTICK_ANDROID
-    return Android_OnPadUp(device_id, keycode, scancode);
-#else
-    return false;
-#endif // SDL_JOYSTICK_ANDROID
-}
-
-// Joy
-JNIEXPORT void JNICALL SDL_JAVA_CONTROLLER_INTERFACE(onNativeJoy)(
+// Axis
+JNIEXPORT void JNICALL SDL_JAVA_CONTROLLER_INTERFACE(onNativeAxis)(
     JNIEnv *env, jclass jcls,
     jint device_id, jint axis, jfloat value)
 {
 #ifdef SDL_JOYSTICK_ANDROID
-    Android_OnJoy(device_id, axis, value);
+    Android_OnJoyAxis(device_id, axis, value);
 #endif // SDL_JOYSTICK_ANDROID
 }
 
@@ -1082,11 +1077,11 @@ JNIEXPORT void JNICALL SDL_JAVA_CONTROLLER_INTERFACE(onNativeHat)(
     jint device_id, jint hat_id, jint x, jint y)
 {
 #ifdef SDL_JOYSTICK_ANDROID
-    Android_OnHat(device_id, hat_id, x, y);
+    Android_OnJoyHat(device_id, hat_id, x, y);
 #endif // SDL_JOYSTICK_ANDROID
 }
 
-JNIEXPORT void JNICALL SDL_JAVA_CONTROLLER_INTERFACE(onNativeJoySensor)(
+JNIEXPORT void JNICALL SDL_JAVA_CONTROLLER_INTERFACE(onNativeSensor)(
     JNIEnv *env, jclass jcls,
     jint device_id, jint sensor_type, jlong sensor_timestamp, jfloat x, jfloat y, jfloat z)
 {
@@ -1096,19 +1091,28 @@ JNIEXPORT void JNICALL SDL_JAVA_CONTROLLER_INTERFACE(onNativeJoySensor)(
 #endif // SDL_JOYSTICK_ANDROID
 }
 
+JNIEXPORT void JNICALL SDL_JAVA_CONTROLLER_INTERFACE(onNativePowerInfo)(
+    JNIEnv *env, jclass jcls,
+    jint device_id, jint state, jint percent)
+{
+#ifdef SDL_JOYSTICK_ANDROID
+    Android_OnJoyPowerInfo(device_id, state, percent);
+#endif // SDL_JOYSTICK_ANDROID
+}
+
 JNIEXPORT void JNICALL SDL_JAVA_CONTROLLER_INTERFACE(nativeAddJoystick)(
     JNIEnv *env, jclass jcls,
     jint device_id, jstring device_name, jstring device_desc,
     jint vendor_id, jint product_id,
     jint button_mask, jint naxes, jint axis_mask, jint nhats, jboolean can_rumble, jboolean has_rgb_led,
-    jboolean has_accelerometer, jboolean has_gyroscope)
+    jboolean has_accelerometer, jboolean has_gyroscope, jboolean is_usb)
 {
 #ifdef SDL_JOYSTICK_ANDROID
     const char *name = (*env)->GetStringUTFChars(env, device_name, NULL);
     const char *desc = (*env)->GetStringUTFChars(env, device_desc, NULL);
 
     Android_AddJoystick(device_id, name, desc, vendor_id, product_id, button_mask, naxes, axis_mask, nhats,
-        can_rumble, has_rgb_led, has_accelerometer, has_gyroscope);
+        can_rumble, has_rgb_led, has_accelerometer, has_gyroscope, is_usb);
 
     (*env)->ReleaseStringUTFChars(env, device_name, name);
     (*env)->ReleaseStringUTFChars(env, device_desc, desc);
@@ -2376,6 +2380,12 @@ bool SDL_IsDeXMode(void)
     return (*env)->CallStaticBooleanMethod(env, mActivityClass, midIsDeXMode);
 }
 
+bool SDL_IsGooglePlayOnPC(void)
+{
+    JNIEnv *env = Android_JNI_GetEnv();
+    return (*env)->CallStaticBooleanMethod(env, mActivityClass, midIsGooglePlayOnPC);
+}
+
 static char *GetAndroidAppContextPath(const char *method)
 {
     struct LocalReferenceHolder refs = LocalReferenceHolder_Setup(SDL_FUNCTION);
@@ -3462,6 +3472,12 @@ void Android_JNI_JoystickSetSensorsEnabled(int device_id, bool enabled)
     JNIEnv *env = Android_JNI_GetEnv();
     (*env)->CallStaticVoidMethod(env, mControllerManagerClass, midJoystickSetSensorsEnabled, device_id, (enabled == 1));
 }
+
+void Android_JNI_JoystickSendPowerInfo(int device_id)
+{
+    JNIEnv *env = Android_JNI_GetEnv();
+    (*env)->CallStaticVoidMethod(env, mControllerManagerClass, midJoystickSendPowerInfo, device_id);
+}
 #endif // !SDL_JOYSTICK_DISABLED
 
 #ifndef SDL_HAPTIC_DISABLED
@@ -3635,7 +3651,9 @@ SDL_FormFactor SDL_GetAndroidDeviceFormFactor(void)
     if (string) {
         const char *utf = (*env)->GetStringUTFChars(env, string, 0);
         if (utf) {
-            if (SDL_strcmp(utf, "tv") == 0) {
+            if (SDL_strcmp(utf, "desktop") == 0) {
+                form_factor = SDL_FORMFACTOR_DESKTOP;
+            } else if (SDL_strcmp(utf, "tv") == 0) {
                 form_factor = SDL_FORMFACTOR_TV;
             } else if (SDL_strcmp(utf, "tablet") == 0) {
                 form_factor = SDL_FORMFACTOR_TABLET;

@@ -297,7 +297,7 @@ extern "C" {
  *
  * This hint should be set before a window is created.
  *
- * \since This hint is available since SDL 3.5.0.
+ * \since This hint is available since SDL 3.6.0.
  */
 #define SDL_HINT_APPLE_TV_REMOTE_SWIPE_GESTURES "SDL_APPLE_TV_REMOTE_SWIPE_GESTURES"
 
@@ -817,6 +817,34 @@ extern "C" {
 #define SDL_HINT_FILE_DIALOG_DRIVER "SDL_FILE_DIALOG_DRIVER"
 
 /**
+ * A variable that controls whether D-Bus portal interfaces are preferred over
+ * non-portal interfaces.
+ *
+ * Some functionality in SDL (screensaver inhibition and notifications) uses
+ * D-Bus interfaces that have both a portal, and non-portal interface. When
+ * not running in a secure sandbox, SDL will first attempt to use the
+ * non-portal interface, then fall back to the portal interface if the former
+ * is unavailable. In a known secure sandbox environment, such as Flatpak or
+ * Snap, SDL will first attempt to use the portal interface. When enabled,
+ * this hint forces SDL to attempt using the portal interface first, even when
+ * not running in a known secure sandbox environment.
+ *
+ * This is intended for debugging, and should not be enabled by default in
+ * shipping applications and games.
+ *
+ * The variable can be set to the following values:
+ *
+ * - "0": The appropriate interface will be auto-detected (default)
+ * - "1": Portal interfaces will be preferred, even when not running in a
+ *   secure sandbox
+ *
+ * This hint should be set before SDL is initialized.
+ *
+ * \since This hint is available since SDL 3.6.0.
+ */
+#define SDL_HINT_DBUS_PREFER_PORTALS "SDL_DBUS_PREFER_PORTALS"
+
+/**
  * Override for SDL_GetDisplayUsableBounds().
  *
  * If set, this hint will override the expected results for
@@ -1308,6 +1336,8 @@ extern "C" {
  *
  * This hint should be set before the OpenXR loader is loaded. For example,
  * creating an OpenXR GPU device will load the OpenXR loader.
+ *
+ * \since This hint is available since SDL 3.6.0.
  */
 #define SDL_HINT_OPENXR_LIBRARY "SDL_OPENXR_LIBRARY"
 
@@ -1570,7 +1600,7 @@ extern "C" {
  *
  * This hint can be set anytime.
  *
- * \since This hint is available since SDL 3.4.4.
+ * \since This hint is available since SDL 3.6.0.
  */
 #define SDL_HINT_JOYSTICK_DRUM_DEVICES "SDL_JOYSTICK_DRUM_DEVICES"
 
@@ -1644,9 +1674,7 @@ extern "C" {
  * The variable can be set to the following values:
  *
  * - "0": GameInput is not used.
- * - "1": GameInput is used.
- *
- * The default is "1" on GDK platforms, and "0" otherwise.
+ * - "1": GameInput is used. (default)
  *
  * This hint should be set before SDL is initialized.
  *
@@ -1664,9 +1692,7 @@ extern "C" {
  * The variable can be set to the following values:
  *
  * - "0": GameInput is not used to handle raw GIP devices.
- * - "1": GameInput is used.
- *
- * The default is "1" when using GameInput 3 or newer, and is "0" otherwise.
+ * - "1": GameInput is used. (default)
  *
  * This hint should be set before SDL is initialized.
  *
@@ -1726,7 +1752,7 @@ extern "C" {
  *
  * This hint can be set anytime.
  *
- * \since This hint is available since SDL 3.4.4.
+ * \since This hint is available since SDL 3.6.0.
  */
 #define SDL_HINT_JOYSTICK_GUITAR_DEVICES "SDL_JOYSTICK_GUITAR_DEVICES"
 
@@ -2175,7 +2201,7 @@ extern "C" {
  *
  * This hint should be set before initializing joysticks and gamepads.
  *
- * \since This hint is available since SDL 3.5.0.
+ * \since This hint is available since SDL 3.6.0.
  */
 #define SDL_HINT_JOYSTICK_HIDAPI_GAMESIR "SDL_JOYSTICK_HIDAPI_GAMESIR"
 
@@ -2794,9 +2820,14 @@ extern "C" {
  *
  * The variable can be set to the following values:
  *
- * - "0": The application is brought to the foreground when launched.
+ * - "0": The application asks to be brought to the foreground when launched.
  *   (default)
  * - "1": The application may remain in the background when launched.
+ *
+ * On macOS 14 and later, activation is cooperative: if the user has switched
+ * to another application since launching this one, macOS may leave this
+ * application in the background. Applications launched from Finder, the Dock
+ * or `open` are brought to the foreground by the system.
  *
  * This hint needs to be set before SDL_Init().
  *
@@ -2894,8 +2925,8 @@ extern "C" {
  *
  * The variable can be set to the following values:
  *
- * - "0": GCMouse won't be used.
- * - "1": GCMouse will be used if available. (default)
+ * - "0": GCMouse won't be used. (default)
+ * - "1": GCMouse will be used if available.
  *
  * This hint needs to be set before SDL_Init().
  *
@@ -2934,6 +2965,14 @@ extern "C" {
  * hint is set to "waitevent", so apps can have a minimum of activity, perhaps
  * to render an initial image to a window before the user has otherwise
  * interacted with the app.
+ *
+ * In SDL 3.6.0, the "waitevent" option has been extended: you can specify
+ * "waitevent:X" where X is the maximum time to wait in milliseconds (whereas
+ * "waitevent" is an infinite wait for events). If the timeout expires,
+ * SDL_AppIterate will be called once before going back to waiting. This
+ * allows apps to have a fast response when something happens, the ability to
+ * still perform occasional upkeep when nothing happens, and not use CPU time
+ * while otherwise waiting for input.
  *
  * On some platforms, or if you are using SDL_main instead of SDL_AppIterate,
  * this hint is ignored. When the hint can be used, it is allowed to be
@@ -3313,18 +3352,6 @@ extern "C" {
 #define SDL_HINT_OPENGL_FORCE_SRGB_FRAMEBUFFER "SDL_OPENGL_FORCE_SRGB_FRAMEBUFFER"
 
 /**
- * Mechanism to specify openvr_api library location
- *
- * By default, when using the OpenVR driver, it will search for the API
- * library in the current folder. But, if you wish to use a system API you can
- * specify that by using this hint. This should be the full or relative path
- * to a .dll on Windows or .so on Linux.
- *
- * \since This hint is available since SDL 3.2.0.
- */
-#define SDL_HINT_OPENVR_LIBRARY              "SDL_OPENVR_LIBRARY"
-
-/**
  * A variable controlling which orientations are allowed on iOS/Android.
  *
  * In some circumstances it is necessary to be able to explicitly control
@@ -3336,6 +3363,10 @@ extern "C" {
  * - "LandscapeRight"
  * - "Portrait"
  * - "PortraitUpsideDown"
+ *
+ * If this hint isn't set, Android uses the orientation from the activity's
+ * android:screenOrientation in the manifest, if any, and iOS uses the
+ * orientations from the application's Info.plist.
  *
  * This hint should be set before SDL is initialized.
  *

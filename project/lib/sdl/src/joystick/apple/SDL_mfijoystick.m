@@ -76,6 +76,7 @@ typedef struct joystick_hwdata
     bool has_xbox_paddles;
     bool has_xbox_share_button;
     bool has_nintendo_buttons;
+    bool is_sega_genesis;
 } joystick_hwdata;
 
 typedef joystick_hwdata SDL_JoystickDeviceItem;
@@ -379,6 +380,7 @@ static SDL_JoystickDevice *IOS_CreateJoystickDevice(GCController *controller)
 {
     SDL_JoystickDevice *device;
     SDL_JoystickDeviceItem *data;
+    // The bus is a guess, but almost always wireless on Apple devices
     Uint16 bus = SDL_HARDWARE_BUS_BLUETOOTH;
     Uint16 vendor = 0;
     Uint16 product = 0;
@@ -563,6 +565,10 @@ static SDL_JoystickDevice *IOS_CreateJoystickDevice(GCController *controller)
     if (!data->name) {
         SDL_DestroyJoystickDevice(device);
         return NULL;
+    }
+
+    if (SDL_GetGamepadTypeFromVIDPID(vendor, product, data->name, false) == SDL_GAMEPAD_TYPE_SEGA_GENESIS) {
+        data->is_sega_genesis = true;
     }
 
     if (vendor && product) {
@@ -1014,7 +1020,12 @@ static void IOS_MFIJoystickUpdate(SDL_Joystick *joystick)
 
             int button = 0;
             for (id key in device->buttons) {
-                SDL_SendJoystickButton(timestamp, joystick, button++, buttons[key].isPressed);
+                bool down = buttons[key].isPressed;
+                if (button == device->pause_button_index && device->pause_button_pressed > 0) {
+                    // On tvOS the menu button is a brief pulse, so catch it here
+                    down = true;
+                }
+                SDL_SendJoystickButton(timestamp, joystick, button++, down);
             }
         } else if (controller.extendedGamepad) {
             bool isstack;
@@ -1668,7 +1679,11 @@ static bool IOS_JoystickGetGamepadMapping(SDL_JoystickDevice *device, SDL_Gamepa
             } else if ([(NSString *)key isEqualToString:GCInputLeftShoulder]) {
                 mapping = &out->leftshoulder;
             } else if ([(NSString *)key isEqualToString:GCInputRightShoulder]) {
-                mapping = &out->rightshoulder;
+                if (data->is_sega_genesis) {
+                    mapping = &out->lefttrigger;
+                } else {
+                    mapping = &out->rightshoulder;
+                }
             } else if ([(NSString *)key isEqualToString:GCInputLeftThumbstickButton]) {
                 mapping = &out->leftstick;
             } else if ([(NSString *)key isEqualToString:GCInputRightThumbstickButton]) {
@@ -1694,7 +1709,11 @@ static bool IOS_JoystickGetGamepadMapping(SDL_JoystickDevice *device, SDL_Gamepa
             } else if ([(NSString *)key isEqualToString:GCInputXboxPaddleFour]) {
                 mapping = &out->left_paddle2;
             } else if ([(NSString *)key isEqualToString:GCInputLeftTrigger]) {
-                mapping = &out->lefttrigger;
+                if (data->is_sega_genesis) {
+                    mapping = &out->rightshoulder;
+                } else {
+                    mapping = &out->lefttrigger;
+                }
             } else if ([(NSString *)key isEqualToString:GCInputRightTrigger]) {
                 mapping = &out->righttrigger;
             } else if ([(NSString *)key isEqualToString:GCInputDualShockTouchpadButton]) {

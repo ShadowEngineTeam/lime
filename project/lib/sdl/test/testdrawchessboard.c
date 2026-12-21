@@ -65,6 +65,7 @@ static void DrawChessBoard(void)
     }
 }
 
+#ifndef SDL_PLATFORM_EMSCRIPTEN
 static void lazy_loop(void)
 {
     SDL_Event e;
@@ -117,6 +118,7 @@ static void lazy_loop(void)
         }
     }
 }
+#endif
 
 static void loop(void)
 {
@@ -232,6 +234,8 @@ int main(int argc, char *argv[])
     /* Draw the Image on rendering surface */
     done = 0;
 #ifdef SDL_PLATFORM_EMSCRIPTEN
+    (void)done;
+    (void)lazy_redraw;
     emscripten_set_main_loop(loop, 0, 1);
 #else
     while (!done) {

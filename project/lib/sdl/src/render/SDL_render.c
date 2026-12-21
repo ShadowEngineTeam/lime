@@ -3058,6 +3058,15 @@ static void UpdateLogicalPresentation(SDL_Renderer *renderer)
             view->logical_dst_rect.y = 0.0f;
             view->logical_dst_rect.w = output_w;
             view->logical_dst_rect.h = output_h;
+        } else if (view->logical_presentation_mode == SDL_LOGICAL_PRESENTATION_CUSTOM) {
+            if (view->custom_dst_rect.w > 0.0f && view->custom_dst_rect.h > 0.0f) {
+                SDL_copyp(&view->logical_dst_rect, &view->custom_dst_rect);
+            } else {
+                view->logical_dst_rect.x = 0.0f;
+                view->logical_dst_rect.y = 0.0f;
+                view->logical_dst_rect.w = output_w;
+                view->logical_dst_rect.h = output_h;
+            }
         } else if (view->logical_presentation_mode == SDL_LOGICAL_PRESENTATION_INTEGER_SCALE) {
             float scale;
             if (want_aspect > real_aspect) {
@@ -3177,6 +3186,25 @@ bool SDL_GetRenderLogicalPresentation(SDL_Renderer *renderer, int *w, int *h, SD
     SETVAL(mode, view->logical_presentation_mode);
 
     #undef SETVAL
+
+    return true;
+}
+
+bool SDL_SetRenderLogicalPresentationRect(SDL_Renderer *renderer, const SDL_FRect *rect)
+{
+    CHECK_RENDERER_MAGIC(renderer, false);
+
+    SDL_RenderViewState *view = renderer->view;
+    if (rect) {
+        CHECK_PARAM(rect->w <= 0.0f || rect->h <= 0.0f) {
+            return SDL_InvalidParamError("rect");
+        }
+        SDL_copyp(&view->custom_dst_rect, rect);
+    } else {
+        SDL_zero(view->custom_dst_rect);
+    }
+
+    UpdateLogicalPresentation(renderer);
 
     return true;
 }
@@ -3519,10 +3547,12 @@ bool SDL_GetRenderClipRect(SDL_Renderer *renderer, SDL_Rect *rect)
 
     SDL_FRect frect;
     if (SDL_GetRenderClipRectFloat(renderer, &frect)) {
-        rect->x = (int)SDL_floorf(frect.x);
-        rect->y = (int)SDL_floorf(frect.y);
-        rect->w = (int)SDL_ceilf(frect.w);
-        rect->h = (int)SDL_ceilf(frect.h);
+        if (rect) {
+            rect->x = (int)SDL_floorf(frect.x);
+            rect->y = (int)SDL_floorf(frect.y);
+            rect->w = (int)SDL_ceilf(frect.w);
+            rect->h = (int)SDL_ceilf(frect.h);
+        }
         return true;
     } else {
         return false;
@@ -6272,7 +6302,7 @@ static bool DrawDebugCharacter(SDL_Renderer *renderer, float x, float y, Uint32 
     Uint32 ci = c;
     if ((ci <= 32) || ((ci >= 127) && (ci <= 160))) {
         return true;  // these are just completely blank chars, don't bother doing anything.
-    } else if (ci >= SDL_DEBUG_FONT_NUM_GLYPHS) {
+    } else if (ci > 255) {
         ci = SDL_DEBUG_FONT_NUM_GLYPHS - 1;  // use our "not a valid/supported character" glyph.
     } else if (ci < 127) {
         ci -= 33;     // adjust for the 33 blank glyphs at the start

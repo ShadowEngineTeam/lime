@@ -237,6 +237,7 @@ bool Android_VideoInit(SDL_VideoDevice *_this)
 void Android_VideoQuit(SDL_VideoDevice *_this)
 {
     SDL_RemoveHintCallback(SDL_HINT_ANDROID_TRAP_BACK_BUTTON, Android_Video_InternalHintCallback, 0);
+    Android_JNI_SetBackButtonTrapActive(false);
     SDL_RemoveHintCallback("SDL_ANDROID_DRAW_SCALE", Android_DrawScaleHintChanged, NULL);
     SDL_RemoveHintCallback(SDL_HINT_ANDROID_RENDER_SCALE, Android_DrawScaleHintChanged, NULL);
     Android_QuitMouse();

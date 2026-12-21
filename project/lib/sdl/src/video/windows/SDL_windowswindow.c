@@ -165,6 +165,47 @@ static ITaskbarList3 *GetTaskbarList(SDL_Window *window)
 }
 #endif
 
+static bool WIN_UpdateLayeredStyle(SDL_Window *window, float opacity)
+{
+#if defined(SDL_PLATFORM_XBOXONE) || defined(SDL_PLATFORM_XBOXSERIES)
+    return SDL_Unsupported();
+#else
+    const SDL_WindowData *data = window->internal;
+    HWND hwnd = data->hwnd;
+    LONG style = GetWindowLong(hwnd, GWL_EXSTYLE);
+    const bool passthrough = ((window->flags & SDL_WINDOW_MOUSE_PASSTHROUGH) != 0);
+    const bool transparent = ((window->flags & SDL_WINDOW_TRANSPARENT) != 0);
+
+    // WS_EX_TRANSPARENT only passes clicks through to other windows on a layered window
+    const bool layered = (passthrough || transparent || opacity < 1.0f);
+
+    if (passthrough) {
+        style |= WS_EX_TRANSPARENT;
+    } else {
+        style &= ~WS_EX_TRANSPARENT;
+    }
+    if (layered) {
+        style |= WS_EX_LAYERED;
+    } else {
+        style &= ~WS_EX_LAYERED;
+    }
+
+    // SetWindowLong() returns the previous style, which can legitimately be 0
+    SetLastError(0);
+    if (SetWindowLong(hwnd, GWL_EXSTYLE, style) == 0 && GetLastError() != 0) {
+        return WIN_SetError("SetWindowLong()");
+    }
+
+    if (layered) {
+        const BYTE alpha = (BYTE)((int)(opacity * 255.0f));
+        if (SetLayeredWindowAttributes(hwnd, 0, alpha, LWA_ALPHA) == 0) {
+            return WIN_SetError("SetLayeredWindowAttributes()");
+        }
+    }
+    return true;
+#endif // !defined(SDL_PLATFORM_XBOXONE) && !defined(SDL_PLATFORM_XBOXSERIES)
+}
+
 /**
  * Returns arguments to pass to SetWindowPos - the window rect, including frame, in Windows coordinates.
  * Can be called before we have a HWND.
@@ -388,6 +429,7 @@ static bool SetupWindowData(SDL_VideoDevice *_this, SDL_Window *window, HWND hwn
 #endif
     data->hinstance = (HINSTANCE)GetWindowLongPtr(hwnd, GWLP_HINSTANCE);
     data->mouse_button_flags = (WPARAM)-1;
+    data->opacity = 1.0f;
     data->last_pointer_update = (LPARAM)-1;
     data->videodata = videodata;
     data->initializing = true;
@@ -593,8 +635,11 @@ static void CleanupWindowData(SDL_VideoDevice *_this, SDL_Window *window)
         if (data->keyboard_hook) {
             UnhookWindowsHookEx(data->keyboard_hook);
         }
-        if (data->hicon) {
-            DestroyIcon(data->hicon);
+        if (data->hicon_small) {
+            DestroyIcon(data->hicon_small);
+        }
+        if (data->hicon_large) {
+            DestroyIcon(data->hicon_large);
         }
         ReleaseDC(data->hwnd, data->hdc);
         RemoveProp(data->hwnd, TEXT("SDL_WindowData"));
@@ -778,6 +823,9 @@ bool WIN_CreateWindow(SDL_VideoDevice *_this, SDL_Window *window, SDL_Properties
             videodata->DwmEnableBlurBehindWindow(hwnd, &bb);
             DeleteObject(rgn);
         }
+
+        // Some drivers need a layered window for per-pixel alpha, e.g. NVIDIA with OpenGL/Vulkan layered on DXGI
+        WIN_UpdateLayeredStyle(window, window->internal->opacity);
     }
 
     HWND share_hwnd = (HWND)SDL_GetPointerProperty(create_props, SDL_PROP_WINDOW_CREATE_WIN32_PIXEL_FORMAT_HWND_POINTER, NULL);
@@ -845,18 +893,15 @@ void WIN_SetWindowTitle(SDL_VideoDevice *_this, SDL_Window *window)
 #endif
 }
 
-bool WIN_SetWindowIcon(SDL_VideoDevice *_this, SDL_Window *window, SDL_Surface *icon)
-{
 #if !defined(SDL_PLATFORM_XBOXONE) && !defined(SDL_PLATFORM_XBOXSERIES)
-    SDL_WindowData *data = window->internal;
-    HWND hwnd = data->hwnd;
+static HICON create_hicon(SDL_Surface *icon)
+{
     HICON hicon = NULL;
     BYTE *icon_bmp;
     int icon_len, mask_len, row_len, y;
     BITMAPINFOHEADER *bmi;
     Uint8 *dst;
     bool isstack;
-    bool result = true;
 
     // Create temporary buffer for ICONIMAGE structure
     SDL_COMPILE_TIME_ASSERT(WIN_SetWindowIcon_uses_BITMAPINFOHEADER_to_prepare_an_ICONIMAGE, sizeof(BITMAPINFOHEADER) == 40);
@@ -864,7 +909,7 @@ bool WIN_SetWindowIcon(SDL_VideoDevice *_this, SDL_Window *window, SDL_Surface *
     icon_len = sizeof(BITMAPINFOHEADER) + icon->h * icon->w * sizeof(Uint32) + mask_len;
     icon_bmp = SDL_small_alloc(BYTE, icon_len, &isstack);
     if (!icon_bmp) {
-        return false;
+        return NULL;
     }
 
     // Write the BITMAPINFO header
@@ -882,7 +927,6 @@ bool WIN_SetWindowIcon(SDL_VideoDevice *_this, SDL_Window *window, SDL_Surface *
     bmi->biClrImportant = SDL_Swap32LE(0);
 
     // Write the pixels upside down into the bitmap buffer
-    SDL_assert(icon->format == SDL_PIXELFORMAT_ARGB8888);
     dst = &icon_bmp[sizeof(BITMAPINFOHEADER)];
     row_len = icon->w * sizeof(Uint32);
     y = icon->h;
@@ -900,20 +944,114 @@ bool WIN_SetWindowIcon(SDL_VideoDevice *_this, SDL_Window *window, SDL_Surface *
     SDL_small_free(icon_bmp, isstack);
 
     if (!hicon) {
-        return SDL_SetError("SetWindowIcon() failed, error %08X", (unsigned int)GetLastError());
+        SDL_SetError("SetWindowIcon() failed, error %08X", (unsigned int)GetLastError());
+        return NULL;
     }
 
-    if (data->hicon) {
-        DestroyIcon(data->hicon);
+    return hicon;
+}
+
+// Find the smallest image that covers the desired size, or the largest image if none are big enough
+static SDL_Surface *find_closest_icon(SDL_Surface **images, int w, int h)
+{
+    SDL_Surface *closest = images[0];
+
+    for (int i = 1; images[i]; ++i) {
+        SDL_Surface *candidate = images[i];
+        bool candidate_big_enough = (candidate->w >= w && candidate->h >= h);
+        bool closest_big_enough = (closest->w >= w && closest->h >= h);
+        int candidate_size = candidate->w * candidate->h;
+        int closest_size = closest->w * closest->h;
+
+        if (candidate_big_enough && closest_big_enough) {
+            if (candidate_size < closest_size) {
+                closest = candidate;
+            }
+        } else if (candidate_big_enough) {
+            closest = candidate;
+        } else if (!closest_big_enough) {
+            if (candidate_size > closest_size) {
+                closest = candidate;
+            }
+        }
     }
-    data->hicon = hicon;
+    return closest;
+}
 
-    // Set the icon for the window
-    SendMessage(hwnd, WM_SETICON, ICON_SMALL, (LPARAM)hicon);
+static void get_small_icon_size(SDL_WindowData *data, int *w, int *h)
+{
+    SDL_VideoData *videodata = data->videodata;
 
-    // Set the icon in the task manager (should we do this?)
-    SendMessage(hwnd, WM_SETICON, ICON_BIG, (LPARAM)hicon);
-    return result;
+    // The title bar draws the small icon at the window's DPI
+    if (videodata->GetSystemMetricsForDpi && videodata->GetDpiForWindow) {
+        UINT dpi = videodata->GetDpiForWindow(data->hwnd);
+        *w = videodata->GetSystemMetricsForDpi(SM_CXSMICON, dpi);
+        *h = videodata->GetSystemMetricsForDpi(SM_CYSMICON, dpi);
+    } else {
+        *w = GetSystemMetrics(SM_CXSMICON);
+        *h = GetSystemMetrics(SM_CYSMICON);
+    }
+}
+#endif
+
+bool WIN_SetWindowIcon(SDL_VideoDevice *_this, SDL_Window *window, SDL_Surface *icon)
+{
+#if !defined(SDL_PLATFORM_XBOXONE) && !defined(SDL_PLATFORM_XBOXSERIES)
+    SDL_WindowData *data = window->internal;
+    HWND hwnd = data->hwnd;
+    HICON hicon_small = NULL;
+    HICON hicon_large = NULL;
+
+    if (icon) {
+        SDL_Surface **images = SDL_GetSurfaceImages(icon, NULL);
+        if (!images) {
+            return false;
+        }
+
+        int small_w, small_h;
+        get_small_icon_size(data, &small_w, &small_h);
+
+        SDL_Surface *image_small = find_closest_icon(images, small_w, small_h);
+        SDL_Surface *image_large = find_closest_icon(images, GetSystemMetrics(SM_CXICON), GetSystemMetrics(SM_CYICON));
+        SDL_free(images);
+
+        // Scale the icon to the correct size expected by Windows
+        SDL_Surface *scaled_small = NULL;
+        if (image_small->w > small_w || image_small->h > small_h) {
+            scaled_small = SDL_ScaleSurface(image_small, small_w, small_h, SDL_SCALEMODE_LINEAR);
+        }
+        if (scaled_small) {
+            hicon_small = create_hicon(scaled_small);
+            SDL_DestroySurface(scaled_small);
+        } else {
+            hicon_small = create_hicon(image_small);
+        }
+        if (!hicon_small) {
+            return false;
+        }
+
+        // Windows will do its own scaling depending on where the icon is used
+        hicon_large = create_hicon(image_large);
+        if (!hicon_large) {
+            DestroyIcon(hicon_small);
+            return false;
+        }
+    }
+
+    // Set the new icons, or go back to the window class icon if there are none
+    SendMessage(hwnd, WM_SETICON, ICON_SMALL, (LPARAM)hicon_small);
+    SendMessage(hwnd, WM_SETICON, ICON_BIG, (LPARAM)hicon_large);
+
+    if (data->hicon_small) {
+        DestroyIcon(data->hicon_small);
+    }
+    if (data->hicon_large) {
+        DestroyIcon(data->hicon_large);
+    }
+    data->hicon_small = hicon_small;
+    data->hicon_large = hicon_large;
+
+    return true;
 #else
     return SDL_Unsupported();
 #endif
@@ -1381,10 +1519,10 @@ SDL_FullscreenResult WIN_SetWindowFullscreen(SDL_VideoDevice *_this, SDL_Window 
         WIN_MaximizeWindow(_this, window);
     }
 
-    if (!fullscreen && data && data->hicon) {
+    if (!fullscreen && data && data->hicon_small) {
         // Reset the icon for the window when returning from fullscreen mode
         SendMessage(hwnd, WM_SETICON, ICON_SMALL, 0);
-        SendMessage(hwnd, WM_SETICON, ICON_SMALL, (LPARAM)data->hicon);
+        SendMessage(hwnd, WM_SETICON, ICON_SMALL, (LPARAM)data->hicon_small);
     }
 
 #ifdef HIGHDPI_DEBUG
@@ -1556,7 +1694,7 @@ void WIN_UpdateClipCursor(SDL_Window *window)
     bool win_have_focus = (window->flags & SDL_WINDOW_INPUT_FOCUS);
     bool win_is_grabbed = (window->flags & SDL_WINDOW_MOUSE_GRABBED);
     bool win_in_relmode = (window->flags & SDL_WINDOW_MOUSE_RELATIVE_MODE);
-    bool cursor_confine = win_in_relmode || win_is_grabbed || win_mouse_rect;
+    bool cursor_confine = !SDL_IsMousePassthroughWindow(window) && (win_in_relmode || win_is_grabbed || win_mouse_rect);
 
     // This is verbatim translation of the old logic,
     // but I don't quite get what it's trying to do.
@@ -1684,36 +1822,21 @@ bool WIN_SetWindowHitTest(SDL_Window *window, bool enabled)
 
 bool WIN_SetWindowOpacity(SDL_VideoDevice *_this, SDL_Window *window, float opacity)
 {
-#if defined(SDL_PLATFORM_XBOXONE) || defined(SDL_PLATFORM_XBOXSERIES)
-    return false;
-#else
-    const SDL_WindowData *data = window->internal;
-    HWND hwnd = data->hwnd;
-    const LONG style = GetWindowLong(hwnd, GWL_EXSTYLE);
+    SDL_WindowData *data = window->internal;
 
-    if (opacity == 1.0f) {
-        // want it fully opaque, just mark it unlayered if necessary.
-        if (style & WS_EX_LAYERED) {
-            if (SetWindowLong(hwnd, GWL_EXSTYLE, style & ~WS_EX_LAYERED) == 0) {
-                return WIN_SetError("SetWindowLong()");
-            }
-        }
-    } else {
-        const BYTE alpha = (BYTE)((int)(opacity * 255.0f));
-        // want it transparent, mark it layered if necessary.
-        if (!(style & WS_EX_LAYERED)) {
-            if (SetWindowLong(hwnd, GWL_EXSTYLE, style | WS_EX_LAYERED) == 0) {
-                return WIN_SetError("SetWindowLong()");
-            }
-        }
-
-        if (SetLayeredWindowAttributes(hwnd, 0, alpha, LWA_ALPHA) == 0) {
-            return WIN_SetError("SetLayeredWindowAttributes()");
-        }
+    if (!WIN_UpdateLayeredStyle(window, opacity)) {
+        return false;
     }
 
+    data->opacity = opacity;
     return true;
-#endif // !defined(SDL_PLATFORM_XBOXONE) && !defined(SDL_PLATFORM_XBOXSERIES)
+}
+
+bool WIN_SetWindowMousePassthrough(SDL_VideoDevice *_this, SDL_Window *window, bool passthrough)
+{
+    SDL_WindowData *data = window->internal;
+
+    return WIN_UpdateLayeredStyle(window, data->opacity);
 }
 
 #if !defined(SDL_PLATFORM_XBOXONE) && !defined(SDL_PLATFORM_XBOXSERIES)

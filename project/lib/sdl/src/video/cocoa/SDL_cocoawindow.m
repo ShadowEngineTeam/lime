@@ -34,6 +34,7 @@
 #include "SDL_cocoamouse.h"
 #include "SDL_cocoaopengl.h"
 #include "SDL_cocoaopengles.h"
+#include "SDL_cocoashape.h"
 #include "SDL_cocoavideo.h"
 
 #if 0
@@ -616,7 +617,7 @@ static bool ShouldAdjustCoordinatesForGrab(SDL_Window *window)
         return false;
     }
 
-    if (!(window->flags & SDL_WINDOW_INPUT_FOCUS)) {
+    if (!(window->flags & SDL_WINDOW_INPUT_FOCUS) || SDL_IsMousePassthroughWindow(window)) {
         return false;
     }
 
@@ -803,6 +804,22 @@ static NSCursor *Cocoa_GetDesiredCursor(void)
     }
 
     return [NSCursor invisibleCursor];
+}
+
+void Cocoa_UpdateWindowPosition(SDL_CocoaWindowData *data)
+{
+    NSWindow *nswindow = data.nswindow;
+    NSRect rect = [nswindow contentRectForFrameRect:[nswindow frame]];
+    ConvertNSRect(&rect);
+
+    int x = (int)rect.origin.x;
+    int y = (int)rect.origin.y;
+
+    ScheduleContextUpdates(data);
+
+    // Get the parent-relative coordinates for child windows.
+    SDL_GlobalToRelativeForWindow(data.window, x, y, &x, &y);
+    SDL_SendWindowEvent(data.window, SDL_EVENT_WINDOW_MOVED, x, y);
 }
 
 @implementation SDL3Cocoa_WindowListener
@@ -1090,7 +1107,10 @@ static NSCursor *Cocoa_GetDesiredCursor(void)
     SDL_Surface *shape = (SDL_Surface *)SDL_GetPointerProperty(SDL_GetWindowProperties(window), SDL_PROP_WINDOW_SHAPE_POINTER, NULL);
     BOOL ignoresMouseEvents = NO;
 
-    if (shape) {
+    // Tooltips and mouse passthrough windows never receive mouse input
+    if (window->flags & (SDL_WINDOW_TOOLTIP | SDL_WINDOW_MOUSE_PASSTHROUGH)) {
+        ignoresMouseEvents = YES;
+    } else if (shape) {
         NSPoint point = [theEvent locationInWindow];
         NSRect windowRect = [[_data.nswindow contentView] frame];
         if (NSMouseInRect(point, windowRect, NO)) {
@@ -1125,6 +1145,8 @@ static NSCursor *Cocoa_GetDesiredCursor(void)
     if (![self isMovingOrFocusClickPending]) {
         SDL_Mouse *mouse = SDL_GetMouse();
         if (pendingWindowWarpX != FLT_MAX && pendingWindowWarpY != FLT_MAX) {
+            // Warps don't generate relative motion, and the mouse may have moved since the warp was requested
+            mouse->has_position = false;
             mouse->WarpMouseGlobal(pendingWindowWarpX, pendingWindowWarpY);
             pendingWindowWarpX = pendingWindowWarpY = FLT_MAX;
         }
@@ -1220,25 +1242,12 @@ static NSCursor *Cocoa_GetDesiredCursor(void)
 
 - (void)windowDidMove:(NSNotification *)aNotification
 {
-    int x, y;
-    SDL_Window *window = _data.window;
-    NSWindow *nswindow = _data.nswindow;
-    NSRect rect = [nswindow contentRectForFrameRect:[nswindow frame]];
-    ConvertNSRect(&rect);
-
     if (inFullscreenTransition || b_inModeTransition) {
         // We'll take care of this at the end of the transition
         return;
     }
 
-    x = (int)rect.origin.x;
-    y = (int)rect.origin.y;
-
-    ScheduleContextUpdates(_data);
-
-    // Get the parent-relative coordinates for child windows.
-    SDL_GlobalToRelativeForWindow(window, x, y, &x, &y);
-    SDL_SendWindowEvent(window, SDL_EVENT_WINDOW_MOVED, x, y);
+    Cocoa_UpdateWindowPosition(_data);
 }
 
 - (NSSize)windowWillResize:(NSWindow *)sender toSize:(NSSize)frameSize
@@ -1415,6 +1424,9 @@ static NSCursor *Cocoa_GetDesiredCursor(void)
         _data.videodata.modifierFlags = (_data.videodata.modifierFlags & ~NSEventModifierFlagCapsLock) | newflags;
         SDL_ToggleModState(SDL_KMOD_CAPS, newflags ? true : false);
     }
+
+    // Pick up any modifiers that were pressed while we didn't have focus
+    Cocoa_SyncModifierKeysWithSystem();
 
     /* Restore fullscreen mode unless the window is deminiaturizing.
      * If it is, fullscreen will be restored when deminiaturization is complete.
@@ -1997,7 +2009,8 @@ static void Cocoa_SendMouseButtonClicks(SDL_Mouse *mouse, NSEvent *theEvent, SDL
 
     if ([self processHitTest:theEvent]) {
         SDL_SendWindowEvent(window, SDL_EVENT_WINDOW_HIT_TEST, 0, 0);
-        return; // dragging, drop event.
+
+        // Keep processing the mouse motion
     }
 
     if (mouse->relative_mode) {
@@ -2342,15 +2355,19 @@ static void Cocoa_SendMouseButtonClicks(SDL_Mouse *mouse, NSEvent *theEvent, SDL
 }
 @end
 
-static void Cocoa_UpdateMouseFocus(void)
+SDL_Window *Cocoa_GetWindowAtPoint(NSPoint point)
 {
-    const NSPoint mouseLocation = [NSEvent mouseLocation];
+    __block SDL_Window *result = NULL;
 
-    // Find the topmost window under the pointer and send a motion event if it is an SDL window.
+    // Find the topmost window under the point, in Cocoa screen coordinates.
     [NSApp enumerateWindowsWithOptions:NSWindowListOrderedFrontToBack
                             usingBlock:^(NSWindow *nswin, BOOL *stop) {
+                              if (![nswin isVisible] || [nswin ignoresMouseEvents]) {
+                                  return;
+                              }
+
                               NSRect r = [nswin contentRectForFrameRect:[nswin frame]];
-                              if (NSPointInRect(mouseLocation, r)) {
+                              if (NSPointInRect(point, r)) {
                                   SDL_VideoDevice *vid = SDL_GetVideoDevice();
                                   SDL_Window *sdlwindow;
                                   for (sdlwindow = vid->windows; sdlwindow; sdlwindow = sdlwindow->next) {
@@ -2358,19 +2375,34 @@ static void Cocoa_UpdateMouseFocus(void)
                                           break;
                                       }
                                   }
-                                  *stop = YES;
-                                  if (sdlwindow) {
-                                      SDL_CocoaVideoData *videodata = (__bridge SDL_CocoaVideoData *)vid->internal;
-                                      int wx, wy;
-                                      SDL_RelativeToGlobalForWindow(sdlwindow, sdlwindow->x, sdlwindow->y, &wx, &wy);
-
-                                      // Calculate the cursor coordinates relative to the window.
-                                      const float dx = mouseLocation.x - wx;
-                                      const float dy = (videodata.mainDisplayHeight - mouseLocation.y) - wy;
-                                      SDL_SendMouseMotion(0, sdlwindow, SDL_GLOBAL_MOUSE_ID, false, dx, dy);
+                                  if (sdlwindow && SDL_IsMousePassthroughWindow(sdlwindow)) {
+                                      // The mouse goes through to whatever is below
+                                      return;
                                   }
+                                  result = sdlwindow;
+                                  *stop = YES;
                               }
                             }];
+
+    return result;
+}
+
+static void Cocoa_UpdateMouseFocus(void)
+{
+    const NSPoint mouseLocation = [NSEvent mouseLocation];
+
+    // Send a motion event if the topmost window under the pointer is an SDL window.
+    SDL_Window *sdlwindow = Cocoa_GetWindowAtPoint(mouseLocation);
+    if (sdlwindow) {
+        SDL_CocoaVideoData *videodata = (__bridge SDL_CocoaVideoData *)SDL_GetVideoDevice()->internal;
+        int wx, wy;
+        SDL_RelativeToGlobalForWindow(sdlwindow, sdlwindow->x, sdlwindow->y, &wx, &wy);
+
+        // Calculate the cursor coordinates relative to the window.
+        const float dx = mouseLocation.x - wx;
+        const float dy = (videodata.mainDisplayHeight - mouseLocation.y) - wy;
+        SDL_SendMouseMotion(0, sdlwindow, SDL_GLOBAL_MOUSE_ID, false, dx, dy);
+    }
 }
 
 static bool SetupWindowData(SDL_VideoDevice *_this, SDL_Window *window, NSWindow *nswindow, NSView *nsview)
@@ -2643,7 +2675,9 @@ bool Cocoa_CreateWindow(SDL_VideoDevice *_this, SDL_Window *window, SDL_Properti
         }
 #endif // SDL_VIDEO_OPENGL_EGL
 #endif // SDL_VIDEO_OPENGL_ES2
-        [nswindow setContentView:nsview];
+        if ((window->flags & SDL_WINDOW_EXTERNAL) == 0) {
+            [nswindow setContentView:nsview];
+        }
 
         if (!SetupWindowData(_this, window, nswindow, nsview)) {
             return false;
@@ -2684,7 +2718,13 @@ void Cocoa_SetWindowTitle(SDL_VideoDevice *_this, SDL_Window *window)
 bool Cocoa_SetWindowIcon(SDL_VideoDevice *_this, SDL_Window *window, SDL_Surface *icon)
 {
     @autoreleasepool {
-        NSImage *nsimage = Cocoa_CreateImage(icon);
+        if (!icon) {
+            // Go back to the application bundle icon
+            [NSApp setApplicationIconImage:nil];
+            return true;
+        }
+
+        NSImage *nsimage = MAC_CreateImage(icon);
 
         if (nsimage) {
             [NSApp setApplicationIconImage:nsimage];
@@ -3533,6 +3573,15 @@ bool Cocoa_SetWindowOpacity(SDL_VideoDevice *_this, SDL_Window *window, float op
         SDL_CocoaWindowData *data = (__bridge SDL_CocoaWindowData *)window->internal;
         [data.nswindow setAlphaValue:opacity];
         return true;
+    }
+}
+
+bool Cocoa_SetWindowMousePassthrough(SDL_VideoDevice *_this, SDL_Window *window, bool passthrough)
+{
+    @autoreleasepool {
+        // Update the shape to take mouse passthrough and the window shape into account
+        SDL_Surface *shape = (SDL_Surface *)SDL_GetPointerProperty(SDL_GetWindowProperties(window), SDL_PROP_WINDOW_SHAPE_POINTER, NULL);
+        return Cocoa_UpdateWindowShape(_this, window, shape);
     }
 }
 

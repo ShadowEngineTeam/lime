@@ -1593,6 +1593,20 @@ static void X11_DispatchEvent(SDL_VideoDevice *_this, XEvent *xevent)
                 X11_SetWindowKeyboardGrab(_this, data->window, false);
             }
 
+            /* When a capture is ending, a leave may arrive before the associated button release events,
+             * so ensure that all buttons are considered raised before relinquishing focus.
+             */
+            if (data->window->flags & SDL_WINDOW_MOUSE_CAPTURE) {
+                SDL_Mouse *mouse = SDL_GetMouse();
+                for (int s = 0; s < mouse->num_sources; ++s) {
+                    for (int button = 0; button < sizeof(Uint32) * 8 && mouse->sources[s].buttonstate; ++button) {
+                        if (mouse->sources[s].buttonstate & (1 << button)) {
+                            SDL_SendMouseButton(0, mouse->focus, mouse->sources[s].mouseID, button + 1, false);
+                        }
+                    }
+                }
+            }
+
             SDL_SetMouseFocus(NULL);
         }
     } break;
@@ -1768,6 +1782,10 @@ static void X11_DispatchEvent(SDL_VideoDevice *_this, XEvent *xevent)
         // Have we been requested to quit (or another client message?)
     case ClientMessage:
     {
+#ifdef DEBUG_XEVENTS
+        SDL_Log("window 0x%lx: ClientMessage : %s", xevent->xany.window, X11_XGetAtomName(display, xevent->xclient.message_type));
+#endif
+
         static int xdnd_version = 0;
 
         if (xevent->xclient.message_type == videodata->atoms.XdndEnter) {
@@ -1775,6 +1793,7 @@ static void X11_DispatchEvent(SDL_VideoDevice *_this, XEvent *xevent)
             bool use_list = xevent->xclient.data.l[1] & 1;
             data->xdnd_source = xevent->xclient.data.l[0];
             xdnd_version = (xevent->xclient.data.l[1] >> 24);
+            data->dnd_seq_active = true;
 #ifdef DEBUG_XEVENTS
             SDL_Log("XID of source window : 0x%lx", data->xdnd_source);
             SDL_Log("Protocol version to use : %d", xdnd_version);
@@ -1796,7 +1815,11 @@ static void X11_DispatchEvent(SDL_VideoDevice *_this, XEvent *xevent)
 #ifdef DEBUG_XEVENTS
             SDL_Log("XID of source window : 0x%lx", xevent->xclient.data.l[0]);
 #endif
-            SDL_SendDropComplete(data->window);
+            // GNOME can send a spurious XdndLeave after XdndDrop when dragging from a Wayland to XWayland window.
+            if (data->dnd_seq_active) {
+                SDL_SendDropComplete(data->window);
+            }
+            data->dnd_seq_active = false;
         } else if (xevent->xclient.message_type == videodata->atoms.XdndPosition) {
 
 #ifdef DEBUG_XEVENTS
@@ -1835,6 +1858,7 @@ static void X11_DispatchEvent(SDL_VideoDevice *_this, XEvent *xevent)
             X11_XSendEvent(display, xevent->xclient.data.l[0], False, NoEventMask, (XEvent *)&m);
             X11_XFlush(display);
         } else if (xevent->xclient.message_type == videodata->atoms.XdndDrop) {
+            data->dnd_seq_active = false;
             if (data->xdnd_req == None) {
                 // say again - not interested!
                 SDL_zero(m);

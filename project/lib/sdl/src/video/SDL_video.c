@@ -152,9 +152,6 @@ static VideoBootStrap *bootstrap[] = {
 #ifdef SDL_VIDEO_DRIVER_DOSVESA
     &DOSVESA_bootstrap,
 #endif
-#ifdef SDL_VIDEO_DRIVER_OPENVR
-    &OPENVR_bootstrap,
-#endif
     NULL
 };
 
@@ -257,6 +254,8 @@ static void SDL_UpdateWindowHierarchy(SDL_Window *window, SDL_Window *parent)
             window->parent->first_child = window->next_sibling;
         }
 
+        window->prev_sibling = NULL;
+        window->next_sibling = NULL;
         window->parent = NULL;
     }
 
@@ -296,8 +295,8 @@ static Uint32 SDL_DefaultGraphicsBackends(SDL_VideoDevice *_this)
         return SDL_WINDOW_METAL;
     }
 #endif
-#if defined(SDL_VIDEO_OPENGL) && defined(SDL_VIDEO_DRIVER_OPENVR)
-    if (SDL_strcmp(_this->name, "openvr") == 0) {
+#ifdef SDL_VIDEO_DRIVER_RPI
+    if (SDL_strcmp(_this->name, "rpi") == 0) {
         return SDL_WINDOW_OPENGL;
     }
 #endif
@@ -2236,7 +2235,7 @@ SDL_PixelFormat SDL_GetWindowPixelFormat(SDL_Window *window)
 }
 
 #define CREATE_FLAGS \
-    (SDL_WINDOW_OPENGL | SDL_WINDOW_BORDERLESS | SDL_WINDOW_RESIZABLE | SDL_WINDOW_HIGH_PIXEL_DENSITY | SDL_WINDOW_ALWAYS_ON_TOP | SDL_WINDOW_POPUP_MENU | SDL_WINDOW_UTILITY | SDL_WINDOW_TOOLTIP | SDL_WINDOW_VULKAN | SDL_WINDOW_MINIMIZED | SDL_WINDOW_METAL | SDL_WINDOW_TRANSPARENT | SDL_WINDOW_NOT_FOCUSABLE | SDL_WINDOW_FILL_DOCUMENT)
+    (SDL_WINDOW_OPENGL | SDL_WINDOW_BORDERLESS | SDL_WINDOW_RESIZABLE | SDL_WINDOW_HIGH_PIXEL_DENSITY | SDL_WINDOW_ALWAYS_ON_TOP | SDL_WINDOW_POPUP_MENU | SDL_WINDOW_UTILITY | SDL_WINDOW_TOOLTIP | SDL_WINDOW_VULKAN | SDL_WINDOW_MINIMIZED | SDL_WINDOW_METAL | SDL_WINDOW_TRANSPARENT | SDL_WINDOW_NOT_FOCUSABLE | SDL_WINDOW_FILL_DOCUMENT | SDL_WINDOW_MOUSE_PASSTHROUGH)
 
 static SDL_INLINE bool IsAcceptingDragAndDrop(void)
 {
@@ -2337,10 +2336,25 @@ static void SDL_FinishWindowCreation(SDL_Window *window, SDL_WindowFlags flags)
 {
     PrepareDragAndDropSupport(window);
 
+    // This is applied to external windows too, since SDL filters mouse events based on this flag
+    if ((window->flags & SDL_WINDOW_MOUSE_PASSTHROUGH) &&
+        (!_this->SetWindowMousePassthrough ||
+         !_this->SetWindowMousePassthrough(_this, window, true))) {
+        window->flags &= ~SDL_WINDOW_MOUSE_PASSTHROUGH;
+    }
+
+    // Restore the window opacity if the window is being recreated.
+    if (window->opacity < 1.0f) {
+        if (!_this->SetWindowOpacity(_this, window, window->opacity)) {
+            window->opacity = 1.0f;
+        }
+    }
+
     if (window->flags & SDL_WINDOW_EXTERNAL) {
         // Whoever has created the window has already applied whatever flags are needed
     } else {
         ApplyWindowFlags(window, flags);
+
         if (!(flags & SDL_WINDOW_HIDDEN)) {
             SDL_ShowWindow(window);
         }
@@ -2386,6 +2400,7 @@ static struct {
     { SDL_PROP_WINDOW_CREATE_MINIMIZED_BOOLEAN,          SDL_WINDOW_MINIMIZED,           false },
     { SDL_PROP_WINDOW_CREATE_MODAL_BOOLEAN,              SDL_WINDOW_MODAL,               false },
     { SDL_PROP_WINDOW_CREATE_MOUSE_GRABBED_BOOLEAN,      SDL_WINDOW_MOUSE_GRABBED,       false },
+    { SDL_PROP_WINDOW_CREATE_MOUSE_PASSTHROUGH_BOOLEAN,  SDL_WINDOW_MOUSE_PASSTHROUGH,   false },
     { SDL_PROP_WINDOW_CREATE_OPENGL_BOOLEAN,             SDL_WINDOW_OPENGL,              false },
     { SDL_PROP_WINDOW_CREATE_RESIZABLE_BOOLEAN,          SDL_WINDOW_RESIZABLE,           false },
     { SDL_PROP_WINDOW_CREATE_TRANSPARENT_BOOLEAN,        SDL_WINDOW_TRANSPARENT,         false },
@@ -2600,6 +2615,9 @@ SDL_Window *SDL_CreateWindowWithProperties(SDL_PropertiesID props)
 
     if (!_this->SetWindowFillDocument) {
         window->flags &= ~SDL_WINDOW_FILL_DOCUMENT;  // not an error, just unsupported here, so remove the flag.
+    }
+    if (!_this->SetWindowMousePassthrough) {
+        window->flags &= ~SDL_WINDOW_MOUSE_PASSTHROUGH;  // not an error, just unsupported here, so remove the flag.
     }
 
     if (_this->windows) {
@@ -3012,16 +3030,16 @@ bool SDL_SetWindowIcon(SDL_Window *window, SDL_Surface *icon)
 {
     CHECK_WINDOW_MAGIC(window, false);
 
-    CHECK_PARAM(!icon) {
-        return SDL_InvalidParamError("icon");
-    }
-
     SDL_DestroySurface(window->icon);
 
-    // Convert the icon into ARGB8888
-    window->icon = SDL_ConvertSurface(icon, SDL_PIXELFORMAT_ARGB8888);
-    if (!window->icon) {
-        return false;
+    if (icon) {
+        // Convert the icon and its alternate images into ARGB8888
+        window->icon = SDL_ConvertSurfaceImages(icon, SDL_PIXELFORMAT_ARGB8888);
+        if (!window->icon) {
+            return false;
+        }
+    } else {
+        window->icon = NULL;
     }
 
     if (!_this->SetWindowIcon) {
@@ -3302,8 +3320,8 @@ bool SDL_SetWindowAspectRatio(SDL_Window *window, float min_aspect, float max_as
     }
 
     // Ensure that window has the correct aspect ratio
-    int w = window->last_size_pending ? window->pending.w : window->floating.w;
-    int h = window->last_size_pending ? window->pending.h : window->floating.h;
+    int w = window->last_size_pending ? window->pending.w : window->windowed.w;
+    int h = window->last_size_pending ? window->pending.h : window->windowed.h;
     return SDL_SetWindowSize(window, w, h);
 }
 
@@ -3406,8 +3424,8 @@ bool SDL_SetWindowMinimumSize(SDL_Window *window, int min_w, int min_h)
     }
 
     // Ensure that window is not smaller than minimal size
-    int w = window->last_size_pending ? window->pending.w : window->floating.w;
-    int h = window->last_size_pending ? window->pending.h : window->floating.h;
+    int w = window->last_size_pending ? window->pending.w : window->windowed.w;
+    int h = window->last_size_pending ? window->pending.h : window->windowed.h;
     return SDL_SetWindowSize(window, w, h);
 }
 
@@ -3446,8 +3464,8 @@ bool SDL_SetWindowMaximumSize(SDL_Window *window, int max_w, int max_h)
     }
 
     // Ensure that window is not larger than maximal size
-    int w = window->last_size_pending ? window->pending.w : window->floating.w;
-    int h = window->last_size_pending ? window->pending.h : window->floating.h;
+    int w = window->last_size_pending ? window->pending.w : window->windowed.w;
+    int h = window->last_size_pending ? window->pending.h : window->windowed.h;
     return SDL_SetWindowSize(window, w, h);
 }
 
@@ -3489,7 +3507,7 @@ bool SDL_ShowWindow(SDL_Window *window)
     // Restore child windows
     for (child = window->first_child; child; child = child->next_sibling) {
         if (!child->restore_on_show && (child->flags & SDL_WINDOW_HIDDEN)) {
-            break;
+            continue;
         }
         SDL_ShowWindow(child);
         child->restore_on_show = false;
@@ -3510,7 +3528,7 @@ bool SDL_HideWindow(SDL_Window *window)
     // Hide all child windows
     for (child = window->first_child; child; child = child->next_sibling) {
         if (child->flags & SDL_WINDOW_HIDDEN) {
-            break;
+            continue;
         }
         SDL_HideWindow(child);
         child->restore_on_show = true;
@@ -3867,6 +3885,60 @@ float SDL_GetWindowOpacity(SDL_Window *window)
     return window->opacity;
 }
 
+bool SDL_IsMousePassthroughWindow(SDL_Window *window)
+{
+    if (window && (window->flags & SDL_WINDOW_MOUSE_PASSTHROUGH)) {
+        return true;
+    }
+    return false;
+}
+
+bool SDL_SetWindowMousePassthrough(SDL_Window *window, bool passthrough)
+{
+    CHECK_WINDOW_MAGIC(window, false);
+
+    const bool want = (passthrough != false); // normalize the flag.
+    const bool have = ((window->flags & SDL_WINDOW_MOUSE_PASSTHROUGH) != 0);
+    if (want == have) {
+        return true;
+    }
+
+    if (!_this->SetWindowMousePassthrough) {
+        return SDL_Unsupported();
+    }
+
+    // Set the window flag so the backends can update appropriately
+    if (want) {
+        window->flags |= SDL_WINDOW_MOUSE_PASSTHROUGH;
+    } else {
+        window->flags &= ~SDL_WINDOW_MOUSE_PASSTHROUGH;
+    }
+    if (!_this->SetWindowMousePassthrough(_this, window, want)) {
+        // Undo the flags we set above
+        if (want) {
+            window->flags &= ~SDL_WINDOW_MOUSE_PASSTHROUGH;
+        } else {
+            window->flags |= SDL_WINDOW_MOUSE_PASSTHROUGH;
+        }
+        return false;
+    }
+
+    // The window doesn't get mouse events anymore, so send the mouse leave event now.
+    // Automatic mouse capture stays until any held buttons are released.
+    if (want && SDL_GetMouseFocus() == window) {
+        SDL_SetMouseFocus(NULL);
+    }
+
+    // The mouse isn't grabbed or confined while mouse passthrough is enabled
+    if (window->flags & SDL_WINDOW_MOUSE_GRABBED) {
+        SDL_UpdateWindowGrab(window);
+    }
+    if (_this->SetWindowMouseRect && !SDL_RectEmpty(&window->mouse_rect)) {
+        _this->SetWindowMouseRect(_this, window);
+    }
+    return true;
+}
+
 bool SDL_SetWindowParent(SDL_Window *window, SDL_Window *parent)
 {
     CHECK_WINDOW_MAGIC(window, false);
@@ -4012,7 +4084,9 @@ void SDL_UpdateWindowGrab(SDL_Window *window)
     bool keyboard_grabbed, mouse_grabbed;
 
     if (window->flags & SDL_WINDOW_INPUT_FOCUS) {
-        if (SDL_GetMouse()->relative_mode || (window->flags & SDL_WINDOW_MOUSE_GRABBED)) {
+        if (SDL_IsMousePassthroughWindow(window)) {
+            mouse_grabbed = false;
+        } else if (SDL_GetMouse()->relative_mode || (window->flags & SDL_WINDOW_MOUSE_GRABBED)) {
             mouse_grabbed = true;
         } else {
             mouse_grabbed = false;
@@ -4371,6 +4445,10 @@ void SDL_OnWindowResized(SDL_Window *window)
         if (surface) {
             _this->UpdateWindowShape(_this, window, surface);
         }
+    }
+
+    if (SDL_WindowsCantLoseFocus() && window == SDL_GetMouseFocus()) {
+        SDL_ConstrainMouseToWindow(window);
     }
 }
 
@@ -6272,6 +6350,12 @@ bool SDL_ShowSimpleMessageBox(SDL_MessageBoxFlags flags, const char *title, cons
 #endif
 }
 
+// The mouse can't leave the window, e.g. a single fullscreen window on a console
+bool SDL_WindowsCantLoseFocus(void)
+{
+    return _this && (_this->device_caps & VIDEO_DEVICE_CAPS_WINDOWS_CANT_LOSE_FOCUS);
+}
+
 bool SDL_ShouldAllowTopmost(void)
 {
     return SDL_GetHintBoolean(SDL_HINT_WINDOW_ALLOW_TOPMOST, true);
@@ -6596,6 +6680,35 @@ void *SDL_Metal_GetLayer(SDL_MetalView view)
     } else {
         SDL_SetError("Metal is not supported.");
         return NULL;
+    }
+}
+
+bool SDL_WGPU_CreateSurface(SDL_Window *window, WGPUInstance instance, WGPUSurface *surface)
+{
+    CHECK_WINDOW_MAGIC(window, false);
+
+    if (!_this->WGPU_CreateSurface) {
+        SDL_Unsupported();
+        return false;
+    }
+
+    CHECK_PARAM(!instance) {
+        return SDL_InvalidParamError("instance");
+    }
+
+    CHECK_PARAM(!surface) {
+        return SDL_InvalidParamError("surface");
+    }
+
+    return _this->WGPU_CreateSurface(_this, window, instance, surface);
+}
+
+void SDL_WGPU_DestroySurface(WGPUSurface surface)
+{
+    if (_this && _this->WGPU_DestroySurface) {
+        _this->WGPU_DestroySurface(surface);
+    } else {
+        SDL_SetError("WebGPU is not supported.");
     }
 }
 
