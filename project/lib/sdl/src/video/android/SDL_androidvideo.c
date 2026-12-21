@@ -397,12 +397,28 @@ void Android_SendResize(SDL_Window *window)
             ANativeWindow_setBuffersGeometry(nw, scaled ? (int)(Android_SurfaceWidth * scale) : 0, scaled ? (int)(Android_SurfaceHeight * scale) : 0, ANativeWindow_getFormat(nw));
         }
 
+        // Before the resize, so the safe area matches the new size when the resize arrives
+        Android_ApplyWindowSafeAreaInsets(window);
+
         if (scaled) {
             SDL_SendWindowEvent(window, SDL_EVENT_WINDOW_RESIZED, (int)(Android_SurfaceWidth * scale), (int)(Android_SurfaceHeight * scale));
         } else {
             SDL_SendWindowEvent(window, SDL_EVENT_WINDOW_RESIZED, Android_SurfaceWidth, Android_SurfaceHeight);
         }
      }
+}
+
+// The insets come from Java in surface pixels; the window is smaller by the draw scale when it is in use
+void Android_ApplyWindowSafeAreaInsets(SDL_Window *window)
+{
+    const float scale = Android_GetDrawScale();
+    const float factor = Android_ShouldUseDrawScale(scale) ? scale : 1.0f;
+
+    SDL_SetWindowSafeAreaInsets(window,
+                                (int)SDL_ceilf(Android_SafeInsetLeft * factor),
+                                (int)SDL_ceilf(Android_SafeInsetRight * factor),
+                                (int)SDL_ceilf(Android_SafeInsetTop * factor),
+                                (int)SDL_ceilf(Android_SafeInsetBottom * factor));
 }
 
 void Android_SetWindowSafeAreaInsets(int left, int right, int top, int bottom)
@@ -413,7 +429,7 @@ void Android_SetWindowSafeAreaInsets(int left, int right, int top, int bottom)
     Android_SafeInsetBottom = bottom;
 
     if (Android_Window) {
-        SDL_SetWindowSafeAreaInsets(Android_Window, left, right, top, bottom);
+        Android_ApplyWindowSafeAreaInsets(Android_Window);
     }
 }
 

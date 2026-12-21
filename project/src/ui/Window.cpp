@@ -514,18 +514,27 @@ namespace lime
 
 	void Window::GetSafeArea(Rectangle *rect)
 	{
-		// In window coordinates, without notches, camera holes and system bars
+		// Without notches, camera holes and system bars. SDL gives it in window coordinates; it is
+		// returned in the units of GetWidth/GetHeight, which are pixels on iOS
 		SDL_Rect area = {0, 0, 0, 0};
+		int windowWidth = 0;
+		int windowHeight = 0;
+
+		SDL_GetWindowSize(sdlWindow, &windowWidth, &windowHeight);
 
 		if (!SDL_GetWindowSafeArea(sdlWindow, &area))
 		{
-			SDL_GetWindowSize(sdlWindow, &area.w, &area.h);
+			area.w = windowWidth;
+			area.h = windowHeight;
 		}
 
-		rect->x = area.x;
-		rect->y = area.y;
-		rect->width = area.w;
-		rect->height = area.h;
+		const double scaleX = windowWidth > 0 ? (double)GetWidth() / windowWidth : 1.0;
+		const double scaleY = windowHeight > 0 ? (double)GetHeight() / windowHeight : 1.0;
+
+		rect->x = area.x * scaleX;
+		rect->y = area.y * scaleY;
+		rect->width = area.w * scaleX;
+		rect->height = area.h * scaleY;
 	}
 
 	bool Window::GetTextInputEnabled()
