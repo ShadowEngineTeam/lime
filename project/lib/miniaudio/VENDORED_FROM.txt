@@ -1,4 +1,4 @@
-616a271125f93ba58eb38c351c5a4713e7bf6273 (FunkinCrew/miniaudio, vendored: miniaudio.h + extras/decoders/{libopus,libvorbis}
+724f5b21cca5d71fe17072db4e10a158dbdf45a1 (FunkinCrew/miniaudio, vendored: miniaudio.h + extras/decoders/{libopus,libvorbis}
                                           + extras/nodes/{bridge,reverb} + extras/backends/sdl3 without the examples)
 
 Local additions (NOT part of upstream miniaudio):
