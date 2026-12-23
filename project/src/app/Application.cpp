@@ -64,12 +64,6 @@ namespace lime
 	bool mainLoopStarted = false;
 #endif
 
-	SDL_SensorID accelerometerSensorID = -1;
-	SDL_Sensor *accelerometerSensor = nullptr;
-
-	SDL_SensorID gyroscopeSensorID = -1;
-	SDL_Sensor *gyroscopeSensor = nullptr;
-
 	Application::Application()
 	{
 #ifdef LIME_MINIAUDIO_WITH_SDL3
@@ -128,37 +122,6 @@ namespace lime
 		frameTime.previous = SDL_GetTicksNS();
 
 		active = false;
-
-		accelerometerSensorID = System::GetFirstAccelerometerSensorId();
-
-		if (accelerometerSensorID > 0)
-		{
-			accelerometerSensor = SDL_OpenSensor(accelerometerSensorID);
-		}
-
-		gyroscopeSensorID = System::GetFirstGyroscopeSensorId();
-
-		if (gyroscopeSensorID > 0)
-		{
-			gyroscopeSensor = SDL_OpenSensor(gyroscopeSensorID);
-		}
-	}
-
-	Application::~Application()
-	{
-		if (gyroscopeSensor)
-		{
-			SDL_CloseSensor(gyroscopeSensor);
-			gyroscopeSensor = nullptr;
-			gyroscopeSensorID = -1;
-		}
-
-		if (accelerometerSensor)
-		{
-			SDL_CloseSensor(accelerometerSensor);
-			accelerometerSensor = nullptr;
-			accelerometerSensorID = -1;
-		}
 	}
 
 	int Application::Alert(int type, const char *message, const char *title, const char **buttons, int count)
@@ -752,7 +715,6 @@ namespace lime
 		if (SensorEvent::callback)
 		{
 			SensorEvent sensorEvent;
-			sensorEvent.type = SDL_GetSensorTypeForID(event->sensor.which);
 			sensorEvent.id = event->sensor.which;
 			sensorEvent.x = event->sensor.data[0];
 			sensorEvent.y = event->sensor.data[1];

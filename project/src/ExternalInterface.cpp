@@ -34,6 +34,7 @@
 #include <system/CFFIPointer.h>
 #include <system/Clipboard.h>
 #include <system/JNI.h>
+#include <system/Sensor.h>
 #include <system/System.h>
 #include <text/Font.h>
 #include <ui/Cursor.h>
@@ -1278,12 +1279,6 @@ namespace lime
 		RenderEvent::eventObject = new AutoGCRoot(eventObject);
 	}
 
-	void lime_sensor_event_manager_register(value callback, value eventObject)
-	{
-		SensorEvent::callback = new AutoGCRoot(callback);
-		SensorEvent::eventObject = new AutoGCRoot(eventObject);
-	}
-
 	bool lime_system_get_allow_screen_timeout()
 	{
 		return System::GetAllowScreenTimeout();
@@ -1345,16 +1340,6 @@ namespace lime
 	int lime_system_get_num_displays()
 	{
 		return System::GetNumDisplays();
-	}
-
-	int lime_system_get_first_gyroscope_sensor_id()
-	{
-		return System::GetFirstGyroscopeSensorId();
-	}
-
-	int lime_system_get_first_accelerometer_sensor_id()
-	{
-		return System::GetFirstAccelerometerSensorId();
 	}
 
 	value lime_system_get_platform_label()
@@ -1499,6 +1484,39 @@ namespace lime
 		}
 
 		return alloc_null();
+	}
+
+	void lime_sensor_event_manager_register(value callback, value eventObject)
+	{
+		SensorEvent::callback = new AutoGCRoot(callback);
+		SensorEvent::eventObject = new AutoGCRoot(eventObject);
+	}
+
+	value lime_sensor_get_devices()
+	{
+		return Sensor::GetDevices();
+	}
+
+	bool lime_sensor_open(int id)
+	{
+		return Sensor::Open(id);
+	}
+
+	bool lime_sensor_close(int id)
+	{
+		return Sensor::Close(id);
+	}
+
+	value lime_sensor_get_device_name(int id)
+	{
+		const char *name = Sensor::GetDeviceName(id);
+
+		return name ? alloc_string(name) : alloc_null();
+	}
+
+	int lime_sensor_get_device_type(int id)
+	{
+		return Sensor::GetDeviceType(id);
 	}
 
 	void lime_text_event_manager_register(value callback, value eventObject)
@@ -2067,15 +2085,12 @@ namespace lime
 	DEFINE_PRIME2(lime_webp_decode_bytes);
 	DEFINE_PRIME2(lime_webp_decode_file);
 	DEFINE_PRIME2v(lime_render_event_manager_register);
-	DEFINE_PRIME2v(lime_sensor_event_manager_register);
 	DEFINE_PRIME0(lime_system_get_allow_screen_timeout);
 	DEFINE_PRIME0(lime_system_get_device_model);
 	DEFINE_PRIME0(lime_system_get_device_vendor);
 	DEFINE_PRIME3(lime_system_get_directory);
 	DEFINE_PRIME1(lime_system_get_display);
 	DEFINE_PRIME0(lime_system_get_num_displays);
-	DEFINE_PRIME0(lime_system_get_first_gyroscope_sensor_id);
-	DEFINE_PRIME0(lime_system_get_first_accelerometer_sensor_id);
 	DEFINE_PRIME0(lime_system_get_platform_label);
 	DEFINE_PRIME0(lime_system_get_platform_name);
 	DEFINE_PRIME0(lime_system_get_platform_version);
@@ -2090,6 +2105,12 @@ namespace lime
 	DEFINE_PRIME2v(lime_system_set_hint);
 	DEFINE_PRIME2(lime_system_set_windows_console_mode);
 	DEFINE_PRIME0(lime_system_get_preferred_locales);
+	DEFINE_PRIME2v(lime_sensor_event_manager_register);
+	DEFINE_PRIME0(lime_sensor_get_devices);
+	DEFINE_PRIME1(lime_sensor_open);
+	DEFINE_PRIME1(lime_sensor_close);
+	DEFINE_PRIME1(lime_sensor_get_device_name);
+	DEFINE_PRIME1(lime_sensor_get_device_type);
 	DEFINE_PRIME2v(lime_text_event_manager_register);
 	DEFINE_PRIME2v(lime_touch_event_manager_register);
 	DEFINE_PRIME5(lime_window_alert);
