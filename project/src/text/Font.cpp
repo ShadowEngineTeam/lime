@@ -156,7 +156,7 @@ namespace lime
 		return face->descender;
 	}
 
-	wchar_t *Font::GetFamilyName()
+	value Font::GetFamilyName()
 	{
 		std::lock_guard<std::recursive_mutex> lock (sharedMutex);
 
@@ -180,7 +180,9 @@ namespace lime
 						family_name = new wchar_t[len + 1];
 						mbstowcs(family_name, (const char *)sfnt_name.string, len);
 						family_name[len] = L'\0';
-						return family_name;
+						value result = alloc_wstring(family_name);
+						delete[] family_name;
+						return result;
 					}
 					else if ((sfnt_name.platform_id == TT_PLATFORM_MICROSOFT) && (sfnt_name.encoding_id == TT_MS_ID_UNICODE_CS))
 					{
@@ -193,13 +195,15 @@ namespace lime
 						}
 
 						family_name[len] = L'\0';
-						return family_name;
+						value result = alloc_wstring(family_name);
+						free(family_name);
+						return result;
 					}
 				}
 			}
 		}
 
-		return NULL;
+		return alloc_null();
 	}
 
 	int Font::GetGlyphIndex(const char *character)
@@ -216,7 +220,7 @@ namespace lime
 		return FT_Get_Char_Index(face, charCode);
 	}
 
-	void *Font::GetGlyphIndices(const char *characters)
+	value Font::GetGlyphIndices(const char *characters)
 	{
 		std::lock_guard<std::recursive_mutex> lock (sharedMutex);
 
@@ -235,7 +239,7 @@ namespace lime
 		return indices;
 	}
 
-	void *Font::GetGlyphMetrics(int index)
+	value Font::GetGlyphMetrics(int index)
 	{
 		std::lock_guard<std::recursive_mutex> lock (sharedMutex);
 
@@ -257,7 +261,7 @@ namespace lime
 		return alloc_null();
 	}
 
-	void *Font::GetKerning(int leftIndex, int rightIndex)
+	value Font::GetKerning(int leftIndex, int rightIndex)
 	{
 		std::lock_guard<std::recursive_mutex> lock (sharedMutex);
 
