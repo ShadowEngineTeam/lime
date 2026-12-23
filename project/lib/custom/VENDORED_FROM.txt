@@ -14,7 +14,7 @@ Differences from FunkinCrew/lime's project/lib/custom:
   is on for macOS and iOS. Emscripten has its own section: no threads, no HIDAPI and no
   processes.
 - sdl/wayland-protocols/: the client protocol sources for SDL's Wayland driver, generated with
-  wayland-scanner 1.24.0 (commit-timing-v1, fifo-v1 and presentation-time with 1.22.0). FunkinCrew/lime
-  builds them from sdl/wayland-generated-protocols instead.
+  wayland-scanner 1.24.0 (client-header and private-code) from sdl/wayland-protocols. Regenerate them when
+  an SDL update changes those. FunkinCrew/lime builds them from sdl/wayland-generated-protocols instead.
 - zlib/: zconf.h, zlib.h, zlib_name_mangling.h and gzread_mangle.h generated from zlib-ng
   (../zlib), which replaces madler/zlib.
