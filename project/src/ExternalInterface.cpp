@@ -676,24 +676,12 @@ namespace lime
 
 	value lime_gamepad_get_device_guid(int id)
 	{
-		char *guid = Gamepad::GetDeviceGUID(id);
-
-		if (guid)
-		{
-			value result = alloc_string(guid);
-			delete guid;
-			return result;
-		}
-		else
-		{
-			return alloc_null();
-		}
+		return Gamepad::GetDeviceGUID(id);
 	}
 
 	value lime_gamepad_get_device_name(int id)
 	{
-		const char *name = Gamepad::GetDeviceName(id);
-		return name ? alloc_string(name) : alloc_null();
+		return Gamepad::GetDeviceName(id);
 	}
 
 	int lime_gamepad_get_device_type(int id)
@@ -867,24 +855,12 @@ namespace lime
 
 	value lime_joystick_get_device_guid(int id)
 	{
-		char *guid = Joystick::GetDeviceGUID(id);
-
-		if (guid)
-		{
-			value result = alloc_string(guid);
-			delete guid;
-			return result;
-		}
-		else
-		{
-			return alloc_null();
-		}
+		return Joystick::GetDeviceGUID(id);
 	}
 
 	value lime_joystick_get_device_name(int id)
 	{
-		const char *name = Joystick::GetDeviceName(id);
-		return name ? alloc_string(name) : alloc_null();
+		return Joystick::GetDeviceName(id);
 	}
 
 	int lime_joystick_get_device_type(int id)
@@ -1502,9 +1478,7 @@ namespace lime
 
 	value lime_sensor_get_device_name(int id)
 	{
-		const char *name = Sensor::GetDeviceName(id);
-
-		return name ? alloc_string(name) : alloc_null();
+		return Sensor::GetDeviceName(id);
 	}
 
 	int lime_sensor_get_device_type(int id)
@@ -1952,9 +1926,7 @@ namespace lime
 
 	value lime_touch_get_device_name(int id)
 	{
-		const char *name = Touch::GetDeviceName(id);
-
-		return name ? alloc_string(name) : alloc_null();
+		return Touch::GetDeviceName(id);
 	}
 
 	int lime_touch_get_device_type(int id)
