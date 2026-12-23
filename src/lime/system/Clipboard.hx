@@ -114,7 +114,7 @@ class Clipboard
 		_text = null;
 
 		#if (lime_cffi && !macro)
-		_text = NativeCFFI.lime_clipboard_get_text();
+		_text = NativeCFFI.lime_clipboard_has_text() ? NativeCFFI.lime_clipboard_get_text() : null;
 		#end
 		__updated = true;
 
