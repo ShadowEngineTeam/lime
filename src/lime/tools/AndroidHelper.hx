@@ -55,7 +55,8 @@ class AndroidHelper
 		}
 		else
 		{
-			System.runCommand(projectDirectory, "gradlew", args);
+			// The explicit path also works if NoDefaultCurrentDirectoryInExePath is set
+			System.runCommand(projectDirectory, ".\\gradlew.bat", args);
 		}
 	}
 
