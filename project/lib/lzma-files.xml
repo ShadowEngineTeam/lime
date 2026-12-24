@@ -1,13 +1,40 @@
 <xml>
 
-    <files id="native-toolkit-lzma">
+	<files id="native-toolkit-lzma">
 
-        <file name="${NATIVE_TOOLKIT_PATH}/lzma/Alloc.c" />
-        <file name="${NATIVE_TOOLKIT_PATH}/lzma/LzFind.c" />
-        <file name="${NATIVE_TOOLKIT_PATH}/lzma/LzmaDec.c" />
-        <file name="${NATIVE_TOOLKIT_PATH}/lzma/LzmaEnc.c" />
-        <file name="${NATIVE_TOOLKIT_PATH}/lzma/LzmaLib.c" />
+		<!-- The browser may have no threads -->
+		<compilerflag value="-DZ7_ST" if="emscripten" />
 
-    </files>
+		<section if="HXCPP_M64 isMsvc" unless="HXCPP_ARM64 || HXCPP_MSVC_LLVM">
+
+			<compilerflag value="-DZ7_LZMA_DEC_OPT" />
+
+			<file name="${NATIVE_TOOLKIT_PATH}/lzma/LzmaDecOpt.asm">
+
+				<compilerflag value="-Dx64=1" />
+
+			</file>
+
+		</section>
+
+		<section if="HXCPP_ARM64" unless="isMsvc">
+
+			<compilerflag value="-DZ7_LZMA_DEC_OPT" />
+
+			<file name="${NATIVE_TOOLKIT_PATH}/lzma/LzmaDecOpt.S" />
+
+		</section>
+
+		<file name="${NATIVE_TOOLKIT_PATH}/lzma/Alloc.c" />
+		<file name="${NATIVE_TOOLKIT_PATH}/lzma/CpuArch.c" />
+		<file name="${NATIVE_TOOLKIT_PATH}/lzma/LzFind.c" />
+		<file name="${NATIVE_TOOLKIT_PATH}/lzma/LzFindMt.c" />
+		<file name="${NATIVE_TOOLKIT_PATH}/lzma/LzFindOpt.c" />
+		<file name="${NATIVE_TOOLKIT_PATH}/lzma/LzmaDec.c" />
+		<file name="${NATIVE_TOOLKIT_PATH}/lzma/LzmaEnc.c" />
+		<file name="${NATIVE_TOOLKIT_PATH}/lzma/LzmaLib.c" />
+		<file name="${NATIVE_TOOLKIT_PATH}/lzma/Threads.c" />
+
+	</files>
 
 </xml>
