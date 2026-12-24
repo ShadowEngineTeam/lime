@@ -44,6 +44,8 @@ namespace bgfx { namespace gl { extern uint32_t g_contextVersionLimit; } }
 
 #if defined(ANDROID)
 #include <android/native_window.h>
+#include <cstdlib>
+#include <unistd.h>
 #endif
 
 #if defined(IPHONE) || defined(HX_MACOS)
@@ -2904,6 +2906,12 @@ namespace lime
 
 		// Init bgfx with the config
 		__initialized = bgfx::init(init);
+
+#if defined(ANDROID)
+		// Looking for video decoders on Vulkan makes libmediandk.so crash in its own exit handler on
+		// Android 17. This one is newer, so it runs first and ends the process before that.
+		atexit([]() { _exit(0); });
+#endif
 
 		if (!__initialized)
 		{
