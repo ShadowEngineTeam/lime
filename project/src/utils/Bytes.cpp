@@ -1,3 +1,4 @@
+#include <string.h>
 #include <utils/Bytes.h>
 
 namespace lime
@@ -41,6 +42,10 @@ namespace lime
 				value fresh = alloc_raw_string(size);
 
 				b = (unsigned char *)val_string(fresh);
+
+				int previous = val_int(val_field(object, val_id("length")));
+
+				memcpy(b, val_string(bVal), previous < size ? previous : size);
 
 				alloc_field(object, val_id("b"), fresh);
 			}
