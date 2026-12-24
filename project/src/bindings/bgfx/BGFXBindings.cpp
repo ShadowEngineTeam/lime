@@ -2908,8 +2908,6 @@ namespace lime
 		__initialized = bgfx::init(init);
 
 #if defined(ANDROID)
-		// Looking for video decoders on Vulkan makes libmediandk.so crash in its own exit handler on
-		// Android 17. This one is newer, so it runs first and ends the process before that.
 		atexit([]() { _exit(0); });
 #endif
 
