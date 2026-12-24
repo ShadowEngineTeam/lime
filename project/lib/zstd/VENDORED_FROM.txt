@@ -1,0 +1,3 @@
+916e8e70b33317d469a41ee837e47317807815c8 (facebook/zstd v1.6.0, lib/) - FunkinCrew/lime has no zstd
+
+No local changes. Left out: lib/deprecated, lib/dictBuilder, lib/legacy and everything outside of lib.

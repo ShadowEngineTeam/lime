@@ -212,6 +212,8 @@ class NativeCFFI
 	private static final lime_animation_decoder_reset = Prime.load("lime", "lime_animation_decoder_reset", "ob");
 	private static final lime_zlib_compress = Prime.load("lime", "lime_zlib_compress", "oob");
 	private static final lime_zlib_decompress = Prime.load("lime", "lime_zlib_decompress", "oob");
+	private static final lime_zstd_compress = Prime.load("lime", "lime_zstd_compress", "oob");
+	private static final lime_zstd_decompress = Prime.load("lime", "lime_zstd_decompress", "oob");
 	private static final lime_touch_get_devices = Prime.load("lime", "lime_touch_get_devices", "o");
 	private static final lime_touch_get_device_name = Prime.load("lime", "lime_touch_get_device_name", "io");
 	private static final lime_touch_get_device_type = Prime.load("lime", "lime_touch_get_device_type", "ii");
@@ -416,6 +418,8 @@ class NativeCFFI
 	private static final lime_animation_decoder_reset = CFFI.load("lime", "lime_animation_decoder_reset", 1);
 	private static final lime_zlib_compress = CFFI.load("lime", "lime_zlib_compress", 2);
 	private static final lime_zlib_decompress = CFFI.load("lime", "lime_zlib_decompress", 2);
+	private static final lime_zstd_compress = CFFI.load("lime", "lime_zstd_compress", 2);
+	private static final lime_zstd_decompress = CFFI.load("lime", "lime_zstd_decompress", 2);
 	private static final lime_touch_get_devices = CFFI.load("lime", "lime_touch_get_devices", 0);
 	private static final lime_touch_get_device_name = CFFI.load("lime", "lime_touch_get_device_name", 1);
 	private static final lime_touch_get_device_type = CFFI.load("lime", "lime_touch_get_device_type", 1);

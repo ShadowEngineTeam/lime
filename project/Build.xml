@@ -31,6 +31,7 @@
 	<set name="LIME_SDL" value="1" />
 	<set name="LIME_SDL_IMAGE" value="1" if="LIME_SDL" />
 	<set name="LIME_ZLIB" value="1" />
+	<set name="LIME_ZSTD" value="1" />
 	<set name="LIME_BGFX" value="1" />
 
 	<set name="OUTPUT_DIR" value="../ndll" unless="OUTPUT_DIR" />
@@ -208,6 +209,15 @@
 
 		</section>
 
+		<section if="LIME_ZSTD">
+
+			<compilerflag value="-I${NATIVE_TOOLKIT_PATH}/zstd" />
+			<compilerflag value="-DLIME_ZSTD" />
+
+			<file name="src/utils/compress/Zstd.cpp" />
+
+		</section>
+
 		<compilerflag value="-Wno-conversion-null" if="mingw" />
 
 		<section>
@@ -285,6 +295,7 @@
 	<include name="lib/sdl-files.xml" />
 	<include name="lib/sdl_image-files.xml" />
 	<include name="lib/zlib-files.xml" />
+	<include name="lib/zstd-files.xml" />
 
 
 	<target id="lime" output="${LIBPREFIX}lime${DEBUGEXTRA}${LIBSUFFIX}" tool="linker" toolid="${STD_MODULE_LINK}">
@@ -338,6 +349,7 @@
 
 		<files id="native-toolkit-webm" if="LIME_WEBM" />
 		<files id="native-toolkit-zlib" if="LIME_ZLIB" />
+		<files id="native-toolkit-zstd" if="LIME_ZSTD" />
 
 		<section unless="static_link">
 

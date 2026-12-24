@@ -1,0 +1,41 @@
+<xml>
+
+	<files id="native-toolkit-zstd">
+
+		<section unless="HXCPP_ARM64 || HXCPP_ARMV7 || emscripten || isMsvc">
+
+			<file name="${NATIVE_TOOLKIT_PATH}/zstd/decompress/huf_decompress_amd64.S" />
+
+		</section>
+
+		<file name="${NATIVE_TOOLKIT_PATH}/zstd/common/debug.c" />
+		<file name="${NATIVE_TOOLKIT_PATH}/zstd/common/entropy_common.c" />
+		<file name="${NATIVE_TOOLKIT_PATH}/zstd/common/error_private.c" />
+		<file name="${NATIVE_TOOLKIT_PATH}/zstd/common/fse_decompress.c" />
+		<file name="${NATIVE_TOOLKIT_PATH}/zstd/common/pool.c" />
+		<file name="${NATIVE_TOOLKIT_PATH}/zstd/common/threading.c" />
+		<file name="${NATIVE_TOOLKIT_PATH}/zstd/common/xxhash.c" />
+		<file name="${NATIVE_TOOLKIT_PATH}/zstd/common/zstd_common.c" />
+
+		<file name="${NATIVE_TOOLKIT_PATH}/zstd/compress/fse_compress.c" />
+		<file name="${NATIVE_TOOLKIT_PATH}/zstd/compress/hist.c" />
+		<file name="${NATIVE_TOOLKIT_PATH}/zstd/compress/huf_compress.c" />
+		<file name="${NATIVE_TOOLKIT_PATH}/zstd/compress/zstd_compress.c" />
+		<file name="${NATIVE_TOOLKIT_PATH}/zstd/compress/zstd_compress_literals.c" />
+		<file name="${NATIVE_TOOLKIT_PATH}/zstd/compress/zstd_compress_sequences.c" />
+		<file name="${NATIVE_TOOLKIT_PATH}/zstd/compress/zstd_compress_superblock.c" />
+		<file name="${NATIVE_TOOLKIT_PATH}/zstd/compress/zstd_double_fast.c" />
+		<file name="${NATIVE_TOOLKIT_PATH}/zstd/compress/zstd_fast.c" />
+		<file name="${NATIVE_TOOLKIT_PATH}/zstd/compress/zstd_lazy.c" />
+		<file name="${NATIVE_TOOLKIT_PATH}/zstd/compress/zstd_ldm.c" />
+		<file name="${NATIVE_TOOLKIT_PATH}/zstd/compress/zstd_opt.c" />
+		<file name="${NATIVE_TOOLKIT_PATH}/zstd/compress/zstd_preSplit.c" />
+
+		<file name="${NATIVE_TOOLKIT_PATH}/zstd/decompress/huf_decompress.c" />
+		<file name="${NATIVE_TOOLKIT_PATH}/zstd/decompress/zstd_ddict.c" />
+		<file name="${NATIVE_TOOLKIT_PATH}/zstd/decompress/zstd_decompress.c" />
+		<file name="${NATIVE_TOOLKIT_PATH}/zstd/decompress/zstd_decompress_block.c" />
+
+	</files>
+
+</xml>

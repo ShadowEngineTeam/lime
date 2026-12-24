@@ -47,6 +47,7 @@
 #include <utils/Bytes.h>
 #include <utils/compress/LZMA.h>
 #include <utils/compress/Zlib.h>
+#include <utils/compress/Zstd.h>
 #include <utils/File.h>
 #include <utils/HaxeResource.h>
 
@@ -1836,6 +1837,24 @@ namespace lime
 		return Zlib::Decompress(ZLIB, &data, &result);
 	}
 
+	bool lime_zstd_compress(value buffer, value bytes)
+	{
+		Bytes data(buffer);
+
+		Bytes result(bytes);
+
+		return Zstd::Compress(&data, &result);
+	}
+
+	bool lime_zstd_decompress(value buffer, value bytes)
+	{
+		Bytes data(buffer);
+
+		Bytes result(bytes);
+
+		return Zstd::Decompress(&data, &result);
+	}
+
 	value lime_touch_get_devices()
 	{
 		return Touch::GetDevices();
@@ -2054,6 +2073,8 @@ namespace lime
 	DEFINE_PRIME1(lime_animation_decoder_reset);
 	DEFINE_PRIME2(lime_zlib_compress);
 	DEFINE_PRIME2(lime_zlib_decompress);
+	DEFINE_PRIME2(lime_zstd_compress);
+	DEFINE_PRIME2(lime_zstd_decompress);
 	DEFINE_PRIME0(lime_touch_get_devices);
 	DEFINE_PRIME1(lime_touch_get_device_name);
 	DEFINE_PRIME1(lime_touch_get_device_type);
