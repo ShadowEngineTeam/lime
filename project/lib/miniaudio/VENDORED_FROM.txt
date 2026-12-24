@@ -18,3 +18,6 @@ Local patches to miniaudio.h (re-apply when updating):
              instead of running them back to back and fast-forwarding the audio.
   Atomics:   ma_atomic_compare_and_swap_64 casts to an 8-byte aligned type for __atomic_compare_exchange_n,
              so 32-bit x86 keeps it inline instead of calling libatomic.
+
+Local patches to extras/decoders/libvorbis (re-apply when updating):
+  - ma_libvorbis_read_pcm_frames: check for the end before interleaving, ov_read_float() does not set the frames there
