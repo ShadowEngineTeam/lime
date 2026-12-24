@@ -236,7 +236,7 @@ class NativeCFFI
 	private static final lime_cffi_get_native_pointer = CFFI.load("lime", "lime_cffi_get_native_pointer", 1);
 	private static final lime_clipboard_event_manager_register = CFFI.load("lime", "lime_clipboard_event_manager_register", 2);
 	private static final lime_clipboard_get_text = CFFI.load("lime", "lime_clipboard_get_text", 0);
-	private static final lime_clipboard_has_text = CFFI.load("lime", "lime_clipboard_get_text", 0);
+	private static final lime_clipboard_has_text = CFFI.load("lime", "lime_clipboard_has_text", 0);
 	private static final lime_clipboard_set_text = CFFI.load("lime", "lime_clipboard_set_text", 1);
 	private static final lime_data_pointer_offset = CFFI.load("lime", "lime_data_pointer_offset", 2);
 	private static final lime_deflate_compress = CFFI.load("lime", "lime_deflate_compress", 2);
@@ -421,7 +421,7 @@ class NativeCFFI
 	#if (lime_cffi && !macro && android && cpp)
 	private static final lime_jni_call_member = Prime.load("lime", "lime_jni_call_member", "oooo");
 	private static final lime_jni_call_static = Prime.load("lime", "lime_jni_call_static", "ooo");
-	private static final lime_jni_create_field = Prime.load("lime", "lime_jni_create_field", "sssbo");
+	private static final lime_jni_create_field = Prime.load("lime", "lime_jni_create_field", "ooobo");
 	private static final lime_jni_create_method = Prime.load("lime", "lime_jni_create_method", "ooobbo");
 	private static final lime_jni_get_env = Prime.load("lime", "lime_jni_get_env", "d");
 	private static final lime_jni_get_member = Prime.load("lime", "lime_jni_get_member", "ooo");
@@ -1024,7 +1024,7 @@ class NativeCFFI
 	private static final lime_hb_blob_is_immutable = Prime.load("lime", "lime_hb_blob_is_immutable", "ob");
 	private static final lime_hb_blob_make_immutable = Prime.load("lime", "lime_hb_blob_make_immutable", "ov");
 	private static final lime_hb_buffer_add = Prime.load("lime", "lime_hb_buffer_add", "oiiv");
-	private static final lime_hb_buffer_add_string = Prime.load("lime", "lime_hb_buffer_add_string", "ooiiv");
+	private static final lime_hb_buffer_add_string = Prime.load("lime", "lime_hb_buffer_add_string", "osiiv");
 	private static final lime_hb_buffer_add_codepoints = Prime.load("lime", "lime_hb_buffer_add_codepoints", "odiiiv");
 	private static final lime_hb_buffer_add_utf8 = Prime.load("lime", "lime_hb_buffer_add_utf8", "ooiiv");
 	private static final lime_hb_buffer_add_utf16 = Prime.load("lime", "lime_hb_buffer_add_utf16", "odiiiv");

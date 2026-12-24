@@ -108,11 +108,17 @@ namespace lime
 		hb_buffer_add((hb_buffer_t *)val_data(buffer), (hb_codepoint_t)codepoint, cluster);
 	}
 
-	void lime_hb_buffer_add_string(value buffer, value text, int itemOffset, int itemLength)
+	void lime_hb_buffer_add_string(value buffer, HxString text, int itemOffset, int itemLength)
 	{
-		const char *str = val_string(text);
-		int length = itemLength >= 0 ? itemLength : (str ? (int)strlen(str) : 0);
-		hb_buffer_add_utf8((hb_buffer_t *)val_data(buffer), str, length, itemOffset, itemLength);
+		// OpenFL reads clusters as character positions, so UTF-16 text can't be passed as UTF-8
+		if (hxs_encoding(text) == hx::StringUtf16)
+		{
+			hb_buffer_add_utf16((hb_buffer_t *)val_data(buffer), (const uint16_t *)text.c_str(), text.length, itemOffset, itemLength);
+		}
+		else
+		{
+			hb_buffer_add_utf8((hb_buffer_t *)val_data(buffer), text.c_str(), text.length, itemOffset, itemLength);
+		}
 	}
 
 	void lime_hb_buffer_add_codepoints(value buffer, double text, int textLength, int itemOffset, int itemLength)
