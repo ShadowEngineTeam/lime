@@ -80,6 +80,8 @@ Local changes on top of that commit (keep them when re-vendoring):
   referenced directly, because the Android build targets API 26. Without them no hardware decoder is reported on 26 and 27.
 - src/video_mediacodec.cpp: adds vk::videoDecoderGetStatus, which renderer_vk.cpp calls but the MediaCodec decoder did
   not define (Android link error). It reports an empty status; the renderer sets `created`.
+- src/renderer_vk.cpp: TextureVK::create clears a video decoder's texture. It is drawn before the first picture is
+  decoded, and showed whatever its memory held.
 
 No longer a local change: ShaderGL::create patching the shader source in heap memory. ed522cb has the same fix
 upstream (b0dfc53a6, with bx::allocPtr), so the local version was dropped when re-vendoring.

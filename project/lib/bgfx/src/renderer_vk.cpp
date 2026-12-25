@@ -9650,6 +9650,7 @@ VK_DESTROY
 					, "VIDEO_DECODE_DST texture: bad VideoDecoderInit magic (0x%08x)."
 					, init->magic
 					);
+				clear(_commandBuffer, 0, UINT8_MAX, 0, UINT16_MAX);
 				m_videoDecoder = videoDecoderCreate(*init, s_renderVK, uint16_t(ti.width), uint16_t(ti.height) );
 				if (NULL == m_videoDecoder)
 				{
