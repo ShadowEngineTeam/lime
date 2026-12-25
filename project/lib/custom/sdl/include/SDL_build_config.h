@@ -601,8 +601,8 @@
 #define SDL_VIDEO_DRIVER_WAYLAND_DYNAMIC_LIBDECOR "libdecor-0.so.0"		 /**< Wayland client-side decorations library */
 #define HAVE_LIBDECOR_H 1
 #define SDL_LIBDECOR_VERSION_MAJOR 0
-#define SDL_LIBDECOR_VERSION_MINOR 2
-#define SDL_LIBDECOR_VERSION_PATCH 5
+#define SDL_LIBDECOR_VERSION_MINOR 1
+#define SDL_LIBDECOR_VERSION_PATCH 0
 #define SDL_VIDEO_DRIVER_WAYLAND_DYNAMIC_XKBCOMMON "libxkbcommon.so.0"	 /**< Wayland keymap library */
 
 /**
