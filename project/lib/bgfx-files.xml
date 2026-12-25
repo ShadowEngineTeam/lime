@@ -40,7 +40,7 @@
 				</section>
 
 				<compilerflag value="-I${NATIVE_TOOLKIT_PATH}/bgfx/include" />
-				<compilerflag value="-I${NATIVE_TOOLKIT_PATH}/sdl/include" if="macos || iphone" />
+				<compilerflag value="-I${NATIVE_TOOLKIT_PATH}/sdl/include" if="apple" />
 
 			</section>
 
@@ -127,7 +127,7 @@
 			<file name="${NATIVE_TOOLKIT_PATH}/bgfx/src/glcontext_egl.cpp" />
 			<file name="${NATIVE_TOOLKIT_PATH}/bgfx/src/glcontext_html5.cpp" />
 			<file name="${NATIVE_TOOLKIT_PATH}/bgfx/src/glcontext_wgl.cpp" />
-			<file name="${NATIVE_TOOLKIT_PATH}/bgfx/src/glcontext_sdl.cpp" if="macos || iphone" />
+			<file name="${NATIVE_TOOLKIT_PATH}/bgfx/src/glcontext_sdl.cpp" if="apple" />
 			<file name="${NATIVE_TOOLKIT_PATH}/bgfx/src/glcontext_gles.cpp" if="windows || linux">
 				<depend name="${NATIVE_TOOLKIT_PATH}/bgfx/src/renderer_gles.h" />
 				<depend name="${NATIVE_TOOLKIT_PATH}/bgfx/src/glcontext_egl.cpp" />
