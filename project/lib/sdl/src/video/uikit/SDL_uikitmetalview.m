@@ -68,9 +68,9 @@
     SDL_Window *window = [self getSDLWindow];
     UIScreen *screen = self.window.screen;
     if (window && (window->flags & SDL_WINDOW_HIGH_PIXEL_DENSITY) &&
-        screen && self.layer.contentsScale != screen.nativeScale) {
+        screen && self.layer.contentsScale != UIKit_GetPixelScale(screen)) {
         // The window may have moved to a screen with a different scale, e.g. on an iPhone Duo
-        self.layer.contentsScale = screen.nativeScale;
+        self.layer.contentsScale = UIKit_GetPixelScale(screen);
     }
 #endif
 
