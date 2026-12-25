@@ -28,6 +28,9 @@ Local changes on top of that commit (keep them when re-vendoring):
   creates the OpenGL ES renderer from it. bgfx builds renderer_gl.cpp as either OpenGL or OpenGL ES, so
   desktop otherwise has no OpenGL ES. Windows creates the context with WGL (WGL_EXT_create_context_es_profile
   on the vendor driver), Linux with EGL.
+- src/glcontext_sdl.h, src/glcontext_sdl.cpp (added), src/config.h, src/renderer_gl.h, src/renderer_gl.cpp: OpenGL
+  (4.1, then 3.3) on macOS and OpenGL ES 3.0 on iOS, which bgfx removed. The context is made through SDL, so the
+  window handle is an SDL_Window with SDL_WINDOW_OPENGL and bgfx has to run on the main thread.
 - bgfx-files.xml builds bgfx with BGFX_CONFIG_VIDEO=0, so src/video_*.cpp only build their stubs. Lime has
   no binding for bgfx's hardware video decoding.
 - src/dxgi.cpp: asking for BGFX_PCI_ID_SOFTWARE_RASTERIZER picks the Microsoft Basic Render Driver adapter

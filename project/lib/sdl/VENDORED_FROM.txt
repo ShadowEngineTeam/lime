@@ -27,7 +27,7 @@ Local changes on top of that commit (keep them when re-vendoring):
   include/SDL3/SDL_hints.h: SDL_HINT_ANDROID_RENDER_SCALE and SDL_HINT_IOS_RENDER_SCALE (0.1 to 1.0,
     a multiplier of the backing buffer size).
   src/video/uikit/SDL_uikitvideo.m/.h: UIKit_GetPixelScale multiplies the screen's native scale by the hint and the
-    hint callback updates open windows; SDL_uikitmetalview.m, SDL_uikitopengles.m and
+    hint callback updates open windows; SDL_uikitmetalview.m, SDL_uikitopengles.m, SDL_uikitopenglview.m and
     SDL_uikitwindow.m use it.
   src/video/android/SDL_androidvideo.c: Android_GetDrawScale takes the smaller of
     SDL_ANDROID_DRAW_SCALE (0.5 to 1.0) and SDL_HINT_ANDROID_RENDER_SCALE (0.1 to 1.0), and both hints

@@ -20,8 +20,8 @@
 #include <set>
 #include <shaderc/shaderc.h>
 
-// Desktop OpenGL only exists in the Windows and Linux builds of bgfx
-#if defined(HX_WINDOWS) || defined(HX_LINUX)
+// Desktop OpenGL only exists in the Windows, Linux and macOS builds of bgfx
+#if defined(HX_WINDOWS) || defined(HX_LINUX) || defined(HX_MACOS)
 namespace bgfx { namespace gl { extern uint32_t g_contextVersionLimit; } }
 #endif
 #include <mutex>
@@ -2774,6 +2774,12 @@ namespace lime
 
 #elif defined(IPHONE) || defined(HX_MACOS)
 
+		// bgfx makes its OpenGL context through SDL
+		if (SDL_GetWindowFlags(sdlWindow) & SDL_WINDOW_OPENGL)
+		{
+			return sdlWindow;
+		}
+
 		if (!mtlView)
 		{
 			mtlView = SDL_Metal_CreateView(sdlWindow);
@@ -2872,8 +2878,8 @@ namespace lime
 			return false;
 		}
 
-		// Sets the renderer to run on the main thread
-		if (SDL_GetHintBoolean("SDL_LIME_BGFX_NO_RENDER_THREAD", false))
+		// Sets the renderer to run on the main thread, the only one Apple allows an OpenGL view on
+		if (SDL_GetHintBoolean("SDL_LIME_BGFX_NO_RENDER_THREAD", false) || (SDL_GetWindowFlags(sdlWindow) & SDL_WINDOW_OPENGL))
 			bgfx::renderFrame();
 
 		// Setup bgfx init struct
@@ -2895,9 +2901,9 @@ namespace lime
 #endif
 		}
 
-#if defined(HX_WINDOWS) || defined(HX_LINUX)
-		// Desktop OpenGL asks for a 4.3 context and falls back to 3.3 when the driver has no 4.3.
-		// SDL_LIME_BGFX_OPENGL_VERSION=33 skips the 4.3 attempt, to test the fallback on a 4.3 machine
+#if defined(HX_WINDOWS) || defined(HX_LINUX) || defined(HX_MACOS)
+		// Desktop OpenGL asks for a 4.3 context (4.1 on macOS) and falls back to 3.3 when the driver has none.
+		// SDL_LIME_BGFX_OPENGL_VERSION=33 skips the first attempt, to test the fallback on a newer machine
 		if (rendererType == bgfx::RendererType::OpenGL)
 		{
 			const char *glVersion = SDL_GetHint("SDL_LIME_BGFX_OPENGL_VERSION");
@@ -3045,6 +3051,9 @@ namespace lime
 #if defined(IPHONE) || defined(HX_MACOS)
 	void BGFXBindings::SetMetalLayerComposited(bool composit)
 	{
+		if (!mtlView)
+			return;
+
 		uint32_t flags = __swapChainFlags;
 
 		if (composit)

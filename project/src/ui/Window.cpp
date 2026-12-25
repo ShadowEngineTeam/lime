@@ -126,7 +126,7 @@ namespace lime
 		if (flags & WINDOW_FLAG_ALWAYS_ON_TOP)
 			sdlWindowFlags |= SDL_WINDOW_ALWAYS_ON_TOP;
 
-		auto createWindow = [&](int windowFlags, bool externalContext) -> SDL_Window *
+		auto createWindow = [&](SDL_WindowFlags windowFlags, bool externalContext) -> SDL_Window *
 		{
 			SDL_PropertiesID props = SDL_CreateProperties();
 
@@ -223,7 +223,18 @@ namespace lime
 				fallbackLogged = true;
 			}
 
-			sdlWindow = createWindow(sdlWindowFlags, true);
+			SDL_WindowFlags windowFlags = sdlWindowFlags;
+			bool externalContext = true;
+
+#if defined(__APPLE__)
+			if (choice.rendererType == BGFXBindings::GetRendererType("opengl") || choice.rendererType == BGFXBindings::GetRendererType("opengles"))
+			{
+				windowFlags |= SDL_WINDOW_OPENGL;
+				externalContext = false;
+			}
+#endif
+
+			sdlWindow = createWindow(windowFlags, externalContext);
 
 			if (sdlWindow)
 			{

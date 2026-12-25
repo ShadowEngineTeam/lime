@@ -2414,6 +2414,11 @@ namespace bgfx { namespace gl
 			errorState = ErrorState::CreatedContext;
 			m_flip = true;
 
+#if BGFX_USE_SDL
+			// iOS has no framebuffer 0
+			m_backBufferFbo = m_msaaBackBufferFbo = m_glctx.m_fbo;
+#endif // BGFX_USE_SDL
+
 			m_vendor      = getGLString(GL_VENDOR);
 			m_renderer    = getGLString(GL_RENDERER);
 			bx::strCopy(g_deviceName, BX_COUNTOF(g_deviceName), m_renderer);
@@ -3215,6 +3220,7 @@ namespace bgfx { namespace gl
 					&& NULL != glQueryCounter
 					&& NULL != glGetQueryObjectiv
 					&& NULL != glGetQueryObjectui64v
+					&& !BX_ENABLED(BX_PLATFORM_OSX)
 					;
 
 				m_occlusionQuerySupport = true
