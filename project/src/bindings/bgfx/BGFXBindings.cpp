@@ -24,7 +24,6 @@
 #if defined(HX_WINDOWS) || defined(HX_LINUX)
 namespace bgfx { namespace gl { extern uint32_t g_contextVersionLimit; } }
 #endif
-#include <mutex>
 #if SHADERC_CONFIG_HAS_GLSLANG
 #include "HLSLSource.h"
 #endif
@@ -1339,7 +1338,6 @@ namespace lime
 	}
 
 	static thread_local std::string __lastShaderMessage;
-	static std::mutex shaderCompilerMutex;
 
 	HxString lime_bgfx_translate_hlsl(int type, HxString source)
 	{
@@ -1358,7 +1356,6 @@ namespace lime
 					BlockingScope() { gc_enter_blocking(); }
 					~BlockingScope() { gc_exit_blocking(); }
 				} blockingScope;
-				std::lock_guard<std::mutex> lock(shaderCompilerMutex);
 				glsl = translateHLSL(type == 0 ? EShLangVertex : EShLangFragment, text.c_str());
 			}
 			if (glsl.rfind("#version ", 0) == 0)
@@ -1492,11 +1489,13 @@ namespace lime
 
 		gc_enter_blocking();
 
-		bool compiled;
-		{
-			std::lock_guard<std::mutex> lock(shaderCompilerMutex);
-			compiled = bgfx::compileShader(varyingSource.c_str(), "", buf, srcLen, options, &sOut, &mOut);
-		}
+#if SHADERC_CONFIG_HAS_GLSLANG
+		// shaderc stops glslang after each shader, this keeps its tables of built-in functions for the next ones
+		static const bool glslangInitialized = glslang::InitializeProcess();
+		BX_UNUSED(glslangInitialized);
+#endif
+
+		bool compiled = bgfx::compileShader(varyingSource.c_str(), "", buf, srcLen, options, &sOut, &mOut);
 
 		gc_exit_blocking();
 
