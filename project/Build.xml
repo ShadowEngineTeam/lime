@@ -295,8 +295,7 @@
 		<flag value="-mfma" tag="avx2" unless="isMsvc" />
 		<flag value="-arch:AVX2" tag="avx2" if="isMsvc HXCPP_M64" />
 
-		<!-- Ubuntu's clang leaves NEON off for ARMv7 -->
-		<flag value="-mfpu=neon" if="HXCPP_ARMV7" unless="isMsvc" />
+		<flag value="-mfpu=neon" if="linux HXCPP_ARMV7" />
 	</compiler>
 
 	<include name="lib/bgfx-files.xml" />
