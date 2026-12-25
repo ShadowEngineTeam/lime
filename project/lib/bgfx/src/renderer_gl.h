@@ -25,10 +25,8 @@
 	|| BX_PLATFORM_WINDOWS                                       \
 	) )
 
-#define BGFX_USE_SDL (0 \
-	|| BX_PLATFORM_IOS  \
-	|| BX_PLATFORM_OSX  \
-	)
+#define BGFX_USE_EAGL BX_PLATFORM_IOS
+#define BGFX_USE_NSGL BX_PLATFORM_OSX
 
 #define BGFX_USE_GL_DYNAMIC_LIB (0 \
 	|| BX_PLATFORM_IOS             \
@@ -1254,8 +1252,10 @@ typedef double GLdouble;
 #	include "glcontext_html5.h"
 #elif BGFX_USE_WGL
 #	include "glcontext_wgl.h"
-#elif BGFX_USE_SDL
-#	include "glcontext_sdl.h"
+#elif BGFX_USE_EAGL
+#	include "glcontext_eagl.h"
+#elif BGFX_USE_NSGL
+#	include "glcontext_nsgl.h"
 #endif // BGFX_USE_*
 
 #ifndef GL_APIENTRY
@@ -1286,7 +1286,7 @@ namespace bgfx { namespace gl
 	extern uint32_t g_contextVersionLimit;
 
 	// Desktop OpenGL versions to try when creating the context, newest first (43 = 4.3). bgfx is built
-	// for 4.3 (macOS stops at 4.1) and falls back to 3.3 for drivers that stop there. OpenGL ES gets the one version it was
+	// for 4.3 and falls back to 3.3 for drivers that stop there. macOS stops at 4.1. OpenGL ES gets the one version it was
 	// built for. Returns how many versions were written to _versions (at most 2).
 	inline uint32_t getContextVersions(uint32_t* _versions)
 	{

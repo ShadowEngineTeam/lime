@@ -1,14 +1,11 @@
 /*
- * The OpenGL context on macOS and the OpenGL ES one on iOS, made through SDL. bgfx dropped its own
- * NSGL and EAGL contexts.
+ * The OpenGL context on macOS, see glcontext_nsgl.mm.
  */
 
-#ifndef BGFX_GLCONTEXT_SDL_H_HEADER_GUARD
-#define BGFX_GLCONTEXT_SDL_H_HEADER_GUARD
+#ifndef BGFX_GLCONTEXT_NSGL_H_HEADER_GUARD
+#define BGFX_GLCONTEXT_NSGL_H_HEADER_GUARD
 
-#if BGFX_USE_SDL
-
-struct SDL_Window;
+#if BGFX_USE_NSGL
 
 namespace bgfx { namespace gl
 {
@@ -16,7 +13,7 @@ namespace bgfx { namespace gl
 
 	struct GlContext
 	{
-		// The window handle is an SDL_Window made with SDL_WINDOW_OPENGL. Must be called on the main thread.
+		// The window handle is an NSWindow. AppKit only allows this on the main thread.
 		bool create(const SwapChain& _swapChain, uint32_t _reset);
 		void destroy();
 		void resize(const SwapChain& _swapChain, uint32_t _reset);
@@ -34,15 +31,12 @@ namespace bgfx { namespace gl
 			return NULL != m_context;
 		}
 
-		SDL_Window* m_window = NULL;
-		void* m_context = NULL;
-		// What SDL draws the window from: 0 on macOS, a framebuffer of its own on iOS
-		GLuint m_fbo = 0;
-		GLuint m_colorRbo = 0;
+		void* m_context = NULL; // NSOpenGLContext, retained
+		void* m_screen  = NULL; // NSScreen the context was last updated for, only compared
 		bool m_msaaContext = false;
 	};
 } /* namespace gl */ } // namespace bgfx
 
-#endif // BGFX_USE_SDL
+#endif // BGFX_USE_NSGL
 
-#endif // BGFX_GLCONTEXT_SDL_H_HEADER_GUARD
+#endif // BGFX_GLCONTEXT_NSGL_H_HEADER_GUARD

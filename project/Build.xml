@@ -296,6 +296,8 @@
 		<flag value="-arch:AVX2" tag="avx2" if="isMsvc HXCPP_M64" />
 
 		<flag value="-mfpu=neon" if="linux HXCPP_ARMV7" />
+
+		<flag value="-fobjc-arc" tag="arc" if="apple" />
 	</compiler>
 
 	<include name="lib/bgfx-files.xml" />

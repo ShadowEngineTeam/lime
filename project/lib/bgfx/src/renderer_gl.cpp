@@ -2414,10 +2414,10 @@ namespace bgfx { namespace gl
 			errorState = ErrorState::CreatedContext;
 			m_flip = true;
 
-#if BGFX_USE_SDL
+#if BGFX_USE_EAGL
 			// iOS has no framebuffer 0
 			m_backBufferFbo = m_msaaBackBufferFbo = m_glctx.m_fbo;
-#endif // BGFX_USE_SDL
+#endif // BGFX_USE_EAGL
 
 			m_vendor      = getGLString(GL_VENDOR);
 			m_renderer    = getGLString(GL_RENDERER);

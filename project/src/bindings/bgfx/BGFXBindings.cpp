@@ -1627,6 +1627,7 @@ namespace lime
 
 #if defined(IPHONE) || defined(HX_MACOS)
 	SDL_MetalView mtlView = NULL;
+	static bool usesAppleGL = false;
 
 	static void configureMetalLayer(bool vsync)
 	{
@@ -2774,10 +2775,14 @@ namespace lime
 
 #elif defined(IPHONE) || defined(HX_MACOS)
 
-		// bgfx makes its OpenGL context through SDL
-		if (SDL_GetWindowFlags(sdlWindow) & SDL_WINDOW_OPENGL)
+		// OpenGL draws to the window itself, only Metal needs a layer
+		if (usesAppleGL)
 		{
-			return sdlWindow;
+#if defined(IPHONE)
+			return SDL_GetPointerProperty(props, SDL_PROP_WINDOW_UIKIT_WINDOW_POINTER, NULL);
+#else
+			return SDL_GetPointerProperty(props, SDL_PROP_WINDOW_COCOA_WINDOW_POINTER, NULL);
+#endif
 		}
 
 		if (!mtlView)
@@ -2878,8 +2883,16 @@ namespace lime
 			return false;
 		}
 
-		// Sets the renderer to run on the main thread, the only one Apple allows an OpenGL view on
-		if (SDL_GetHintBoolean("SDL_LIME_BGFX_NO_RENDER_THREAD", false) || (SDL_GetWindowFlags(sdlWindow) & SDL_WINDOW_OPENGL))
+		bool noRenderThread = SDL_GetHintBoolean("SDL_LIME_BGFX_NO_RENDER_THREAD", false);
+
+#if defined(IPHONE) || defined(HX_MACOS)
+		// Apple only allows an OpenGL view on the main thread
+		usesAppleGL = rendererType == bgfx::RendererType::OpenGL || rendererType == bgfx::RendererType::OpenGLES;
+		noRenderThread = noRenderThread || usesAppleGL;
+#endif
+
+		// Sets the renderer to run on the main thread
+		if (noRenderThread)
 			bgfx::renderFrame();
 
 		// Setup bgfx init struct
