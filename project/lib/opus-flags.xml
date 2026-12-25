@@ -1,0 +1,38 @@
+<xml>
+
+	<compilerflag value="-I${NATIVE_TOOLKIT_PATH}/opus" />
+	<compilerflag value="-I${NATIVE_TOOLKIT_PATH}/opus/celt" />
+	<compilerflag value="-I${NATIVE_TOOLKIT_PATH}/opus/silk" />
+	<compilerflag value="-I${NATIVE_TOOLKIT_PATH}/opus/silk/float" />
+	<compilerflag value="-I${NATIVE_TOOLKIT_PATH}/opus/include" />
+
+	<compilerflag value="-DOPUS_BUILD" />
+	<compilerflag value="-DUSE_ALLOCA" />
+	<compilerflag value="-DHAVE_LRINTF" />
+
+	<section>
+
+		<section if="isMsvc">
+
+			<compilerflag value="/wd4477" />
+			<compilerflag value="/wd4133" />
+
+		</section>
+
+	</section>
+
+	<section unless="HXCPP_ARM64 || HXCPP_ARMV7 || iphone || emscripten">
+
+		<compilerflag value="-DOPUS_HAVE_RTCD" />
+		<compilerflag value="-DCPU_INFO_BY_C" />
+		<compilerflag value="-DOPUS_X86_MAY_HAVE_SSE" />
+		<compilerflag value="-DOPUS_X86_MAY_HAVE_SSE2" />
+		<compilerflag value="-DOPUS_X86_MAY_HAVE_SSE4_1" />
+		<compilerflag value="-DOPUS_X86_MAY_HAVE_AVX2" />
+		<compilerflag value="-DOPUS_X86_PRESUME_SSE" />
+		<compilerflag value="-DOPUS_X86_PRESUME_SSE2" />
+		<compilerflag value="-msse2" unless="isMsvc" />
+
+	</section>
+
+</xml>

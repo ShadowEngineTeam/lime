@@ -1,0 +1,78 @@
+<xml>
+
+	<compilerflag value="-I${NATIVE_TOOLKIT_PATH}/custom/zlib" />
+	<compilerflag value="-I${NATIVE_TOOLKIT_PATH}/zlib" />
+
+	<compilerflag value="-DZLIB_COMPAT" />
+	<compilerflag value="-DWITH_GZFILEOP" />
+	<compilerflag value="-DWITH_OPTIM" />
+
+	<!-- hxcpp links its own zlib-ng into the same binary -->
+	<section if="emscripten">
+
+		<compilerflag value="-Dalloc_deflate=lime_alloc_deflate" />
+		<compilerflag value="-Dalloc_inflate=lime_alloc_inflate" />
+		<compilerflag value="-Dfree_inflate=lime_free_inflate" />
+		<compilerflag value="-Dcrc32_small=lime_crc32_small" />
+		<compilerflag value="-Dzng_alloc_aligned=lime_zng_alloc_aligned" />
+		<compilerflag value="-Dzng_free_aligned=lime_zng_free_aligned" />
+
+	</section>
+
+	<section unless="isMsvc">
+
+		<compilerflag value="-DHAVE_UNISTD_H" />
+		<compilerflag value="-DHAVE_CPUID_GNU" unless="HXCPP_ARMV7 || HXCPP_ARM64" />
+		<compilerflag value="-DHAVE_ATTRIBUTE_ALIGNED" />
+		<compilerflag value="-DHAVE_BUILTIN_ASSUME_ALIGNED" />
+		<compilerflag value="-DHAVE_VISIBILITY_HIDDEN" />
+
+	</section>
+
+	<section if="isMsvc">
+
+		<compilerflag value="-D_CRT_SECURE_NO_DEPRECATE" />
+		<compilerflag value="-D_CRT_NONSTDC_NO_DEPRECATE" />
+
+		<section unless="HXCPP_ARM64">
+
+			<compilerflag value="-DHAVE_CPUID_MS"  />
+			<compilerflag value="-D__SSE__=1" />
+			<compilerflag value="-D__SSE2__=1" />
+
+		</section>
+
+	</section>
+
+	<section unless="HXCPP_ARM64 || HXCPP_ARMV7 || emscripten">
+
+		<compilerflag value="-DX86_FEATURES" />
+		<compilerflag value="-DX86_HAVE_XSAVE_INTRIN" unless="isMsvc" />
+		<compilerflag value="-DX86_SSE2" />
+		<compilerflag value="-DX86_SSSE3" />
+		<compilerflag value="-DX86_SSE41" />
+		<compilerflag value="-DX86_SSE42" />
+		<compilerflag value="-DX86_PCLMULQDQ_CRC" />
+		<compilerflag value="-DX86_AVX2" />
+
+	</section>
+
+	<section if="HXCPP_ARM64 || HXCPP_ARMV7">
+
+		<compilerflag value="-DARM_FEATURES" />
+		<compilerflag value="-DARM_NEON" />
+		<compilerflag value="-DARM_NEON_HASLD4" />
+
+		<section if="HXCPP_ARM64">
+
+			<compilerflag value="-DARM_CRC32" />
+			<compilerflag value="-DARM_CRC32_INTRIN" unless="isMsvc" />
+			<compilerflag value="-DHAVE_ARM_ACLE_H" unless="isMsvc" />
+			<compilerflag value="-DARM_NEON_DOTPROD" />
+			<compilerflag value="-DARM_PMULL_EOR3" />
+
+		</section>
+
+	</section>
+
+</xml>

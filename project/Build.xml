@@ -336,6 +336,14 @@
 		<files id="native-toolkit-ogg" if="LIME_OGG" />
 		<files id="native-toolkit-opusfile" if="LIME_OPUS" />
 		<files id="native-toolkit-opus" if="LIME_OPUS" />
+
+		<section if="LIME_OPUS" unless="HXCPP_ARM64 || HXCPP_ARMV7 || iphone || emscripten">
+
+			<files id="native-toolkit-opus-sse41" />
+			<files id="native-toolkit-opus-avx2" />
+
+		</section>
+
 		<files id="native-toolkit-pixman" if="LIME_PIXMAN" />
 		<files id="native-toolkit-sdl" if="LIME_SDL" />
 
@@ -349,6 +357,18 @@
 
 		<files id="native-toolkit-webm" if="LIME_WEBM" />
 		<files id="native-toolkit-zlib" if="LIME_ZLIB" />
+
+		<section if="LIME_ZLIB" unless="HXCPP_ARM64 || HXCPP_ARMV7 || emscripten">
+
+			<files id="native-toolkit-zlib-sse2" />
+			<files id="native-toolkit-zlib-ssse3" />
+			<files id="native-toolkit-zlib-sse41" />
+			<files id="native-toolkit-zlib-sse42" />
+			<files id="native-toolkit-zlib-pclmul" />
+			<files id="native-toolkit-zlib-avx2" />
+
+		</section>
+
 		<files id="native-toolkit-zstd" if="LIME_ZSTD" />
 
 		<section unless="static_link">
