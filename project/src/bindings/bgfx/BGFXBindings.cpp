@@ -1663,17 +1663,24 @@ namespace lime
 
 	static void *getNativeDisplayHandle(SDL_Window *sdlWindow);
 
-	static bgfx::SwapChain valToSwapChain(value object, value window)
+	static bgfx::SwapChain valToSwapChain(value object)
 	{
 		bgfx::SwapChain swapChain;
 
 		// Don't bother with having NWHs and NDTs on lime
 		// get it from the lime window instead
+		value window = val_field(object, val_id("window"));
+
 		if (!val_is_null(window))
 		{
-			SDL_Window *sdlWindow = ((Window *)val_data(window))->sdlWindow;
-			swapChain.nwh = getNativeWindowHandle(sdlWindow);
-			swapChain.ndt = getNativeDisplayHandle(sdlWindow);
+			value handle = val_field(val_field(window, val_id("__backend")), val_id("handle"));
+
+			if (!val_is_null(handle))
+			{
+				SDL_Window *sdlWindow = ((Window *)val_data(handle))->sdlWindow;
+				swapChain.nwh = getNativeWindowHandle(sdlWindow);
+				swapChain.ndt = getNativeDisplayHandle(sdlWindow);
+			}
 		}
 
 		swapChain.width = (uint32_t)valFieldToInt(object, "width", 0);
@@ -1706,12 +1713,12 @@ namespace lime
 		return swapChain;
 	}
 
-	void lime_bgfx_reset(int flags, value swapChain, value window)
+	void lime_bgfx_reset(int flags, value swapChain)
 	{
 		__resetFlags = (uint32_t)flags;
 
 		if (!val_is_null(swapChain))
-			__swapChain = valToSwapChain(swapChain, window);
+			__swapChain = valToSwapChain(swapChain);
 
 #if defined(ANDROID)
 		if (!androidNativeWindowValid(BGFXBindings::defaultWindow))
@@ -1983,6 +1990,16 @@ namespace lime
 		}
 
 		return frameBufferHandleToVal(fbh);
+	}
+
+	value lime_bgfx_create_frame_buffer_from_swap_chain(value swapChain)
+	{
+		return frameBufferHandleToVal(bgfx::createFrameBuffer(valToSwapChain(swapChain)));
+	}
+
+	void lime_bgfx_update_swap_chain(value framebuffer, value swapChain)
+	{
+		bgfx::updateSwapChain(*(bgfx::FrameBufferHandle *)val_data(framebuffer), valToSwapChain(swapChain));
 	}
 
 	bool lime_bgfx_is_frame_buffer_valid(value attachments)
@@ -2493,7 +2510,7 @@ namespace lime
 	DEFINE_PRIME7(lime_bgfx_compile_shader_file);
 	DEFINE_PRIME0(lime_bgfx_get_last_shader_message);
 	DEFINE_PRIME2(lime_bgfx_translate_hlsl);
-	DEFINE_PRIME3v(lime_bgfx_reset);
+	DEFINE_PRIME2v(lime_bgfx_reset);
 	DEFINE_PRIME3(lime_bgfx_create_uniform);
 	DEFINE_PRIME4(lime_bgfx_create_uniform_freq);
 	DEFINE_PRIME3v(lime_bgfx_set_uniform);
@@ -2518,6 +2535,8 @@ namespace lime
 	DEFINE_PRIME3(lime_bgfx_create_frame_buffer_scaled);
 	DEFINE_PRIME2(lime_bgfx_create_frame_buffer_from_textures);
 	DEFINE_PRIME2(lime_bgfx_create_frame_buffer_from_attachments);
+	DEFINE_PRIME1(lime_bgfx_create_frame_buffer_from_swap_chain);
+	DEFINE_PRIME2v(lime_bgfx_update_swap_chain);
 	DEFINE_PRIME1(lime_bgfx_is_frame_buffer_valid);
 	DEFINE_PRIME2(lime_bgfx_get_texture);
 	DEFINE_PRIME2v(lime_bgfx_set_view_frame_buffer);
@@ -2862,6 +2881,10 @@ namespace lime
 
 	bool BGFXBindings::Init(SDL_Window *sdlWindow, int rendererType, bool software)
 	{
+		// Another window started it, this one draws through a swap chain of its own
+		if (__initialized)
+			return true;
+
 		if (rendererType < 0 || rendererType >= bgfx::RendererType::Count)
 		{
 			return false;

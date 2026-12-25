@@ -266,7 +266,12 @@ namespace lime
 		// Before the window goes: bgfx still presents to it
 		if (bgfxRenderer)
 		{
-			BGFXBindings::Shutdown();
+			if (BGFXBindings::defaultWindow == sdlWindow)
+			{
+				BGFXBindings::Shutdown();
+				BGFXBindings::defaultWindow = NULL;
+			}
+
 			bgfxRenderer = false;
 		}
 
@@ -362,7 +367,12 @@ namespace lime
 	{
 		if (bgfxRenderer)
 		{
-			BGFXBindings::Shutdown();
+			if (BGFXBindings::defaultWindow == sdlWindow)
+			{
+				BGFXBindings::Shutdown();
+				BGFXBindings::defaultWindow = NULL;
+			}
+
 			bgfxRenderer = false;
 		}
 
