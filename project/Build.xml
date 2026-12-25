@@ -283,7 +283,7 @@
 	<!-- Only the files with the tag may use these, as they are chosen for the CPU at run time -->
 	<compiler>
 		<flag value="-msse2" tag="sse2" unless="isMsvc" />
-		<flag value="-mxsave" tag="sse2" unless="isMsvc" />
+		<flag value="-mxsave" tag="sse2" unless="isMsvc || emscripten" />
 		<flag value="-mssse3" tag="ssse3" unless="isMsvc" />
 		<flag value="-msse4.1" tag="sse41" unless="isMsvc" />
 		<flag value="-msse4.2" tag="sse42" unless="isMsvc" />

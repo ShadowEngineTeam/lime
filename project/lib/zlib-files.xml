@@ -46,6 +46,16 @@
 
 		</section>
 
+		<section if="emscripten">
+
+			<compilerflag value="-DDISABLE_RUNTIME_CPU_DETECTION" />
+			<compilerflag value="-DX86_FEATURES" />
+			<compilerflag value="-DX86_SSE2" />
+			<compilerflag value="-DX86_SSE41" />
+			<compilerflag value="-msse4.1" />
+
+		</section>
+
 		<section unless="HXCPP_ARM64 || HXCPP_ARMV7 || emscripten">
 
 			<compilerflag value="-DX86_FEATURES" />
@@ -100,7 +110,7 @@
 		<file name="${NATIVE_TOOLKIT_PATH}/zlib/gzlib.c" />
 		<file name="${NATIVE_TOOLKIT_PATH}/zlib/gzread.c" />
 		<file name="${NATIVE_TOOLKIT_PATH}/zlib/gzwrite.c" />
-		<file name="${NATIVE_TOOLKIT_PATH}/zlib/cpu_features.c" />
+		<file name="${NATIVE_TOOLKIT_PATH}/zlib/cpu_features.c" unless="emscripten" />
 
 		<section>
 
@@ -113,22 +123,22 @@
 
 		</section>
 
-		<section unless="HXCPP_ARM64 || HXCPP_ARMV7 || emscripten">
+		<section unless="HXCPP_ARM64 || HXCPP_ARMV7">
 
-			<file name="${NATIVE_TOOLKIT_PATH}/zlib/arch/x86/x86_features.c" tag="sse2" />
+			<file name="${NATIVE_TOOLKIT_PATH}/zlib/arch/x86/x86_features.c" tag="sse2" unless="emscripten" />
 			<file name="${NATIVE_TOOLKIT_PATH}/zlib/arch/x86/chunkset_sse2.c" tag="sse2" />
 			<file name="${NATIVE_TOOLKIT_PATH}/zlib/arch/x86/compare256_sse2.c" tag="sse2" />
 			<file name="${NATIVE_TOOLKIT_PATH}/zlib/arch/x86/crc32_chorba_sse2.c" tag="sse2" />
 			<file name="${NATIVE_TOOLKIT_PATH}/zlib/arch/x86/slide_hash_sse2.c" tag="sse2" />
-			<file name="${NATIVE_TOOLKIT_PATH}/zlib/arch/x86/adler32_ssse3.c" tag="ssse3" />
-			<file name="${NATIVE_TOOLKIT_PATH}/zlib/arch/x86/chunkset_ssse3.c" tag="ssse3" />
+			<file name="${NATIVE_TOOLKIT_PATH}/zlib/arch/x86/adler32_ssse3.c" tag="ssse3" unless="emscripten" />
+			<file name="${NATIVE_TOOLKIT_PATH}/zlib/arch/x86/chunkset_ssse3.c" tag="ssse3" unless="emscripten" />
 			<file name="${NATIVE_TOOLKIT_PATH}/zlib/arch/x86/crc32_chorba_sse41.c" tag="sse41" />
-			<file name="${NATIVE_TOOLKIT_PATH}/zlib/arch/x86/adler32_sse42.c" tag="sse42" />
-			<file name="${NATIVE_TOOLKIT_PATH}/zlib/arch/x86/crc32_pclmulqdq.c" tag="pclmul" />
-			<file name="${NATIVE_TOOLKIT_PATH}/zlib/arch/x86/adler32_avx2.c" tag="avx2" />
-			<file name="${NATIVE_TOOLKIT_PATH}/zlib/arch/x86/chunkset_avx2.c" tag="avx2" />
-			<file name="${NATIVE_TOOLKIT_PATH}/zlib/arch/x86/compare256_avx2.c" tag="avx2" />
-			<file name="${NATIVE_TOOLKIT_PATH}/zlib/arch/x86/slide_hash_avx2.c" tag="avx2" />
+			<file name="${NATIVE_TOOLKIT_PATH}/zlib/arch/x86/adler32_sse42.c" tag="sse42" unless="emscripten" />
+			<file name="${NATIVE_TOOLKIT_PATH}/zlib/arch/x86/crc32_pclmulqdq.c" tag="pclmul" unless="emscripten" />
+			<file name="${NATIVE_TOOLKIT_PATH}/zlib/arch/x86/adler32_avx2.c" tag="avx2" unless="emscripten" />
+			<file name="${NATIVE_TOOLKIT_PATH}/zlib/arch/x86/chunkset_avx2.c" tag="avx2" unless="emscripten" />
+			<file name="${NATIVE_TOOLKIT_PATH}/zlib/arch/x86/compare256_avx2.c" tag="avx2" unless="emscripten" />
+			<file name="${NATIVE_TOOLKIT_PATH}/zlib/arch/x86/slide_hash_avx2.c" tag="avx2" unless="emscripten" />
 
 		</section>
 

@@ -12,6 +12,8 @@
 		<compilerflag value="-I${NATIVE_TOOLKIT_PATH}/pixman/pixman" />
 		<compilerflag value="-DHAVE_CONFIG_H" />
 		<compilerflag value="-DPIXMAN_NO_TLS" if="windows" />
+		<!-- pixman-ssse3.c includes mmintrin.h, which Emscripten has not, but uses nothing of it -->
+		<compilerflag value="-D__MMINTRIN_H" if="emscripten" />
 
 		<compilerflag value="-DUSE_ARM_NEON=1" if="PIXMAN_ARM_NEON" />
 		<compilerflag value="-DUSE_ARM_A64_NEON=1" if="PIXMAN_ARM_A64_NEON" />
@@ -21,9 +23,9 @@
 
 		<compilerflag value="-mmmx" if="linux || mac || mingw" unless="HXCPP_ARMV7 || HXCPP_ARM64" />
 		<compilerflag value="-msse" if="linux || mac || mingw" unless="HXCPP_ARMV7 || HXCPP_ARM64" />
-		<compilerflag value="-msse2" if="linux || mac || mingw" unless="HXCPP_ARMV7 || HXCPP_ARM64" />
-		<compilerflag value="-msse3" if="linux || mac || mingw" unless="HXCPP_ARMV7 || HXCPP_ARM64" />
-		<compilerflag value="-mssse3" if="linux || mac || mingw" unless="HXCPP_ARMV7 || HXCPP_ARM64" />
+		<compilerflag value="-msse2" if="linux || mac || mingw || emscripten" unless="HXCPP_ARMV7 || HXCPP_ARM64" />
+		<compilerflag value="-msse3" if="linux || mac || mingw || emscripten" unless="HXCPP_ARMV7 || HXCPP_ARM64" />
+		<compilerflag value="-mssse3" if="linux || mac || mingw || emscripten" unless="HXCPP_ARMV7 || HXCPP_ARM64" />
 		<!--
 		<compilerflag value="-march=armv7-a" if="linux HXCPP_ARMV7 PIXMAN_ARM_NEON" />
 		<compilerflag value="-mfpu=neon" if="linux HXCPP_ARMV7 PIXMAN_ARM_NEON" />
@@ -73,12 +75,13 @@
 		<file name="${NATIVE_TOOLKIT_PATH}/pixman/pixman/pixman-region32.c" />
 		<file name="${NATIVE_TOOLKIT_PATH}/pixman/pixman/pixman-region64f.c" />
 		<file name="${NATIVE_TOOLKIT_PATH}/pixman/pixman/pixman-solid-fill.c" />
-		<file name="${NATIVE_TOOLKIT_PATH}/pixman/pixman/pixman-sse2.c" if="windows || mac || linux" unless="HXCPP_ARMV7 || HXCPP_ARM64" />
-		<file name="${NATIVE_TOOLKIT_PATH}/pixman/pixman/pixman-ssse3.c" if="windows || mac || linux" unless="HXCPP_ARMV7 || HXCPP_ARM64" />
+		<file name="${NATIVE_TOOLKIT_PATH}/pixman/pixman/pixman-sse2.c" if="windows || mac || linux || emscripten" unless="HXCPP_ARMV7 || HXCPP_ARM64" />
+		<file name="${NATIVE_TOOLKIT_PATH}/pixman/pixman/pixman-ssse3.c" if="windows || mac || linux || emscripten" unless="HXCPP_ARMV7 || HXCPP_ARM64" />
 		<file name="${NATIVE_TOOLKIT_PATH}/pixman/pixman/pixman-timer.c" />
 		<file name="${NATIVE_TOOLKIT_PATH}/pixman/pixman/pixman-trap.c" />
 		<file name="${NATIVE_TOOLKIT_PATH}/pixman/pixman/pixman-utils.c" />
-		<file name="${NATIVE_TOOLKIT_PATH}/pixman/pixman/pixman-x86.c" />
+		<file name="${NATIVE_TOOLKIT_PATH}/pixman/pixman/pixman-x86.c" unless="emscripten" />
+		<file name="${NATIVE_TOOLKIT_PATH}/custom/pixman/pixman-wasm.c" if="emscripten" />
 		<file name="${NATIVE_TOOLKIT_PATH}/pixman/pixman/pixman-riscv.c" />
 		<file name="${NATIVE_TOOLKIT_PATH}/pixman/pixman/pixman.c" />
 

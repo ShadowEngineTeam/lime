@@ -23,34 +23,36 @@
 
 		</section>
 
-		<section unless="HXCPP_ARM64 || HXCPP_ARMV7 || iphone || emscripten">
+		<section unless="HXCPP_ARM64 || HXCPP_ARMV7 || iphone">
 
-			<compilerflag value="-DOPUS_HAVE_RTCD" />
-			<compilerflag value="-DCPU_INFO_BY_C" />
+			<compilerflag value="-DOPUS_HAVE_RTCD" unless="emscripten" />
+			<compilerflag value="-DCPU_INFO_BY_C" unless="emscripten" />
 			<compilerflag value="-DOPUS_X86_MAY_HAVE_SSE" />
 			<compilerflag value="-DOPUS_X86_MAY_HAVE_SSE2" />
 			<compilerflag value="-DOPUS_X86_MAY_HAVE_SSE4_1" />
-			<compilerflag value="-DOPUS_X86_MAY_HAVE_AVX2" />
+			<compilerflag value="-DOPUS_X86_MAY_HAVE_AVX2" unless="emscripten" />
 			<compilerflag value="-DOPUS_X86_PRESUME_SSE" />
 			<compilerflag value="-DOPUS_X86_PRESUME_SSE2" />
+			<compilerflag value="-DOPUS_X86_PRESUME_SSE4_1" if="emscripten" />
 			<compilerflag value="-msse2" unless="isMsvc" />
+			<compilerflag value="-msse4.1" if="emscripten" />
 
-			<file name="${NATIVE_TOOLKIT_PATH}/opus/celt/x86/x86cpu.c" />
-			<file name="${NATIVE_TOOLKIT_PATH}/opus/celt/x86/x86_celt_map.c" />
+			<file name="${NATIVE_TOOLKIT_PATH}/opus/celt/x86/x86cpu.c" unless="emscripten" />
+			<file name="${NATIVE_TOOLKIT_PATH}/opus/celt/x86/x86_celt_map.c" unless="emscripten" />
 			<file name="${NATIVE_TOOLKIT_PATH}/opus/celt/x86/pitch_sse.c" />
 			<file name="${NATIVE_TOOLKIT_PATH}/opus/celt/x86/pitch_sse2.c" />
 			<file name="${NATIVE_TOOLKIT_PATH}/opus/celt/x86/vq_sse2.c" />
 			<file name="${NATIVE_TOOLKIT_PATH}/opus/celt/x86/celt_lpc_sse4_1.c" tag="sse41" />
 			<file name="${NATIVE_TOOLKIT_PATH}/opus/celt/x86/pitch_sse4_1.c" tag="sse41" />
-			<file name="${NATIVE_TOOLKIT_PATH}/opus/celt/x86/pitch_avx.c" tag="avx2" />
+			<file name="${NATIVE_TOOLKIT_PATH}/opus/celt/x86/pitch_avx.c" tag="avx2" unless="emscripten" />
 
-			<file name="${NATIVE_TOOLKIT_PATH}/opus/silk/x86/x86_silk_map.c" />
+			<file name="${NATIVE_TOOLKIT_PATH}/opus/silk/x86/x86_silk_map.c" unless="emscripten" />
 			<file name="${NATIVE_TOOLKIT_PATH}/opus/silk/x86/NSQ_sse4_1.c" tag="sse41" />
 			<file name="${NATIVE_TOOLKIT_PATH}/opus/silk/x86/NSQ_del_dec_sse4_1.c" tag="sse41" />
 			<file name="${NATIVE_TOOLKIT_PATH}/opus/silk/x86/VAD_sse4_1.c" tag="sse41" />
 			<file name="${NATIVE_TOOLKIT_PATH}/opus/silk/x86/VQ_WMat_EC_sse4_1.c" tag="sse41" />
-			<file name="${NATIVE_TOOLKIT_PATH}/opus/silk/x86/NSQ_del_dec_avx2.c" tag="avx2" />
-			<file name="${NATIVE_TOOLKIT_PATH}/opus/silk/float/x86/inner_product_FLP_avx2.c" tag="avx2" />
+			<file name="${NATIVE_TOOLKIT_PATH}/opus/silk/x86/NSQ_del_dec_avx2.c" tag="avx2" unless="emscripten" />
+			<file name="${NATIVE_TOOLKIT_PATH}/opus/silk/float/x86/inner_product_FLP_avx2.c" tag="avx2" unless="emscripten" />
 
 		</section>
 
