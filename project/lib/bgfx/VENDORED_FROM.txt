@@ -7,6 +7,8 @@ Local changes on top of that commit (keep them when re-vendoring):
 - src/renderer_gl.cpp: the OpenGL renderer sets caps.vendorId to BGFX_PCI_ID_SOFTWARE_RASTERIZER when
   GL_RENDERER names a CPU implementation (llvmpipe, SwiftShader, GDI Generic...). Lime uses it to
   refuse software renderers; the vendor string alone does not tell them apart.
+- src/renderer_gl.cpp, src/renderer_gl.h: shaders and programs are only checked when a frame is drawn. bgfx asks
+  after each one if it worked, which waits for the compiler, so drivers never compiled several at a time.
 - src/bgfx.cpp: parseAttrTo reads its number with plain loops instead of bx::strFind, strCopy and
   fromString. Those measure a string up to INT32_MAX; inlined on a stack buffer, clang 23 could not
   link the 32-bit x86 Linux build with ThinLTO ("64-bit offset calculated but target is 32-bit").

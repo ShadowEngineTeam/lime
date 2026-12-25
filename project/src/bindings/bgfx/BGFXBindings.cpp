@@ -11,6 +11,7 @@
 #include <bgfx/bgfx.h>
 #include <bimg/bimg.h>
 #include <bx/allocator.h>
+#include <atomic>
 #include <bx/file.h>
 #include <bindings/bgfx/BGFXBindings.h>
 #include <cinttypes>
@@ -28,9 +29,11 @@ namespace bgfx { namespace gl { extern uint32_t g_contextVersionLimit; } }
 #include "HLSLSource.h"
 #endif
 #include <string>
+#include <system_error>
 #include <system/CFFI.h>
 #include <system/CFFIPointer.h>
 #include <system/Mutex.h>
+#include <thread>
 #include <ui/Window.h>
 #include <utils/ArrayBufferView.h>
 #include <utils/Bytes.h>
@@ -315,6 +318,38 @@ namespace lime
 		void captureBegin(uint32_t, uint32_t, uint32_t, bgfx::TextureFormat::Enum, bool) override {}
 		void captureEnd() override {}
 		void captureFrame(const void *, uint32_t) override {}
+
+#if !defined(__EMSCRIPTEN__)
+		// Mostly for the pipelines a frame needs for the first time, bgfx would make them one by one.
+		// shortcut: starts threads each time, keep them around if bgfx ever has work for them in every frame
+		void parallelFor(uint32_t _num, uint32_t _grain, bgfx::JobFn _fn, void *_userData) override
+		{
+			std::atomic<uint32_t> next(0);
+			auto work = [&]()
+			{
+				for (uint32_t begin; (begin = next.fetch_add(_grain)) < _num;)
+				{
+					_fn(begin, bx::min(begin + _grain, _num), _userData);
+				}
+			};
+
+			const uint32_t count = bx::min((_num + _grain - 1) / _grain, bx::max(std::thread::hardware_concurrency(), 1u)) - 1;
+			std::vector<std::thread> threads;
+
+			try
+			{
+				threads.reserve(count);
+				while (threads.size() < count) threads.emplace_back(work);
+			}
+			catch (const std::system_error &)
+			{
+				// The ones that did start, and this one, do all of it
+			}
+
+			work();
+			for (std::thread &thread : threads) thread.join();
+		}
+#endif
 
 	  private:
 		std::set<std::string> m_reportedChecks;

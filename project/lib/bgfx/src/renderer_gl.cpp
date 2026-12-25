@@ -3622,13 +3622,31 @@ namespace bgfx { namespace gl
 		void createProgram(ProgramHandle _handle, ShaderHandle _vsh, ShaderHandle _fsh) override
 		{
 			ShaderGL dummyFragmentShader;
-			m_program.alloc(_handle.idx).create(m_shaders[_vsh.idx], isValid(_fsh) ? m_shaders[_fsh.idx] : dummyFragmentShader);
+			ProgramGL& program = m_program.alloc(_handle.idx);
+			program.create(m_shaders[_vsh.idx], isValid(_fsh) ? m_shaders[_fsh.idx] : dummyFragmentShader);
+
+			if (program.m_linking)
+			{
+				m_linkingPrograms[m_numLinkingPrograms++] = _handle;
+			}
 		}
 
 		void destroyProgram(ProgramHandle _handle) override
 		{
+			finishPrograms();
 			m_program[_handle.idx].destroy();
 			m_program.release(_handle.idx);
+		}
+
+		// All of them are linking by now, so drivers with several compiler threads worked on them at the same time.
+		void finishPrograms()
+		{
+			for (uint32_t ii = 0; ii < m_numLinkingPrograms; ++ii)
+			{
+				m_program[m_linkingPrograms[ii].idx].finish();
+			}
+
+			m_numLinkingPrograms = 0;
 		}
 
 		void* createTexture(TextureHandle _handle, const Memory* _mem, uint64_t _flags, uint8_t _skip, uint64_t _external) override
@@ -5934,6 +5952,8 @@ namespace bgfx { namespace gl
 		HandleArenaT<VertexBufferGL, BGFX_CONFIG_MAX_VERTEX_BUFFERS> m_vertexBuffers;
 		HandleArenaT<ShaderGL,       BGFX_CONFIG_MAX_SHADERS>        m_shaders;
 		HandleArenaT<ProgramGL,      BGFX_CONFIG_MAX_PROGRAMS>       m_program;
+		ProgramHandle m_linkingPrograms[BGFX_CONFIG_MAX_PROGRAMS];
+		uint32_t m_numLinkingPrograms = 0;
 		HandleArenaT<TextureGL,      BGFX_CONFIG_MAX_TEXTURES>       m_textures;
 		VertexLayout m_vertexLayouts[BGFX_CONFIG_MAX_VERTEX_LAYOUTS];
 		HandleArenaT<FrameBufferGL,  BGFX_CONFIG_MAX_FRAME_BUFFERS>  m_frameBuffers;
@@ -6289,53 +6309,83 @@ namespace bgfx { namespace gl
 		const uint64_t id = (uint64_t(_vsh.m_hash)<<32) | _fsh.m_hash;
 		const bool cached = s_renderGL->programFetchFromCache(m_id, id);
 
-		if (!cached)
+		if (cached)
 		{
-			GLint linked = 0;
-			if (0 != _vsh.m_id)
-			{
-				GL_CHECK(glAttachShader(m_id, _vsh.m_id) );
-
-				if (0 != _fsh.m_id)
-				{
-					GL_CHECK(glAttachShader(m_id, _fsh.m_id) );
-				}
-
-				GL_CHECK(glLinkProgram(m_id) );
-				GL_CHECK(glGetProgramiv(m_id, GL_LINK_STATUS, &linked) );
-
-				if (0 == linked)
-				{
-					char log[1024];
-					GL_CHECK(glGetProgramInfoLog(m_id, sizeof(log), NULL, log) );
-					BX_TRACE("%d: %s", linked, log);
-				}
-			}
-
-			if (0 == linked)
-			{
-				BX_WARN(0 != _vsh.m_id, "Invalid vertex/compute shader.");
-				GL_CHECK(glDeleteProgram(m_id) );
-				m_usedCount = 0;
-				m_id = 0;
-				return;
-			}
-
-			s_renderGL->programCache(m_id, id);
+			init();
+			return;
 		}
 
-		init();
-
-		if (!cached
-		&&  s_renderGL->m_workaround.m_detachShader)
+		if (0 != _vsh.m_id)
 		{
-			// Must be after init, otherwise init might fail to lookup shader
-			// info (NVIDIA Tegra 3 OpenGL ES 2.0 14.01003).
-			GL_CHECK(glDetachShader(m_id, _vsh.m_id) );
+			GL_CHECK(glAttachShader(m_id, _vsh.m_id) );
 
 			if (0 != _fsh.m_id)
 			{
-				GL_CHECK(glDetachShader(m_id, _fsh.m_id) );
+				GL_CHECK(glAttachShader(m_id, _fsh.m_id) );
+			}
+
+			GL_CHECK(glLinkProgram(m_id) );
+		}
+
+		m_shaders[0] = _vsh.m_id;
+		m_shaders[1] = _fsh.m_id;
+		m_cacheId    = id;
+		m_linking    = true;
+	}
+
+	void ProgramGL::finish()
+	{
+		m_linking = false;
+
+		GLint linked = 0;
+		if (0 != m_shaders[0])
+		{
+			GL_CHECK(glGetProgramiv(m_id, GL_LINK_STATUS, &linked) );
+		}
+
+		if (0 == linked)
+		{
+			char log[1024];
+
+			for (GLuint shader : m_shaders)
+			{
+				GLint compiled = 1;
+				if (0 != shader)
+				{
+					GL_CHECK(glGetShaderiv(shader, GL_COMPILE_STATUS, &compiled) );
+				}
+
+				if (0 == compiled)
+				{
+					GL_CHECK(glGetShaderInfoLog(shader, sizeof(log), NULL, log) );
+					BGFX_FATAL(false, bgfx::Fatal::InvalidShader, "Failed to compile shader. %d: %s", compiled, log);
+				}
+			}
+
+			GL_CHECK(glGetProgramInfoLog(m_id, sizeof(log), NULL, log) );
+			BX_TRACE("%d: %s", linked, log);
+
+			BX_WARN(0 != m_shaders[0], "Invalid vertex/compute shader.");
+			GL_CHECK(glDeleteProgram(m_id) );
+			m_usedCount = 0;
+			m_id = 0;
+			return;
+		}
+
+		s_renderGL->programCache(m_id, m_cacheId);
+
+		init();
+
+		if (s_renderGL->m_workaround.m_detachShader)
+		{
+			// Must be after init, otherwise init might fail to lookup shader
+			// info (NVIDIA Tegra 3 OpenGL ES 2.0 14.01003).
+			for (GLuint shader : m_shaders)
+			{
+				if (0 != shader)
+				{
+					GL_CHECK(glDetachShader(m_id, shader) );
+				}
 			}
 		}
 	}
@@ -8589,28 +8639,8 @@ namespace bgfx { namespace gl
 
 			GL_CHECK(glCompileShader(m_id) );
 
-			GLint compiled = 0;
-			GL_CHECK(glGetShaderiv(m_id, GL_COMPILE_STATUS, &compiled) );
-
-			if (0 == compiled)
-			{
-				bx::LineReader lineReader(code);
-				for (int32_t line = 1; !lineReader.isDone(); ++line)
-				{
-					bx::StringView str = lineReader.next();
-					BX_TRACE("%3d %.*s", line, str.getLength(), str.getPtr() );
-					BX_UNUSED(str, line);
-				}
-
-				GLsizei len;
-				char log[1024];
-				GL_CHECK(glGetShaderInfoLog(m_id, sizeof(log), &len, log) );
-
-				GL_CHECK(glDeleteShader(m_id) );
-				m_id = 0;
-				BGFX_FATAL(false, bgfx::Fatal::InvalidShader, "Failed to compile shader. %d: %s", compiled, log);
-			}
-			else if (BX_ENABLED(BGFX_CONFIG_DEBUG)
+			// Its status is only checked if the program fails to link, asking for it would wait for the compiler.
+			if (BX_ENABLED(BGFX_CONFIG_DEBUG)
 				 &&  s_extension[Extension::ANGLE_translated_shader_source].m_supported
 				 &&  NULL != glGetTranslatedShaderSourceANGLE)
 			{
@@ -10316,6 +10346,8 @@ namespace bgfx { namespace gl
 		}
 
 		m_glctx.makeCurrent(NULL);
+
+		finishPrograms();
 
 		BGFX_GL_PROFILER_BEGIN_LITERAL("rendererSubmit", kColorView);
 

@@ -1707,6 +1707,8 @@ namespace bgfx { namespace gl
 			, m_numPredefined(0)
 			, m_fragDataMask(UINT8_MAX)
 			, m_pointSize(false)
+			, m_linking(false)
+			, m_cacheId(0)
 			, m_intAttribMask(0)
 			, m_uintAttribMask(0)
 		{
@@ -1714,6 +1716,7 @@ namespace bgfx { namespace gl
 		}
 
 		void create(const ShaderGL& _vsh, const ShaderGL& _fsh);
+		void finish();
 		void destroy();
 		void init();
 
@@ -1751,6 +1754,9 @@ namespace bgfx { namespace gl
 		uint8_t m_numPredefined;
 		uint8_t m_fragDataMask;
 		bool m_pointSize;
+		bool m_linking;
+		GLuint   m_shaders[2]; // Only while it links.
+		uint64_t m_cacheId;
 		uint32_t m_intAttribMask;
 		uint32_t m_uintAttribMask;
 	};
