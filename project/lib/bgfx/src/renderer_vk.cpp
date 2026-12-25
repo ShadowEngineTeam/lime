@@ -2796,6 +2796,23 @@ VK_IMPORT_DEVICE
 				goto error;
 			}
 
+			if (NULL == vkSetDebugUtilsObjectNameEXT)
+			{
+				vkSetDebugUtilsObjectNameEXT = stubSetDebugUtilsObjectNameEXT;
+			}
+
+			if (NULL == vkCmdBeginDebugUtilsLabelEXT
+			||  NULL == vkCmdEndDebugUtilsLabelEXT)
+			{
+				vkCmdBeginDebugUtilsLabelEXT = stubCmdBeginDebugUtilsLabelEXT;
+				vkCmdEndDebugUtilsLabelEXT   = stubCmdEndDebugUtilsLabelEXT;
+			}
+
+			if (NULL == vkCmdInsertDebugUtilsLabelEXT)
+			{
+				vkCmdInsertDebugUtilsLabelEXT = stubCmdInsertDebugUtilsLabelEXT;
+			}
+
 			vkGetDeviceQueue(m_device, m_globalQueueFamily, 0, &m_globalQueue);
 			vkGetDeviceQueue(m_device, m_videoDecodeQueueFamily, 0, &m_videoDecodeQueue);
 
@@ -3032,23 +3049,6 @@ VK_IMPORT_DEVICE
 			}
 
 			errorState = ErrorState::DescriptorCreated;
-
-			if (NULL == vkSetDebugUtilsObjectNameEXT)
-			{
-				vkSetDebugUtilsObjectNameEXT = stubSetDebugUtilsObjectNameEXT;
-			}
-
-			if (NULL == vkCmdBeginDebugUtilsLabelEXT
-			||  NULL == vkCmdEndDebugUtilsLabelEXT)
-			{
-				vkCmdBeginDebugUtilsLabelEXT = stubCmdBeginDebugUtilsLabelEXT;
-				vkCmdEndDebugUtilsLabelEXT   = stubCmdEndDebugUtilsLabelEXT;
-			}
-
-			if (NULL == vkCmdInsertDebugUtilsLabelEXT)
-			{
-				vkCmdInsertDebugUtilsLabelEXT = stubCmdInsertDebugUtilsLabelEXT;
-			}
 
 			if (m_timerQuerySupport)
 			{

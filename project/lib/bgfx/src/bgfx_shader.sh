@@ -845,6 +845,24 @@ mat3 mtxFromCols(vec3 _0, vec3 _1, vec3 _2)
 #endif // BGFX_SHADER_LANGUAGE_GLSL
 }
 
+mat2 mtxFromRows(vec2 _0, vec2 _1)
+{
+#if BGFX_SHADER_MATRIX_COLUMN_MAJOR
+	return transpose(mat2(_0, _1) );
+#else
+	return mat2(_0, _1);
+#endif // BGFX_SHADER_LANGUAGE_GLSL
+}
+
+mat2 mtxFromCols(vec2 _0, vec2 _1)
+{
+#if BGFX_SHADER_MATRIX_COLUMN_MAJOR
+	return mat2(_0, _1);
+#else
+	return transpose(mat2(_0, _1) );
+#endif // BGFX_SHADER_LANGUAGE_GLSL
+}
+
 mat4x3 mtxFromRows(vec4 _0, vec4 _1, vec4 _2)
 {
 #if BGFX_SHADER_MATRIX_COLUMN_MAJOR
