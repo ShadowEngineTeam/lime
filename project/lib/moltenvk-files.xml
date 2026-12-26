@@ -20,6 +20,8 @@
 		<compilerflag value="-DNDEBUG" unless="debug" />
 
 		<compilerflag value="-Wno-deprecated-declarations" />
+		<compilerflag value="-Wno-implicit-const-int-float-conversion" />
+		<compilerflag value="-Wno-unguarded-availability-new" />
 		<compilerflag value="-Wno-vla-cxx-extension" />
 
 		<file name="${NATIVE_TOOLKIT_PATH}/moltenvk/Common/MVKOSExtensions.mm" />
