@@ -843,8 +843,6 @@ class IOSPlatform extends PlatformTarget
 			{
 				// if (ndll.haxelib != null) {
 
-				ProjectHelper.buildLibrary(project, ndll, "iPhone", "lib", libExt);
-
 				var releaseLib = NDLL.getLibraryPath(ndll, "iPhone", "lib", libExt);
 				var debugLib = NDLL.getLibraryPath(ndll, "iPhone", "lib", libExt, true);
 				var releaseDest = projectDirectory + "/lib/" + arch + "/lib" + ndll.name + ".a";
@@ -856,6 +854,7 @@ class IOSPlatform extends PlatformTarget
 					debugLib = NDLL.getLibraryPath(ndll, "iPhone", "lib", ".iphoneos.a", true);
 				}
 
+				ProjectHelper.checkLibrary(releaseLib);
 				System.copyIfNewer(releaseLib, releaseDest);
 
 				if (FileSystem.exists(debugLib) && debugLib != releaseLib)

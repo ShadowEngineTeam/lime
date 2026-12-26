@@ -3,6 +3,7 @@ package lime.tools;
 import haxe.io.Bytes;
 import haxe.io.BytesOutput;
 
+import hxp.Haxelib;
 import hxp.Log;
 import hxp.Path;
 import hxp.System;
@@ -352,6 +353,11 @@ class IconHelper
 
 			case "svg":
 				image = ImageHelper.rasterizeSVG(icon.path, width, height);
+		}
+		if (image == null)
+		{
+			image = ImageHelper.resizeImage(ImageHelper.loadImage(Path.combine(Haxelib.getPath(new Haxelib("lime")), "templates/default/icon.png")), width,
+				height);
 		}
 		return image;
 		#else

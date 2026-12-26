@@ -1,6 +1,6 @@
 <xml>
 
-	<files id="native-toolkit-sdl_image">
+	<files id="native-toolkit-sdl_image" dependIncludes="true">
 
 		<section>
 
@@ -69,7 +69,7 @@
 
 	</files>
 
-	<files id="native-toolkit-sdl_image-deps-libwebp-sharpyuv">
+	<files id="native-toolkit-sdl_image-deps-libwebp-sharpyuv" dependIncludes="true">
 
 		<compilerflag value="-I${NATIVE_TOOLKIT_PATH}/sdl_image/external/libwebp" />
 		<compilerflag value="-msse4.1" if="emscripten" />
@@ -90,7 +90,7 @@
 
 	</files>
 
-	<files id="native-toolkit-sdl_image-deps-libwebp">
+	<files id="native-toolkit-sdl_image-deps-libwebp" dependIncludes="true">
 
 		<compilerflag value="-I${NATIVE_TOOLKIT_PATH}/sdl_image/external/libwebp" />
 		<compilerflag value="-msse4.1" if="emscripten" />

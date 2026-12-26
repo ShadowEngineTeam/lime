@@ -1,6 +1,6 @@
 <xml>
 
-	<files id="native-toolkit-vorbis">
+	<files id="native-toolkit-vorbis" dependIncludes="true">
 
 		<section>
 

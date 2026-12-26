@@ -416,7 +416,7 @@ class CommandLineTools
 			process.close();
 		}
 
-		// A git checkout builds its libraries when they are needed, so they can be missing or replaced while this runs
+		// A git checkout may have no library yet, and one that is loaded here could not be rebuilt
 		if (FileSystem.exists(path + "../.git"))
 		{
 			CFFI.enabled = false;

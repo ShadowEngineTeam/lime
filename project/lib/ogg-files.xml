@@ -1,6 +1,6 @@
 <xml>
 
-    <files id="native-toolkit-ogg">
+    <files id="native-toolkit-ogg" dependIncludes="true">
 
         <compilerflag value="-I${NATIVE_TOOLKIT_PATH}/custom/ogg/include" />
         <compilerflag value="-I${NATIVE_TOOLKIT_PATH}/ogg/include" />

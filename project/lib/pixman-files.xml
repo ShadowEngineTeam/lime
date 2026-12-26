@@ -3,7 +3,7 @@
 	<set name="PIXMAN_ARM_NEON" value="1" if="HXCPP_ARMV7" unless="HXCPP_ARM64" />
 	<set name="PIXMAN_ARM_A64_NEON" value="1" if="HXCPP_ARM64" unless="HXCPP_ARMV7" />
 
-	<files id="native-toolkit-pixman">
+	<files id="native-toolkit-pixman" dependIncludes="true">
 
 		<compilerflag value="-fno-integrated-as" if="linux || HXCPP_CLANG || NDKV20+" unless="apple || NDKV22+" />
 

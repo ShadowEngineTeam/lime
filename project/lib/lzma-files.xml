@@ -1,6 +1,6 @@
 <xml>
 
-	<files id="native-toolkit-lzma">
+	<files id="native-toolkit-lzma" dependIncludes="true">
 
 		<!-- The browser may have no threads -->
 		<compilerflag value="-DZ7_ST" if="emscripten" />

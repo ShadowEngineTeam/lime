@@ -1,6 +1,6 @@
 <xml>
 
-	<files id="native-toolkit-bimg" cxx_standard="20">
+	<files id="native-toolkit-bimg" dependIncludes="true" cxx_standard="20">
 
 		<section>
 
@@ -72,7 +72,7 @@
 
 	</files>
 
-	<files id="native-toolkit-bimg-3rdparty" cxx_standard="20">
+	<files id="native-toolkit-bimg-3rdparty" dependIncludes="true" cxx_standard="20">
 
 		<section>
 

@@ -1,6 +1,6 @@
 <xml>
 
-	<files id="native-toolkit-bx" cxx_standard="20">
+	<files id="native-toolkit-bx" dependIncludes="true" cxx_standard="20">
 
 		<section>
 

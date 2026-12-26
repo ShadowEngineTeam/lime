@@ -1,6 +1,6 @@
 <xml>
 
-	<files id="native-toolkit-moltenvk">
+	<files id="native-toolkit-moltenvk" dependIncludes="true">
 
 		<compilerflag value="-I${NATIVE_TOOLKIT_PATH}/bgfx/3rdparty/khronos" />
 		<compilerflag value="-I${NATIVE_TOOLKIT_PATH}/bgfx/3rdparty/spirv-cross" />

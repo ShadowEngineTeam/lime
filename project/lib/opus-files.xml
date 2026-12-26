@@ -1,6 +1,6 @@
 <xml>
 
-    <files id="native-toolkit-opus">
+    <files id="native-toolkit-opus" dependIncludes="true">
 
 		<compilerflag value="-I${NATIVE_TOOLKIT_PATH}/opus" />
 		<compilerflag value="-I${NATIVE_TOOLKIT_PATH}/opus/celt" />

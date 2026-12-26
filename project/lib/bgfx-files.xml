@@ -1,6 +1,6 @@
 <xml>
 
-	<files id="native-toolkit-bgfx" cxx_standard="20">
+	<files id="native-toolkit-bgfx" dependIncludes="true" cxx_standard="20">
 
 		<section>
 
@@ -172,7 +172,7 @@
 
 	</files>
 
-	<files id="native-toolkit-bgfx-shaderc" cxx_standard="20">
+	<files id="native-toolkit-bgfx-shaderc" dependIncludes="true" cxx_standard="20">
 
 		<compilerflag value="-msse4.2" if="linux || mac || mingw" unless="rpi || HXCPP_ARM64 || HXCPP_ARMV7" />
 
@@ -306,7 +306,7 @@
 
 	</files>
 
-	<files id="native-toolkit-bgfx-3rdparty" cxx_standard="20">
+	<files id="native-toolkit-bgfx-3rdparty" dependIncludes="true" cxx_standard="20">
 
 		<!-- glslang, spirv-cross and spirv-tools are written for C++11 and built here as C++20 -->
 		<section unless="isMsvc">
@@ -644,7 +644,7 @@
 	</files>
 
 	<!-- Tint, for shaderc's WGSL output: SPIR-V in, WGSL out -->
-	<files id="native-toolkit-bgfx-tint" cxx_standard="20">
+	<files id="native-toolkit-bgfx-tint" dependIncludes="true" cxx_standard="20">
 
 		<compilerflag value="-I${NATIVE_TOOLKIT_PATH}/bgfx/3rdparty/dawn" />
 		<compilerflag value="-I${NATIVE_TOOLKIT_PATH}/bgfx/3rdparty/dawn/include" />

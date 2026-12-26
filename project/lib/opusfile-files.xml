@@ -1,6 +1,6 @@
 <xml>
 
-	<files id="native-toolkit-opusfile">
+	<files id="native-toolkit-opusfile" dependIncludes="true">
 
 		<section>
 

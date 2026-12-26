@@ -32,6 +32,13 @@ class ImageHelper
 	**/
 	public static function loadImage(path:String):Image
 	{
+		var png = Path.withoutExtension(path) + ".png";
+
+		if (!CFFI.enabled && FileSystem.exists(png))
+		{
+			path = png;
+		}
+
 		if (Path.extension(path).toLowerCase() != "png")
 		{
 			if (CFFI.enabled)
@@ -82,8 +89,7 @@ class ImageHelper
 
 		if (!CFFI.enabled)
 		{
-			Log.warn("Could not read \"" + path + "\", use a PNG image instead");
-			return null;
+			return resizeImage(loadImage(path), width, height);
 		}
 
 		var image = SVG.decodeFileSized(path, width, height);

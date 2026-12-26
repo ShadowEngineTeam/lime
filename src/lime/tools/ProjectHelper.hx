@@ -21,8 +21,6 @@ class ProjectHelper
 	public static function copyLibrary(project:HXProject, ndll:NDLL, directoryName:String, namePrefix:String, nameSuffix:String, targetDirectory:String,
 			allowDebug:Bool = false, targetSuffix:String = null)
 	{
-		buildLibrary(project, ndll, directoryName, namePrefix, nameSuffix);
-
 		var path = NDLL.getLibraryPath(ndll, directoryName, namePrefix, nameSuffix, allowDebug);
 
 		if (FileSystem.exists(path))
@@ -60,89 +58,19 @@ class ProjectHelper
 		}
 		else
 		{
-			Log.error("Source path \"" + path + "\" does not exist");
+			checkLibrary(path);
 		}
 	}
 
 	/**
-		Builds Lime's own library from a git checkout, when it is missing, or its source or options have changed since.
+		Stops the build when a library is missing, as Lime's own are not in its repository.
 	**/
-	public static function buildLibrary(project:HXProject, ndll:NDLL, directoryName:String, namePrefix:String, nameSuffix:String):Void
+	public static function checkLibrary(path:String):Void
 	{
-		if (ndll.haxelib == null || ndll.haxelib.name != "lime")
-		{
-			return;
-		}
-
-		var limePath = Haxelib.getPath(ndll.haxelib, true);
-
-		if (!FileSystem.exists(Path.combine(limePath, ".git")))
-		{
-			return;
-		}
-
-		var args = switch (directoryName + nameSuffix)
-		{
-			case "Windows.ndll": ["windows", "-32"];
-			case "Windows64.ndll": ["windows", "-64"];
-			case "WindowsArm64.ndll": ["windows", "-arm64"];
-			case "Linux.ndll": ["linux", "-32"];
-			case "Linux64.ndll": ["linux", "-64"];
-			case "LinuxArm.ndll": ["linux", "-armv7"];
-			case "LinuxArm64.ndll": ["linux", "-arm64"];
-			case "Mac64.ndll": ["mac", "-64"];
-			case "MacArm64.ndll": ["mac", "-arm64"];
-			case "Android-64.so": ["android", "-ONLY_ARM64"];
-			case "Android-v7.so": ["android", "-ONLY_ARMV7"];
-			case "Android-x86_64.so": ["android", "-ONLY_X86_64"];
-			case "Android-x86.so": ["android", "-ONLY_X86"];
-			case "iPhone.iphoneos-arm64.a": ["ios", "-arm64"];
-			case "iPhone.iphonesim-arm64.a": ["ios", "-arm64", "-simulator"];
-			case "iPhone.iphonesim-x86_64.a": ["ios", "-64", "-simulator"];
-			case "Emscripten.a": ["webassembly"];
-			default: return;
-		}
-
-		if (project.targetFlags.exists("mingw"))
-		{
-			args.push("-mingw");
-		}
-
-		for (define in ["HXCPP_LTO_THIN", "HXCPP_OPTIMIZE_LINK"])
-		{
-			if (project.haxedefs.exists(define))
-			{
-				args.push("-D");
-				args.push(define);
-			}
-		}
-
-		var path = NDLL.getLibraryPath(ndll, directoryName, namePrefix, nameSuffix);
-		var sourcePath = path + ".source";
-		var source = System.runProcess(limePath, "git", ["rev-parse", "HEAD:project"], true, true, true);
-		source = (source == null ? "" : StringTools.trim(source)) + " " + args.join(" ");
-
-		if (FileSystem.exists(path) && FileSystem.exists(sourcePath) && File.getContent(sourcePath) == source)
-		{
-			return;
-		}
-
-		Log.info("", Log.accentColor + "Building Lime's native library, the first time takes a while" + Log.resetColor);
-
-		// A failed build must not leave the old library to be used
-		if (FileSystem.exists(path))
-		{
-			FileSystem.deleteFile(path);
-		}
-
-		Haxelib.runCommand("", ["run", "lime", "rebuild"].concat(args).concat(["-release", "-nocffi"]));
-
 		if (!FileSystem.exists(path))
 		{
-			Log.error("Could not build Lime's native library \"" + path + "\"");
+			Log.error("Library \"" + path + "\" does not exist, build it with \"lime rebuild\" and the platform and architecture of this build");
 		}
-
-		File.saveContent(sourcePath, source);
 	}
 
 	public static function getCurrentCommand():String

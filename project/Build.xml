@@ -41,7 +41,7 @@
 	<set name="LIBSUFFIX" value="${LIBEXTRA}" unless="LIBSUFFIX" />
 	<set name="NATIVE_TOOLKIT_PATH" value="lib" unless="NATIVE_TOOLKIT_PATH" />
 
-	<files id="lime">
+	<files id="lime" dependIncludes="true">
 
 		<objprefix value="bgfx_" if="LIME_BGFX" />
 
@@ -268,7 +268,7 @@
 
 	</files>
 
-	<files id="android-cpufeatures">
+	<files id="android-cpufeatures" dependIncludes="true">
 
 		<compilerflag value="-I${ANDROID_NDK_ROOT}/sources/android/cpufeatures" if="android" />
 

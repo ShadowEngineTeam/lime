@@ -1,6 +1,6 @@
 <xml>
 
-	<files id="native-toolkit-cairo">
+	<files id="native-toolkit-cairo" dependIncludes="true">
 
 		<section>
 

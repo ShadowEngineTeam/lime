@@ -190,8 +190,8 @@ class WebAssemblyPlatform extends PlatformTarget
 
 		for (i in 0...project.ndlls.length)
 		{
-			ProjectHelper.buildLibrary(project, project.ndlls[i], "Emscripten", "lib", ".a");
 			contextNDLLs[i].path = NDLL.getLibraryPath(project.ndlls[i], "Emscripten", "lib", ".a", project.debug);
+			ProjectHelper.checkLibrary(contextNDLLs[i].path);
 		}
 
 		System.mkdir(targetDirectory);
