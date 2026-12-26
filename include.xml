@@ -87,6 +87,7 @@
 			<dependency name="CoreVideo.framework" />
 			<dependency name="Foundation.framework" />
 			<dependency name="GameController.framework" />
+			<dependency name="IOSurface.framework" />
 			<dependency name="MediaPlayer.framework" />
 			<dependency name="Metal.framework" />
 			<dependency name="MetalKit.framework" />

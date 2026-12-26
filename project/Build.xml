@@ -307,6 +307,7 @@
 	<include name="lib/freetype-files.xml" />
 	<include name="lib/harfbuzz-files.xml" />
 	<include name="lib/lzma-files.xml" />
+	<include name="lib/moltenvk-files.xml" />
 	<include name="lib/vorbis-files.xml" />
 	<include name="lib/ogg-files.xml" />
 	<include name="lib/opusfile-files.xml" />
@@ -352,6 +353,7 @@
 		<files id="native-toolkit-freetype" if="LIME_FREETYPE" />
 		<files id="native-toolkit-harfbuzz" if="LIME_HARFBUZZ" />
 		<files id="native-toolkit-lzma" if="LIME_LZMA" />
+		<files id="native-toolkit-moltenvk" if="apple" />
 		<files id="native-toolkit-vorbis" if="LIME_OGG" />
 		<files id="native-toolkit-ogg" if="LIME_OGG" />
 		<files id="native-toolkit-opusfile" if="LIME_OPUS" />
@@ -466,6 +468,7 @@
 				<vflag name="-framework" value="Foundation" />
 				<vflag name="-framework" value="GameController" />
 				<vflag name="-framework" value="IOKit" />
+				<vflag name="-framework" value="IOSurface" />
 				<vflag name="-framework" value="Metal" />
 				<vflag name="-framework" value="MetalKit" />
 				<vflag name="-framework" value="OpenGL" />

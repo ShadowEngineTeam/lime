@@ -82,6 +82,9 @@ Local changes on top of that commit (keep them when re-vendoring):
   not define (Android link error). It reports an empty status; the renderer sets `created`.
 - src/renderer_vk.cpp: TextureVK::create clears a video decoder's texture. It is drawn before the first picture is
   decoded, and showed whatever its memory held.
+- src/config.h, src/renderer_vk.h, src/renderer_vk.cpp: Vulkan on iOS, and on macOS and iOS the Vulkan functions come from
+  the MoltenVK built into Lime (moltenvk-files.xml) instead of a libMoltenVK.dylib. The window handle on iOS is a
+  CAMetalLayer.
 
 No longer a local change: ShaderGL::create patching the shader source in heap memory. ed522cb has the same fix
 upstream (b0dfc53a6, with bx::allocPtr), so the local version was dropped when re-vendoring.

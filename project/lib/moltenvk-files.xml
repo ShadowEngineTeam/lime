@@ -1,0 +1,87 @@
+<xml>
+
+	<files id="native-toolkit-moltenvk">
+
+		<compilerflag value="-I${NATIVE_TOOLKIT_PATH}/bgfx/3rdparty/khronos" />
+		<compilerflag value="-I${NATIVE_TOOLKIT_PATH}/bgfx/3rdparty/spirv-cross" />
+		<compilerflag value="-I${NATIVE_TOOLKIT_PATH}/bgfx/3rdparty/spirv-tools/include" />
+		<compilerflag value="-I${NATIVE_TOOLKIT_PATH}/moltenvk" />
+		<compilerflag value="-I${NATIVE_TOOLKIT_PATH}/moltenvk/Common" />
+		<compilerflag value="-I${NATIVE_TOOLKIT_PATH}/moltenvk/include" />
+		<compilerflag value="-I${NATIVE_TOOLKIT_PATH}/moltenvk/include/MoltenVK" />
+		<compilerflag value="-I${NATIVE_TOOLKIT_PATH}/moltenvk/MoltenVK/Commands" />
+		<compilerflag value="-I${NATIVE_TOOLKIT_PATH}/moltenvk/MoltenVK/GPUObjects" />
+		<compilerflag value="-I${NATIVE_TOOLKIT_PATH}/moltenvk/MoltenVK/Layers" />
+		<compilerflag value="-I${NATIVE_TOOLKIT_PATH}/moltenvk/MoltenVK/OS" />
+		<compilerflag value="-I${NATIVE_TOOLKIT_PATH}/moltenvk/MoltenVK/Utility" />
+		<compilerflag value="-I${NATIVE_TOOLKIT_PATH}/moltenvk/MoltenVK/Vulkan" />
+
+		<compilerflag value="-DMVK_FRAMEWORK_VERSION=1.4.2" />
+		<compilerflag value="-DNDEBUG" unless="debug" />
+
+		<compilerflag value="-Wno-deprecated-declarations" />
+		<compilerflag value="-Wno-vla-cxx-extension" />
+
+		<file name="${NATIVE_TOOLKIT_PATH}/moltenvk/Common/MVKOSExtensions.mm" />
+
+		<file name="${NATIVE_TOOLKIT_PATH}/moltenvk/MoltenVK/Commands/MVKCmdDebug.mm" />
+		<file name="${NATIVE_TOOLKIT_PATH}/moltenvk/MoltenVK/Commands/MVKCmdDispatch.mm" />
+		<file name="${NATIVE_TOOLKIT_PATH}/moltenvk/MoltenVK/Commands/MVKCmdDraw.mm" />
+		<file name="${NATIVE_TOOLKIT_PATH}/moltenvk/MoltenVK/Commands/MVKCmdPipeline.mm" />
+		<file name="${NATIVE_TOOLKIT_PATH}/moltenvk/MoltenVK/Commands/MVKCmdQueries.mm" />
+		<file name="${NATIVE_TOOLKIT_PATH}/moltenvk/MoltenVK/Commands/MVKCmdRendering.mm" />
+		<file name="${NATIVE_TOOLKIT_PATH}/moltenvk/MoltenVK/Commands/MVKCmdTransfer.mm" />
+		<file name="${NATIVE_TOOLKIT_PATH}/moltenvk/MoltenVK/Commands/MVKCommandBuffer.mm" />
+		<file name="${NATIVE_TOOLKIT_PATH}/moltenvk/MoltenVK/Commands/MVKCommandEncoderState.mm" />
+		<file name="${NATIVE_TOOLKIT_PATH}/moltenvk/MoltenVK/Commands/MVKCommandEncodingPool.mm" />
+		<file name="${NATIVE_TOOLKIT_PATH}/moltenvk/MoltenVK/Commands/MVKCommandPool.mm" />
+		<file name="${NATIVE_TOOLKIT_PATH}/moltenvk/MoltenVK/Commands/MVKCommandResourceFactory.mm" />
+		<file name="${NATIVE_TOOLKIT_PATH}/moltenvk/MoltenVK/Commands/MVKMTLBufferAllocation.mm" />
+
+		<file name="${NATIVE_TOOLKIT_PATH}/moltenvk/MoltenVK/GPUObjects/MVKBuffer.mm" />
+		<file name="${NATIVE_TOOLKIT_PATH}/moltenvk/MoltenVK/GPUObjects/MVKDescriptorSet.mm" />
+		<file name="${NATIVE_TOOLKIT_PATH}/moltenvk/MoltenVK/GPUObjects/MVKDevice.mm" />
+		<file name="${NATIVE_TOOLKIT_PATH}/moltenvk/MoltenVK/GPUObjects/MVKDeviceMemory.mm" />
+		<file name="${NATIVE_TOOLKIT_PATH}/moltenvk/MoltenVK/GPUObjects/MVKFramebuffer.mm" />
+		<file name="${NATIVE_TOOLKIT_PATH}/moltenvk/MoltenVK/GPUObjects/MVKImage.mm" />
+		<file name="${NATIVE_TOOLKIT_PATH}/moltenvk/MoltenVK/GPUObjects/MVKInstance.mm" />
+		<file name="${NATIVE_TOOLKIT_PATH}/moltenvk/MoltenVK/GPUObjects/MVKPipeline.mm" />
+		<file name="${NATIVE_TOOLKIT_PATH}/moltenvk/MoltenVK/GPUObjects/MVKPixelFormats.mm" />
+		<file name="${NATIVE_TOOLKIT_PATH}/moltenvk/MoltenVK/GPUObjects/MVKQueryPool.mm" />
+		<file name="${NATIVE_TOOLKIT_PATH}/moltenvk/MoltenVK/GPUObjects/MVKQueue.mm" />
+		<file name="${NATIVE_TOOLKIT_PATH}/moltenvk/MoltenVK/GPUObjects/MVKRenderPass.mm" />
+		<file name="${NATIVE_TOOLKIT_PATH}/moltenvk/MoltenVK/GPUObjects/MVKResource.mm" />
+		<file name="${NATIVE_TOOLKIT_PATH}/moltenvk/MoltenVK/GPUObjects/MVKShaderModule.mm" />
+		<file name="${NATIVE_TOOLKIT_PATH}/moltenvk/MoltenVK/GPUObjects/MVKSurface.mm" />
+		<file name="${NATIVE_TOOLKIT_PATH}/moltenvk/MoltenVK/GPUObjects/MVKSwapchain.mm" />
+		<file name="${NATIVE_TOOLKIT_PATH}/moltenvk/MoltenVK/GPUObjects/MVKSync.mm" />
+		<file name="${NATIVE_TOOLKIT_PATH}/moltenvk/MoltenVK/GPUObjects/MVKVulkanAPIObject.mm" />
+
+		<file name="${NATIVE_TOOLKIT_PATH}/moltenvk/MoltenVK/Layers/MVKExtensions.mm" />
+		<file name="${NATIVE_TOOLKIT_PATH}/moltenvk/MoltenVK/Layers/MVKLayers.mm" />
+
+		<file name="${NATIVE_TOOLKIT_PATH}/moltenvk/MoltenVK/OS/CAMetalLayer+MoltenVK.mm" />
+		<file name="${NATIVE_TOOLKIT_PATH}/moltenvk/MoltenVK/OS/MTLRenderPipelineDescriptor+MoltenVK.m" />
+		<file name="${NATIVE_TOOLKIT_PATH}/moltenvk/MoltenVK/OS/MTLSamplerDescriptor+MoltenVK.m" />
+		<file name="${NATIVE_TOOLKIT_PATH}/moltenvk/MoltenVK/OS/MVKGPUCapture.mm" />
+		<file name="${NATIVE_TOOLKIT_PATH}/moltenvk/MoltenVK/OS/NSString+MoltenVK.mm" />
+
+		<file name="${NATIVE_TOOLKIT_PATH}/moltenvk/MoltenVK/Utility/MVKBaseObject.mm" />
+		<file name="${NATIVE_TOOLKIT_PATH}/moltenvk/MoltenVK/Utility/MVKBlockObserver.m" />
+		<file name="${NATIVE_TOOLKIT_PATH}/moltenvk/MoltenVK/Utility/MVKCodec.mm" />
+		<file name="${NATIVE_TOOLKIT_PATH}/moltenvk/MoltenVK/Utility/MVKEnvironment.cpp" />
+		<file name="${NATIVE_TOOLKIT_PATH}/moltenvk/MoltenVK/Utility/MVKFoundation.cpp" />
+		<file name="${NATIVE_TOOLKIT_PATH}/moltenvk/MoltenVK/Utility/MVKWatermark.mm" />
+
+		<file name="${NATIVE_TOOLKIT_PATH}/moltenvk/MoltenVK/Vulkan/mvk_api.mm" />
+		<file name="${NATIVE_TOOLKIT_PATH}/moltenvk/MoltenVK/Vulkan/mvk_datatypes.mm" />
+		<file name="${NATIVE_TOOLKIT_PATH}/moltenvk/MoltenVK/Vulkan/vulkan.mm" />
+
+		<file name="${NATIVE_TOOLKIT_PATH}/moltenvk/MoltenVKShaderConverter/FileSupport.mm" />
+		<file name="${NATIVE_TOOLKIT_PATH}/moltenvk/MoltenVKShaderConverter/SPIRVConversion.mm" />
+		<file name="${NATIVE_TOOLKIT_PATH}/moltenvk/MoltenVKShaderConverter/SPIRVSupport.cpp" />
+		<file name="${NATIVE_TOOLKIT_PATH}/moltenvk/MoltenVKShaderConverter/SPIRVToMSLConverter.cpp" />
+
+	</files>
+
+</xml>

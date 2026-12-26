@@ -24,6 +24,10 @@
 #	define VK_USE_PLATFORM_MACOS_MVK
 #	define VK_IMPORT_INSTANCE_PLATFORM VK_IMPORT_INSTANCE_MACOS
 #	define VK_IMPORT_DEVICE_PLATFORM
+#elif BX_PLATFORM_IOS
+#	define VK_USE_PLATFORM_METAL_EXT
+#	define VK_IMPORT_INSTANCE_PLATFORM VK_IMPORT_INSTANCE_IOS
+#	define VK_IMPORT_DEVICE_PLATFORM
 #elif BX_PLATFORM_NX
 # define VK_USE_PLATFORM_VI_NN
 #	define VK_IMPORT_INSTANCE_PLATFORM VK_IMPORT_INSTANCE_NX
@@ -92,6 +96,10 @@
 #define VK_IMPORT_INSTANCE_MACOS                                     \
 			/* VK_MVK_macos_surface */                               \
 			VK_IMPORT_INSTANCE_FUNC(true,  vkCreateMacOSSurfaceMVK); \
+
+#define VK_IMPORT_INSTANCE_IOS                                       \
+			/* VK_EXT_metal_surface */                               \
+			VK_IMPORT_INSTANCE_FUNC(true,  vkCreateMetalSurfaceEXT); \
 
 #define VK_IMPORT_INSTANCE_NX \
 			/* VK_NN_vi_surface */                              \
