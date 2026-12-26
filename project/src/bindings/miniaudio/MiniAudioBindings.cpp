@@ -1849,6 +1849,7 @@ namespace lime
 		device.aaudio.usage = ma_aaudio_usage_game;
 		device.aaudio.contentType = ma_aaudio_content_type_sonification;
 		device.aaudio.performanceMode = ma_aaudio_performance_mode_low_latency;
+		device.aaudio.allowedCapturePolicy = ma_aaudio_allow_capture_by_all;
 
 		// let AAudio pick its burst size, forcing 480 frames per callback crackles once it falls back to the legacy path (Bluetooth A2DP)
 		device.aaudio.noSetBufferCapacity = MA_TRUE;
