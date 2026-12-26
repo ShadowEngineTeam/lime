@@ -417,7 +417,7 @@ class CommandLineTools
 		}
 
 		// A git checkout may have no library yet, and one that is loaded here could not be rebuilt
-		if (FileSystem.exists(path + "../.git"))
+		if (FileSystem.exists(haxe.io.Path.normalize(path + "../.git")))
 		{
 			CFFI.enabled = false;
 		}
