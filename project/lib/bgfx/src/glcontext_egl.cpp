@@ -215,6 +215,21 @@ WL_EGL_IMPORT
 		return eglCreateWindowSurface(_display, _config, _nwh, NULL);
 	}
 
+#	if BX_PLATFORM_ANDROID
+	static EGLint getNativeFormat(EGLDisplay _display, EGLConfig _config)
+	{
+		EGLint format = 0;
+		eglGetConfigAttrib(_display, _config, EGL_NATIVE_VISUAL_ID, &format);
+		return format;
+	}
+
+	static void setWindowGeometry(EGLDisplay _display, EGLConfig _config, ANativeWindow* _window, uint32_t _width, uint32_t _height)
+	{
+		const EGLint format = getNativeFormat(_display, _config);
+		ANativeWindow_setBuffersGeometry(_window, _width, _height, 0 != format ? format : ANativeWindow_getFormat(_window) );
+	}
+#	endif // BX_PLATFORM_ANDROID
+
 	struct SwapChainGL
 	{
 		SwapChainGL(EGLDisplay _display, EGLConfig _config, EGLContext _context, EGLNativeWindowType _nwh, int32_t _width, int32_t _height)
@@ -588,7 +603,7 @@ WL_EGL_IMPORT
 					, BX_COUNTOF(attrs)
 					);
 
-				success = eglChooseConfig(m_display, attrs, &m_config, 1, &numConfigs);
+				success = eglChooseConfig(m_display, attrs, configs, BX_COUNTOF(configs), &numConfigs);
 
 				if (!success
 				||  0 == numConfigs)
@@ -607,22 +622,10 @@ WL_EGL_IMPORT
 				goto error;
 			}
 
+			m_config      = configs[0];
 			m_msaaContext = 1 < msaaSamples;
 
-#	if BX_PLATFORM_ANDROID
-			if (!headless)
-			{
-				EGLint format;
-				eglGetConfigAttrib(m_display, m_config, EGL_NATIVE_VISUAL_ID, &format);
-				ANativeWindow_setBuffersGeometry(
-					  (ANativeWindow*)m_nwh
-					, _swapChain.width
-					, _swapChain.height
-					, format
-					);
-			}
-
-#	elif BX_PLATFORM_RPI
+#	if BX_PLATFORM_RPI
 			DISPMANX_DISPLAY_HANDLE_T dispmanDisplay = vc_dispmanx_display_open(0);
 			DISPMANX_UPDATE_HANDLE_T  dispmanUpdate  = vc_dispmanx_update_start(0);
 
@@ -647,7 +650,7 @@ WL_EGL_IMPORT
 			nwh = (EGLNativeWindowType) &s_dispmanWindow;
 
 			vc_dispmanx_update_submit_sync(dispmanUpdate);
-#	endif // BX_PLATFORM_ANDROID
+#	endif // BX_PLATFORM_RPI
 
 #	if BX_PLATFORM_LINUX
 			if (g_platformData.type == NativeWindowHandleType::Wayland)
@@ -689,7 +692,31 @@ WL_EGL_IMPORT
 				}
 #	endif // BX_PLATFORM_LINUX
 
+#	if BX_PLATFORM_ANDROID
+				// eglCreateWindowSurface can give the window another format than the config's, which swaps red and
+				// blue when the config is BGRA. Takes the first config the window agrees with, else the driver's first.
+				for (EGLint ii = 0; ii <= numConfigs; ++ii)
+				{
+					m_config = configs[ii % numConfigs];
+					setWindowGeometry(m_display, m_config, nwh, _swapChain.width, _swapChain.height);
+					m_surface = createWindowSurface(m_display, m_config, nwh, m_colorspaceSupport, m_srgb);
+
+					if (ii == numConfigs
+					|| (EGL_NO_SURFACE != m_surface && getNativeFormat(m_display, m_config) == ANativeWindow_getFormat(nwh) ) )
+					{
+						break;
+					}
+
+					if (EGL_NO_SURFACE != m_surface)
+					{
+						eglDestroySurface(m_display, m_surface);
+					}
+				}
+
+				setWindowGeometry(m_display, m_config, nwh, _swapChain.width, _swapChain.height);
+#	else
 				m_surface = createWindowSurface(m_display, m_config, nwh, m_colorspaceSupport, m_srgb);
+#	endif // BX_PLATFORM_ANDROID
 			}
 
 			if (EGL_NO_SURFACE == m_surface)
@@ -1109,14 +1136,7 @@ WL_EGL_IMPORT
 #	if BX_PLATFORM_ANDROID
 		if (hasWindow)
 		{
-			EGLint format;
-			eglGetConfigAttrib(m_display, m_config, EGL_NATIVE_VISUAL_ID, &format);
-			ANativeWindow_setBuffersGeometry(
-				  (ANativeWindow*)m_nwh
-				, _swapChain.width
-				, _swapChain.height
-				, format
-				);
+			setWindowGeometry(m_display, m_config, (ANativeWindow*)m_nwh, _swapChain.width, _swapChain.height);
 		}
 #	elif BX_PLATFORM_EMSCRIPTEN
 		EMSCRIPTEN_CHECK(emscripten_set_canvas_element_size(

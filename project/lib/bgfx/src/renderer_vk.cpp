@@ -12228,6 +12228,29 @@ VK_DESTROY
 			return _format;
 		}
 
+		// 8 bits per channel either way: takes the order the driver lists first
+		if (VK_COLOR_SPACE_SRGB_NONLINEAR_KHR == _colorSpace
+		&& (TextureFormat::BGRA8 == _format || TextureFormat::RGBA8 == _format) )
+		{
+			static const TextureFormat::Enum formats[] = { TextureFormat::BGRA8, TextureFormat::RGBA8 };
+
+			for (uint32_t ii = 0; ii < numSurfaceFormats; ++ii)
+			{
+				if (_colorSpace != surfaceFormats[ii].colorSpace)
+				{
+					continue;
+				}
+
+				for (TextureFormat::Enum format : formats)
+				{
+					if (surfaceFormats[ii].format == (_srgb ? s_textureFormat[format].m_fmtSrgb : s_textureFormat[format].m_fmt) )
+					{
+						return format;
+					}
+				}
+			}
+		}
+
 		const TextureFormat::Enum preferredFormats[] =
 		{
 			_format,

@@ -85,6 +85,10 @@ Local changes on top of that commit (keep them when re-vendoring):
 - src/config.h, src/renderer_vk.h, src/renderer_vk.cpp: Vulkan on iOS, and on macOS and iOS the Vulkan functions come from
   the MoltenVK built into Lime (moltenvk-files.xml) instead of a libMoltenVK.dylib. The window handle on iOS is a
   CAMetalLayer.
+- src/glcontext_egl.cpp: on Android, takes the first EGL config whose format the window really gets, as Android sets the
+  window to RGBA even for a BGRA config, which swaps red and blue. With no such config, the window is set to the format
+  of the driver's first one.
+- src/renderer_vk.cpp: SwapChainVK::findSurfaceFormat takes BGRA8 or RGBA8, whichever the driver lists first.
 
 No longer a local change: ShaderGL::create patching the shader source in heap memory. ed522cb has the same fix
 upstream (b0dfc53a6, with bx::allocPtr), so the local version was dropped when re-vendoring.
