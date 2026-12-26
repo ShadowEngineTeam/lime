@@ -658,7 +658,7 @@ class IOSPlatform extends PlatformTarget
 
 			if (icons.length == 0)
 			{
-				icons = [new Icon(System.findTemplate(project.templatePaths, "default/icon.svg"))];
+				icons = [new Icon(System.findTemplate(project.templatePaths, "default/icon.png"))];
 			}
 
 			for (iconSize in iconSizes)
@@ -802,7 +802,7 @@ class IOSPlatform extends PlatformTarget
 
 						var background = project.window.background != null ? project.window.background & 0xFFFFFF : 0x000000;
 						var image = new Image(null, 0, 0, size.w, size.h, (0xFF << 24) | background);
-						var bytes = image.encode(PNG);
+						var bytes = ImageHelper.encodePNG(image);
 
 						File.saveBytes(imagePath, bytes);
 						#end
@@ -842,6 +842,8 @@ class IOSPlatform extends PlatformTarget
 			for (ndll in project.ndlls)
 			{
 				// if (ndll.haxelib != null) {
+
+				ProjectHelper.buildLibrary(project, ndll, "iPhone", "lib", libExt);
 
 				var releaseLib = NDLL.getLibraryPath(ndll, "iPhone", "lib", libExt);
 				var debugLib = NDLL.getLibraryPath(ndll, "iPhone", "lib", libExt, true);

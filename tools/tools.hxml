@@ -7,3 +7,4 @@
 -cp ../src
 -lib lime
 -lib hxp
+-lib format

@@ -190,6 +190,7 @@ class WebAssemblyPlatform extends PlatformTarget
 
 		for (i in 0...project.ndlls.length)
 		{
+			ProjectHelper.buildLibrary(project, project.ndlls[i], "Emscripten", "lib", ".a");
 			contextNDLLs[i].path = NDLL.getLibraryPath(project.ndlls[i], "Emscripten", "lib", ".a", project.debug);
 		}
 
@@ -204,7 +205,7 @@ class WebAssemblyPlatform extends PlatformTarget
 
 		if (icons.length == 0)
 		{
-			icons = [new Icon(System.findTemplate(project.templatePaths, "default/icon.svg"))];
+			icons = [new Icon(System.findTemplate(project.templatePaths, "default/icon.png"))];
 		}
 
 		if (IconHelper.createIcon(icons, 192, 192, Path.combine(applicationDirectory, "favicon.png")))

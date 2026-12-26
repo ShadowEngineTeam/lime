@@ -121,7 +121,7 @@ class WindowsPlatform extends PlatformTarget
 
 		if (icons.length == 0)
 		{
-			icons = [new Icon(System.findTemplate(project.templatePaths, "default/icon.svg"))];
+			icons = [new Icon(System.findTemplate(project.templatePaths, "default/icon.png"))];
 		}
 
 		for (dependency in project.dependencies)

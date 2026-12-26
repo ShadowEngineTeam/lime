@@ -309,7 +309,7 @@ class MacPlatform extends PlatformTarget
 
 			if (icons.length == 0)
 			{
-				icons = [new Icon(System.findTemplate(project.templatePaths, "default/icon.svg"))];
+				icons = [new Icon(System.findTemplate(project.templatePaths, "default/icon.png"))];
 			}
 
 			IconHelper.createMacIcon(icons, Path.combine(contentDirectory, "icon.icns"));

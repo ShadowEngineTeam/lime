@@ -3,13 +3,7 @@
 .DS_Store?
 Export/
 templates/bin/alias/*
-#ndll/*/lime*
-#ndll/*/liblime*
-#ndll/*/*.hash
-#ndll/*/*.so
-#ndll/*/*.dylib
-#ndll/*/*.lib
-#ndll/*/*.dll
+ndll
 project/all_objs
 project/obj
 project/vc*.pdb

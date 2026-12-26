@@ -67,7 +67,7 @@ class IconHelper
 
 			if (image != null)
 			{
-				var bytes = image.encode(PNG);
+				var bytes = ImageHelper.encodePNG(image);
 
 				if (bytes != null)
 				{
@@ -137,7 +137,7 @@ class IconHelper
 
 			if (image != null)
 			{
-				var bytes = image.encode(PNG);
+				var bytes = ImageHelper.encodePNG(image);
 
 				if (bytes != null)
 				{
@@ -190,7 +190,7 @@ class IconHelper
 
 			if (image != null)
 			{
-				var data:Bytes = image.encode(PNG);
+				var data:Bytes = ImageHelper.encodePNG(image);
 
 				if (data != null)
 				{
@@ -348,7 +348,7 @@ class IconHelper
 		switch (extension)
 		{
 			case "png", "jpg", "jpeg":
-				image = ImageHelper.resizeImage(Image.fromFile(icon.path), width, height);
+				image = ImageHelper.resizeImage(ImageHelper.loadImage(icon.path), width, height);
 
 			case "svg":
 				image = ImageHelper.rasterizeSVG(icon.path, width, height);
