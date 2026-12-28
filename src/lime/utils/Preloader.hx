@@ -15,8 +15,46 @@ import lime.utils.AssetType;
 import lime.utils.Log;
 
 @:access(lime.utils.AssetLibrary)
+#if (cpp && emscripten)
+@:cppFileCode('
+#include <emscripten.h>
+
+EM_JS(void, lime_set_loading_screen, (const char *text, double progress), {
+	if (Module["limeSetLoading"]) Module["limeSetLoading"](UTF8ToString(text), progress < 0 ? null : progress);
+});
+')
+#end
 class Preloader
 {
+	/**
+		Whether the game shows its loading with `setLoadingScreen`. A preloader sets this in its
+		constructor to keep the loading screen of the web page up, which is taken down for one that
+		draws its own.
+	**/
+	public static var usesLoadingScreen:Bool = false;
+
+	/**
+		Updates the loading screen of the web page, which is up from before the game is downloaded until
+		`hideLoadingScreen` is called. It does nothing on other targets.
+
+		@param	text	What to show
+		@param	progress	From 0 to 1, or below 0 for a bar that just keeps moving
+	**/
+	public static function setLoadingScreen(text:String, progress:Float = -1):Void
+	{
+		#if (cpp && emscripten)
+		untyped __cpp__("lime_set_loading_screen({0}.utf8_str(), {1})", text, progress);
+		#end
+	}
+
+	/**
+		Takes the loading screen of the web page down.
+	**/
+	public static function hideLoadingScreen():Void
+	{
+		setLoadingScreen("");
+	}
+
 	public var complete(default, null):Bool;
 	public var onComplete = new Event<Void->Void>();
 	public var onProgress = new Event<Int->Int->Void>();

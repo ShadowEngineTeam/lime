@@ -804,9 +804,6 @@
 		var loadingFill = document.getElementById ("statusFill");
 		var loadingPercent = document.getElementById ("statusPercent");
 
-		// With -D lime-web-loading the loading screen stays up once the game starts, and the game calls
-		// Module.limeSetLoading to update it, and to take it down with no text
-		var gameLoading = "::if SET_LIME_WEB_LOADING::true::end::" === "true";
 
 		// progress is 0 to 1, or left out for a bar that just keeps moving
 		function setLoading (text, progress)
@@ -828,6 +825,7 @@
 			}
 		}
 
+		// For lime.utils.Preloader. The game takes the loading screen down once it is ready, with no text
 		Module.limeSetLoading = setLoading;
 
 		// Downloads the .wasm ourselves so there is something to show while it comes in. A file the browser has cached
@@ -857,7 +855,7 @@
 			{
 				showing = true;
 				update ();
-			}, gameLoading ? 0 : SHOW_AFTER);
+			}, SHOW_AFTER);
 
 			async function download (attempt)
 			{
@@ -947,8 +945,7 @@
 			download (1).then (function (result)
 			{
 				clearTimeout (timer);
-				if (gameLoading) setLoading ("Starting...", null);
-				else setLoading ("");
+				setLoading ("Starting...", null);
 				onInstance (result.instance, result.module);
 			}, function (error)
 			{
