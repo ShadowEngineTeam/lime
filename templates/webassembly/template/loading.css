@@ -1,4 +1,4 @@
-/* The loading screen. A project can have its own in templates/webassembly/template/loading.css */
+/* The loading screen. A preloader changes its look in templates/webassembly/template/preloader/<its class, with the package>.css */
 #status { position: fixed; inset: 0; z-index: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px; color: #ffffff; font: 20px sans-serif; pointer-events: none; }
 #status[hidden] { display: none; }
 #statusBar { width: min(320px, 70vw); height: 6px; border-radius: 3px; background: #333333; overflow: hidden; }

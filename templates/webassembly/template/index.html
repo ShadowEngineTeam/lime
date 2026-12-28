@@ -25,6 +25,7 @@
 		#landscapePrompt { position: fixed; top: 10%; left: 10%; width: 80%; z-index: 2; padding: 16px; border: 1px solid #888; border-radius: 12px; background: #181818; color: white; font: 600 18px/1.4 sans-serif; }
 	</style>
 	<link rel="stylesheet" href="./loading.css">
+	::if (PRELOADER_NAME)::<link rel="stylesheet" href="./preloader/::PRELOADER_NAME::.css">::end::
 
 </head>
 <body>
