@@ -98,6 +98,15 @@ class WebAssemblyPlatform extends PlatformTarget
 				System.copyFile(source, applicationDirectory + project.app.file + extension);
 			}
 		}
+
+		var page = applicationDirectory + "index.html";
+		var wasm = applicationDirectory + project.app.file + ".wasm";
+
+		if (FileSystem.exists(page) && FileSystem.exists(wasm))
+		{
+			var size = FileSystem.stat(wasm).size;
+			File.saveContent(page, ~/var wasmSize = \d+;/.replace(File.getContent(page), "var wasmSize = " + size + ";"));
+		}
 	}
 
 	public override function deploy():Void

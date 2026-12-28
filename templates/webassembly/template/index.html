@@ -838,6 +838,9 @@
 			return (bytes / 1048576).toFixed (1) + " MB";
 		}
 
+		// The build puts the size of the .wasm here. A server that compresses it, as GitHub Pages does, only tells the compressed size
+		var wasmSize = 0;
+
 		Module.instantiateWasm = function (imports, onInstance)
 		{
 			var url = "./::APP_FILE::.wasm";
@@ -847,7 +850,7 @@
 			{
 				if (!showing) return;
 
-				// The full size is left out when it is not known, as with a Content-Encoding, where the length is the
+				// The full size is left out when it is not known: with a Content-Encoding and no wasmSize the length is the
 				// compressed size and the bytes read here are not
 				setLoading ("Downloading WASM... " + megabytes (loaded) + (total > 0 ? " / " + megabytes (total) : ""), total > 0 ? loaded / total : null);
 			}
@@ -877,7 +880,8 @@
 					if (!response.body)
 						return await WebAssembly.instantiate (await response.arrayBuffer (), imports);
 
-					if (!response.headers.get ("Content-Encoding")) total = +response.headers.get ("Content-Length") || 0;
+					if (wasmSize) total = wasmSize;
+					else if (!response.headers.get ("Content-Encoding")) total = +response.headers.get ("Content-Length") || 0;
 
 					// A cloned stream can buffer the entire download when compilation falls behind.
 					if ((navigator.maxTouchPoints > 0 || matchMedia ("(any-pointer: coarse)").matches) && typeof TransformStream !== "undefined")
