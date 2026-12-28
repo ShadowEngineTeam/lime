@@ -141,7 +141,7 @@ class ApplicationMain
 		#end
 
 		#if emscripten
-		app.preloader.onProgress.add((loaded, total) -> lime.utils.Preloader.setLoadingScreen("Loading...", total > 0 ? loaded / total : -1));
+		app.preloader.onProgress.add((loaded, total) -> lime.utils.Preloader.setLoadingScreen("Downloading assets ", total > 0 ? loaded / total : -1));
 		app.preloader.onComplete.add(lime.utils.Preloader.hideLoadingScreen);
 		#end
 

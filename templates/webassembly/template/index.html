@@ -6,7 +6,7 @@
 
 	<title>::APP_TITLE::</title>
 
-	<meta id="viewport" name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+	<meta id="viewport" name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
 	<meta name="mobile-web-app-capable" content="yes">
 
 	::if favicons::::foreach (favicons)::
@@ -32,7 +32,7 @@
 
 	<div id="content">
 		<div id="status" hidden>
-			<div id="statusLabel"></div>
+			<div id="statusLabel"><span id="statusText"></span><span id="statusDots"></span></div>
 			<div id="statusBar"><div id="statusFill"></div></div>
 			<div id="statusPercent"></div>
 		</div>
@@ -800,18 +800,20 @@
 		var loadingBox = document.getElementById ("status");
 		// SDL hides everything in the body but the canvas when the game opens its window
 		document.documentElement.appendChild (loadingBox);
-		var loadingLabel = document.getElementById ("statusLabel");
+		var loadingText = document.getElementById ("statusText");
 		var loadingBar = document.getElementById ("statusBar");
 		var loadingFill = document.getElementById ("statusFill");
 		var loadingPercent = document.getElementById ("statusPercent");
 
+		// The part of the bar the .wasm takes. The game fills the rest, so the bar goes along it once
+		var WASM_PART = 0.7;
 
 		// progress is 0 to 1, or left out for a bar that just keeps moving
 		function setLoading (text, progress)
 		{
 			loadingBox.hidden = !text;
 			if (!text) return;
-			loadingLabel.textContent = text;
+			loadingText.textContent = text;
 			loadingPercent.textContent = progress == null ? "" : Math.floor (Math.min (1, progress) * 100) + "%";
 
 			if (progress == null)
@@ -828,7 +830,10 @@
 		}
 
 		// For lime.utils.Preloader. The game takes the loading screen down once it is ready, with no text
-		Module.limeSetLoading = setLoading;
+		Module.limeSetLoading = function (text, progress)
+		{
+			setLoading (text, progress == null ? null : WASM_PART + (1 - WASM_PART) * Math.min (1, progress));
+		};
 
 		// Downloads the .wasm ourselves so there is something to show while it comes in. A file the browser has cached
 		// finishes before SHOW_AFTER, so the text only appears when there is really something to wait for.
@@ -853,7 +858,7 @@
 
 				// The full size is left out when it is not known: with a Content-Encoding and no wasmSize the length is the
 				// compressed size and the bytes read here are not
-				setLoading ("Downloading WASM... " + megabytes (loaded) + (total > 0 ? " / " + megabytes (total) : ""), total > 0 ? loaded / total : null);
+				setLoading ("Downloading WASM \n" + megabytes (loaded) + (total > 0 ? " / " + megabytes (total) : "") + " ", total > 0 ? Math.min (1, loaded / total) * WASM_PART : null);
 			}
 
 			var timer = setTimeout (function ()
@@ -897,7 +902,7 @@
 							flush: function ()
 							{
 								finished = true;
-								if (showing) setLoading ("Compiling WASM...", null);
+								if (showing) setLoading ("Compiling WASM ", WASM_PART);
 							}
 						});
 						var body = response.body.pipeThrough (progress);
@@ -915,7 +920,7 @@
 								if (finished) return resolve (false);
 								if (result.done)
 								{
-									if (showing) setLoading ("Compiling WASM...", null);
+									if (showing) setLoading ("Compiling WASM ", WASM_PART);
 									return resolve (true);
 								}
 
@@ -951,7 +956,7 @@
 			download (1).then (function (result)
 			{
 				clearTimeout (timer);
-				setLoading ("Starting...", null);
+				setLoading ("Downloading assets ", WASM_PART);
 				onInstance (result.instance, result.module);
 			}, function (error)
 			{
