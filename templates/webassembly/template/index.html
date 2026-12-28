@@ -823,6 +823,7 @@
 			{
 				loadingBar.className = "";
 				loadingFill.style.width = Math.min (1, progress) * 100 + "%";
+				loadingBox.style.setProperty ("--progress", Math.min (1, progress)); // for a preloader's style
 			}
 		}
 
