@@ -1,0 +1,188 @@
+import javax.swing.JOptionPane
+import javax.swing.JPasswordField
+import org.objectweb.asm.*
+
+apply plugin: 'com.android.application'
+
+System.setProperty('java.awt.headless','false')
+
+//Uncomment to debug deprecation warnings.
+/* tasks.withType(JavaCompile) {
+	options.compilerArgs << "-Xlint:unchecked" << "-Xlint:deprecation"
+} */
+
+android {
+	namespace "::APP_PACKAGE::"
+	compileSdkVersion Integer.parseInt(project.ANDROID_BUILD_SDK_VERSION)
+	buildToolsVersion project.ANDROID_BUILD_TOOLS_VERSION
+	::if (ANDROID_GRADLE_PLUGIN>="4.0")::ndkPath '::ANDROID_NDK_ROOT_ESCAPED::'::end::
+	::if (ANDROID_NDK_VERSION)::ndkVersion '::ANDROID_NDK_VERSION::'::end::
+
+	defaultConfig {
+		applicationId "::META_PACKAGE_NAME::"
+		minSdkVersion Integer.parseInt(project.ANDROID_BUILD_MIN_SDK_VERSION)
+		targetSdkVersion Integer.parseInt(project.ANDROID_BUILD_TARGET_SDK_VERSION)
+		versionCode Integer.parseInt(project.VERSION_CODE)
+		versionName project.VERSION_NAME
+		::if (languages != null)::resConfigs ::foreach languages::"::__current__::", ::end::""::end::
+	}
+
+	::if KEY_STORE::
+	signingConfigs {
+		if (project.KEY_STORE_PASSWORD == 'null') {
+			def keyStoreFile = project.KEY_STORE.split('/')
+			keyStoreFile = keyStoreFile[keyStoreFile.length - 1]
+			project.KEY_STORE_PASSWORD = getPassword('\nPlease enter key password for ' + keyStoreFile + ':');
+		}
+
+		if (project.KEY_STORE_ALIAS_PASSWORD == 'null') {
+			project.KEY_STORE_ALIAS_PASSWORD = getPassword("\nPlease enter key alias password for alias " + project.KEY_STORE_ALIAS + ":")
+		}
+
+		release {
+			storeFile file(project.KEY_STORE)
+			storePassword project.KEY_STORE_PASSWORD
+			keyAlias project.KEY_STORE_ALIAS
+			keyPassword project.KEY_STORE_ALIAS_PASSWORD
+		}
+	}
+	::else::
+	File signingFile = file('signing.properties')
+	if(signingFile.exists()) {
+		Properties signing = new Properties()
+		signing.load(new FileInputStream(signingFile))
+
+		signingConfigs {
+			release {
+				storeFile file(signing["KEY_STORE"])
+				storePassword signing["KEY_STORE_PASSWORD"]
+				keyAlias signing["KEY_STORE_ALIAS"]
+				keyPassword signing["KEY_STORE_ALIAS_PASSWORD"]
+			}
+		}
+	} else {
+		signingConfigs {
+			release
+		}
+	}
+	::end::
+
+	buildTypes {
+		release {
+			minifyEnabled false
+			::if (SET_ANDROID_DEBUGGABLE || DEBUG)::debuggable true::end::
+			signingConfig signingConfigs.release
+			proguardFiles getDefaultProguardFile('proguard-android-optimize.txt')
+		}
+	}
+
+	buildFeatures {
+        	buildConfig = true
+	}
+
+	androidComponents {
+		onVariants(selector().all()) { variant ->
+			variant.outputs.forEach { output ->
+				if (output.outputFileName.get().endsWith('.apk')) {
+					output.outputFileName.set("::APP_FILE::-${variant.buildType}.apk")
+				}
+			}
+		}
+	}
+
+	::if (ANDROID_PLAY_ASSETS_DELIVERY_PACKS)::
+	assetPacks = [::foreach (ANDROID_PLAY_ASSETS_DELIVERY_PACKS):: ":::__current__::" ::end::]
+	::end::
+}
+
+dependencies {
+	::if (ANDROID_USE_ANDROIDX)::
+	implementation "androidx.core:core:1.20.0"
+	implementation "androidx.documentfile:documentfile:1.1.0"
+	::end::
+	implementation fileTree(dir: 'libs', include: ['*.jar'])
+	::if (ANDROID_LIBRARY_PROJECTS)::::foreach (ANDROID_LIBRARY_PROJECTS)::implementation project(':deps:::name::')
+	::end::::end::
+	::if (ANDROID_LIBRARY_DEPENDENCIES)::::foreach (ANDROID_LIBRARY_DEPENDENCIES)::implementation('::__current__::')
+	::end::::end::
+}
+
+tasks.whenTaskAdded { task ->
+	if (task.name.startsWith("bundle")) {
+		task.doLast {
+			def flavor = task.name.substring("bundle".length()).uncapitalize()
+			def outputDir = "${buildDir}/outputs/bundle/${flavor}"
+			def originalFile = file("${outputDir}/app-${flavor}.aab")
+			def renamedFile = file("${outputDir}/::APP_FILE::-${flavor}.aab")
+
+			if (renamedFile.exists()) {
+				renamedFile.delete()
+			}
+
+			if (originalFile.exists()) {
+				originalFile.renameTo(renamedFile)
+			}
+		}
+	}
+}
+
+def patchSDLActivity(task) {
+	task.doLast {
+		def classDir = task.destinationDirectory.get().asFile
+		def classFile = file("${classDir}/org/libsdl/app/SDLActivity.class")
+		if (classFile.exists()) {
+			logger.lifecycle("Patching SDLActivity.class to add getContext()Landroid/content/Context;")
+			def bytes = classFile.bytes
+			def reader = new ClassReader(bytes)
+			def writer = new ClassWriter(reader, ClassWriter.COMPUTE_MAXS)
+			reader.accept(new ClassVisitor(Opcodes.ASM7, writer) {
+				@Override
+				void visitEnd() {
+					super.visitEnd()
+					MethodVisitor mv = super.visitMethod(
+						Opcodes.ACC_PUBLIC | Opcodes.ACC_STATIC,
+						"getContext",
+						"()Landroid/content/Context;",
+						null, null
+					)
+					mv.visitCode()
+					mv.visitMethodInsn(
+						Opcodes.INVOKESTATIC,
+						"org/libsdl/app/SDLActivity",
+						"getContext",
+						"()Landroid/app/Activity;",
+						false
+					)
+					mv.visitInsn(Opcodes.ARETURN)
+					mv.visitMaxs(1, 1)
+					mv.visitEnd()
+				}
+			}, 0)
+			classFile.bytes = writer.toByteArray()
+		}
+	}
+}
+
+afterEvaluate {
+	tasks.matching { it.name in ["compileDebugJavaWithJavac", "compileReleaseJavaWithJavac"] }.configureEach { patchSDLActivity(it) }
+}
+
+def getPassword(message) {
+    def password = ''
+    if (System.console() == null) {
+        def field = new JPasswordField()
+        def result = JOptionPane.showConfirmDialog(
+            null,
+            field,
+            message,
+            JOptionPane.OK_CANCEL_OPTION,
+            JOptionPane.PLAIN_MESSAGE
+        )
+        if (result == JOptionPane.OK_OPTION) {
+            password = new String(field.getPassword())
+        }
+    } else {
+        password = System.console().readPassword(message)
+    }
+    return password
+}

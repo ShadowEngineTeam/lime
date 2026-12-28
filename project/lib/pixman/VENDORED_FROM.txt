@@ -1,0 +1,4 @@
+b88b92e512a33a222e08352e87ff90a57d33c7b5 (gitlab.freedesktop.org/pixman/pixman master, one commit past the one FunkinCrew/lime pins)
+
+No local changes. The symlinks under .gitlab-ci.d and pixman/pixman-arm-detect-win32.asm are
+plain files holding the link target here.

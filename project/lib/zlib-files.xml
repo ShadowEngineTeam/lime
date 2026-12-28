@@ -1,0 +1,173 @@
+<xml>
+
+	<files id="native-toolkit-zlib" dependIncludes="true">
+
+		<compilerflag value="-I${NATIVE_TOOLKIT_PATH}/custom/zlib" />
+		<compilerflag value="-I${NATIVE_TOOLKIT_PATH}/zlib" />
+
+		<compilerflag value="-DZLIB_COMPAT" />
+		<compilerflag value="-DWITH_GZFILEOP" />
+		<compilerflag value="-DWITH_OPTIM" />
+
+		<!-- hxcpp links its own zlib-ng into the same binary -->
+		<section if="emscripten">
+
+			<compilerflag value="-Dalloc_deflate=lime_alloc_deflate" />
+			<compilerflag value="-Dalloc_inflate=lime_alloc_inflate" />
+			<compilerflag value="-Dfree_inflate=lime_free_inflate" />
+			<compilerflag value="-Dcrc32_small=lime_crc32_small" />
+			<compilerflag value="-Dzng_alloc_aligned=lime_zng_alloc_aligned" />
+			<compilerflag value="-Dzng_free_aligned=lime_zng_free_aligned" />
+
+		</section>
+
+		<section unless="isMsvc">
+
+			<compilerflag value="-DHAVE_UNISTD_H" />
+			<compilerflag value="-DHAVE_CPUID_GNU" unless="HXCPP_ARMV7 || HXCPP_ARM64" />
+			<compilerflag value="-DHAVE_ATTRIBUTE_ALIGNED" />
+			<compilerflag value="-DHAVE_BUILTIN_ASSUME_ALIGNED" />
+			<compilerflag value="-DHAVE_VISIBILITY_HIDDEN" />
+
+		</section>
+
+		<section if="isMsvc">
+
+			<compilerflag value="-D_CRT_SECURE_NO_DEPRECATE" />
+			<compilerflag value="-D_CRT_NONSTDC_NO_DEPRECATE" />
+
+			<section unless="HXCPP_ARM64">
+
+				<compilerflag value="-DHAVE_CPUID_MS"  />
+				<compilerflag value="-D__SSE__=1" />
+				<compilerflag value="-D__SSE2__=1" />
+
+			</section>
+
+		</section>
+
+		<section if="emscripten">
+
+			<compilerflag value="-DDISABLE_RUNTIME_CPU_DETECTION" />
+			<compilerflag value="-DX86_FEATURES" />
+			<compilerflag value="-DX86_SSE2" />
+			<compilerflag value="-DX86_SSE41" />
+			<compilerflag value="-msse4.1" />
+
+		</section>
+
+		<section unless="HXCPP_ARM64 || HXCPP_ARMV7 || emscripten">
+
+			<compilerflag value="-DX86_FEATURES" />
+			<compilerflag value="-DX86_HAVE_XSAVE_INTRIN" unless="isMsvc" />
+			<compilerflag value="-DX86_SSE2" />
+			<compilerflag value="-DX86_SSSE3" />
+			<compilerflag value="-DX86_SSE41" />
+			<compilerflag value="-DX86_SSE42" />
+			<compilerflag value="-DX86_PCLMULQDQ_CRC" />
+			<compilerflag value="-DX86_AVX2" />
+
+		</section>
+
+		<section if="HXCPP_ARM64 || HXCPP_ARMV7">
+
+			<compilerflag value="-DARM_FEATURES" />
+			<compilerflag value="-DARM_NEON" />
+			<compilerflag value="-DARM_NEON_HASLD4" />
+
+			<section if="HXCPP_ARM64">
+
+				<compilerflag value="-DARM_CRC32" />
+				<compilerflag value="-DARM_CRC32_INTRIN" unless="isMsvc" />
+				<compilerflag value="-DHAVE_ARM_ACLE_H" unless="isMsvc" />
+				<compilerflag value="-DARM_NEON_DOTPROD" />
+				<compilerflag value="-DARM_PMULL_EOR3" />
+
+			</section>
+
+		</section>
+
+		<file name="${NATIVE_TOOLKIT_PATH}/zlib/adler32.c" />
+		<file name="${NATIVE_TOOLKIT_PATH}/zlib/compress.c" />
+		<file name="${NATIVE_TOOLKIT_PATH}/zlib/crc32.c" />
+		<file name="${NATIVE_TOOLKIT_PATH}/zlib/crc32_braid_comb.c" />
+		<file name="${NATIVE_TOOLKIT_PATH}/zlib/deflate.c" />
+		<file name="${NATIVE_TOOLKIT_PATH}/zlib/deflate_fast.c" />
+		<file name="${NATIVE_TOOLKIT_PATH}/zlib/deflate_huff.c" />
+		<file name="${NATIVE_TOOLKIT_PATH}/zlib/deflate_medium.c" />
+		<file name="${NATIVE_TOOLKIT_PATH}/zlib/deflate_quick.c" />
+		<file name="${NATIVE_TOOLKIT_PATH}/zlib/deflate_rle.c" />
+		<file name="${NATIVE_TOOLKIT_PATH}/zlib/deflate_slow.c" />
+		<file name="${NATIVE_TOOLKIT_PATH}/zlib/deflate_stored.c" />
+		<file name="${NATIVE_TOOLKIT_PATH}/zlib/functable.c" />
+		<file name="${NATIVE_TOOLKIT_PATH}/zlib/infback.c" />
+		<file name="${NATIVE_TOOLKIT_PATH}/zlib/inflate.c" />
+		<file name="${NATIVE_TOOLKIT_PATH}/zlib/inftrees.c" />
+		<file name="${NATIVE_TOOLKIT_PATH}/zlib/insert_string.c" />
+		<file name="${NATIVE_TOOLKIT_PATH}/zlib/trees.c" />
+		<file name="${NATIVE_TOOLKIT_PATH}/zlib/uncompr.c" />
+		<file name="${NATIVE_TOOLKIT_PATH}/zlib/zutil.c" />
+		<file name="${NATIVE_TOOLKIT_PATH}/zlib/gzlib.c" />
+		<file name="${NATIVE_TOOLKIT_PATH}/zlib/gzread.c" />
+		<file name="${NATIVE_TOOLKIT_PATH}/zlib/gzwrite.c" />
+		<file name="${NATIVE_TOOLKIT_PATH}/zlib/cpu_features.c" unless="emscripten" />
+
+		<section>
+
+			<file name="${NATIVE_TOOLKIT_PATH}/zlib/arch/generic/adler32_c.c" />
+			<file name="${NATIVE_TOOLKIT_PATH}/zlib/arch/generic/chunkset_c.c" />
+			<file name="${NATIVE_TOOLKIT_PATH}/zlib/arch/generic/compare256_c.c" />
+			<file name="${NATIVE_TOOLKIT_PATH}/zlib/arch/generic/crc32_braid_c.c" />
+			<file name="${NATIVE_TOOLKIT_PATH}/zlib/arch/generic/crc32_chorba_c.c" />
+			<file name="${NATIVE_TOOLKIT_PATH}/zlib/arch/generic/slide_hash_c.c" />
+
+		</section>
+
+		<section unless="HXCPP_ARM64 || HXCPP_ARMV7">
+
+			<file name="${NATIVE_TOOLKIT_PATH}/zlib/arch/x86/x86_features.c" tag="sse2" unless="emscripten" />
+			<file name="${NATIVE_TOOLKIT_PATH}/zlib/arch/x86/chunkset_sse2.c" tag="sse2" />
+			<file name="${NATIVE_TOOLKIT_PATH}/zlib/arch/x86/compare256_sse2.c" tag="sse2" />
+			<file name="${NATIVE_TOOLKIT_PATH}/zlib/arch/x86/crc32_chorba_sse2.c" tag="sse2" />
+			<file name="${NATIVE_TOOLKIT_PATH}/zlib/arch/x86/slide_hash_sse2.c" tag="sse2" />
+			<file name="${NATIVE_TOOLKIT_PATH}/zlib/arch/x86/adler32_ssse3.c" tag="ssse3" unless="emscripten" />
+			<file name="${NATIVE_TOOLKIT_PATH}/zlib/arch/x86/chunkset_ssse3.c" tag="ssse3" unless="emscripten" />
+			<file name="${NATIVE_TOOLKIT_PATH}/zlib/arch/x86/crc32_chorba_sse41.c" tag="sse41" />
+			<file name="${NATIVE_TOOLKIT_PATH}/zlib/arch/x86/adler32_sse42.c" tag="sse42" unless="emscripten" />
+			<file name="${NATIVE_TOOLKIT_PATH}/zlib/arch/x86/crc32_pclmulqdq.c" tag="pclmul" unless="emscripten" />
+			<file name="${NATIVE_TOOLKIT_PATH}/zlib/arch/x86/adler32_avx2.c" tag="avx2" unless="emscripten" />
+			<file name="${NATIVE_TOOLKIT_PATH}/zlib/arch/x86/chunkset_avx2.c" tag="avx2" unless="emscripten" />
+			<file name="${NATIVE_TOOLKIT_PATH}/zlib/arch/x86/compare256_avx2.c" tag="avx2" unless="emscripten" />
+			<file name="${NATIVE_TOOLKIT_PATH}/zlib/arch/x86/slide_hash_avx2.c" tag="avx2" unless="emscripten" />
+
+		</section>
+
+		<section if="HXCPP_ARM64 || HXCPP_ARMV7">
+
+			<section if="HXCPP_ARMV7">
+	
+				<compilerflag value="-mfpu=neon" />
+				<compilerflag value="-mfloat-abi=hard" if="linux" />
+
+			</section>
+
+			<file name="${NATIVE_TOOLKIT_PATH}/zlib/arch/arm/arm_features.c" />
+			<file name="${NATIVE_TOOLKIT_PATH}/zlib/arch/arm/slide_hash_armv6.c" />
+			<file name="${NATIVE_TOOLKIT_PATH}/zlib/arch/arm/adler32_neon.c" />
+			<file name="${NATIVE_TOOLKIT_PATH}/zlib/arch/arm/chunkset_neon.c" />
+			<file name="${NATIVE_TOOLKIT_PATH}/zlib/arch/arm/compare256_neon.c" />
+			<file name="${NATIVE_TOOLKIT_PATH}/zlib/arch/arm/slide_hash_neon.c" />
+
+			<section if="HXCPP_ARM64">
+
+				<file name="${NATIVE_TOOLKIT_PATH}/zlib/arch/arm/crc32_armv8.c" />
+				<file name="${NATIVE_TOOLKIT_PATH}/zlib/arch/arm/adler32_neon_dotprod.c" />
+				<file name="${NATIVE_TOOLKIT_PATH}/zlib/arch/arm/crc32_armv8_pmull_eor3.c" />
+
+			</section>
+
+		</section>
+
+	</files>
+
+</xml>

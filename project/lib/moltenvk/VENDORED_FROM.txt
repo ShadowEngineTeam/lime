@@ -1,0 +1,12 @@
+https://github.com/KhronosGroup/MoltenVK db66022459ffb663aa2b50f6b018bc2e124f5edf (v1.4.2)
+https://github.com/USCiLab/cereal a56bad8bbb770ee266e930c95d37fff2a5be7fea (include/cereal, only the headers MoltenVK uses)
+
+The sources are unchanged. Only the folders moved: MoltenVK/MoltenVK/API is include/MoltenVK, the rest of
+MoltenVK/MoltenVK is MoltenVK, and MoltenVKShaderConverter/MoltenVKShaderConverter is MoltenVKShaderConverter.
+
+Added here:
+- include/mvkGitRevDerived.h: MoltenVK's build makes it from the commit above.
+- include/vulkan: points to bgfx's Vulkan headers.
+
+SPIRV-Cross and SPIRV-Tools are bgfx's copies (bgfx/3rdparty). SPIRV-Cross has to be at least as new as the one in
+MoltenVK's ExternalRevisions.

@@ -1,0 +1,9 @@
+4f023e210f1ab9989d24fe2c86c1370a27badd27 (libsdl-org/SDL_image, the commit FunkinCrew/lime pins)
+
+No local changes. Left out: the prebuilt DLLs in VisualC/external/optional. Some files have CRLF
+line endings here.
+
+external/ holds only libwebp, the one SDL_image submodule sdl_image-files.xml builds, at the commit
+SDL_image pins, without its .git* files:
+  libwebp  0b4545ee8210ff72ec47ab1ad56c2e7460663d11 (libsdl-org/libwebp)
+The other submodules (aom, dav1d, jpeg, libavif, libjxl, libpng, libtiff, zlib) are left out.

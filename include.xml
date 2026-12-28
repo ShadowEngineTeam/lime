@@ -1,0 +1,125 @@
+<?xml version="1.0" encoding="utf-8"?>
+<extension>
+
+	<set name="lime" />
+
+	<log error="Lime ${lime} is not compatible with Haxe ${haxe} (version 4.2.5 or higher is required)" if="${haxe &lt; 4.2.5}" />
+
+	<define name="native" if="cpp" />
+
+	<define name="lime-shadow" />
+	<define name="lime-cairo" if="native" />
+	<define name="lime-cffi" if="native" />
+	<define name="lime-harfbuzz" if="native" />
+	<define name="lime-miniaudio" if="native" />
+	<define name="lime-native" if="native" />
+	<define name="lime-bgfx" />
+
+	<haxedef name="no-compilation" />
+
+	<templatePath name="templates" />
+
+	<sample path="samples" unless="openfl" />
+
+	<section if="hxp" unless="lime-tools">
+
+		<target name="android" path="tools/platforms/AndroidPlatform.hx" />
+		<target name="ios" path="tools/platforms/IOSPlatform.hx" />
+		<target name="linux" path="tools/platforms/LinuxPlatform.hx" />
+		<target name="mac" path="tools/platforms/MacPlatform.hx" />
+		<target name="webassembly" path="tools/platforms/WebAssemblyPlatform.hx" />
+		<target name="windows" path="tools/platforms/WindowsPlatform.hx" />
+
+	</section>
+
+	<section unless="display">
+
+		<section unless="force-synchronous || force_synchronous">
+			<haxedef name="lime-threads" if="native" unless="emscripten" />
+			<haxedef name="lime-threads-deque" if="native" unless="emscripten" />
+
+			<!-- The web has threads unless it is built without pthreads -->
+			<haxedef name="lime-threads" if="emscripten" unless="HXCPP_NO_WASM_PTHREADS" />
+			<haxedef name="lime-threads-deque" if="emscripten" unless="HXCPP_NO_WASM_PTHREADS" />
+		</section>
+
+		<haxedef name="HXCPP_WASM_PTHREADS" if="emscripten" unless="HXCPP_NO_WASM_PTHREADS" />
+
+		<ndll name="lime" if="native" unless="static_link" />
+
+		<section if="android">
+			<dependency name="extension-api" path="dependencies/extension-api" if="android" />
+			<dependency name="androidtools" path="dependencies/androidtools" if="android" />
+
+			<config:android extension="org.haxe.extension.Tools" />
+
+			<config:android>
+				<manifest>
+					<uses-permission android:name="android.permission.WAKE_LOCK" />
+					<uses-permission android:name="android.permission.INTERNET" />
+					<uses-permission android:name="android.permission.VIBRATE" />
+					<uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+					<uses-permission android:name="android.permission.ACCESS_MEDIA_LOCATION" />
+					<uses-permission android:name="android.permission.BLUETOOTH_CONNECT" />
+					<uses-permission android:name="android.permission.BLUETOOTH_SCAN" />
+					<uses-permission android:name="android.permission.BLUETOOTH" android:maxSdkVersion="30" />
+					<uses-permission android:name="android.permission.READ_MEDIA_IMAGES" />
+					<uses-permission android:name="android.permission.READ_MEDIA_VIDEO" />
+					<uses-permission android:name="android.permission.READ_MEDIA_AUDIO" />
+					<uses-permission android:name="android.permission.READ_MEDIA_VISUAL_USER_SELECTED" />
+					<uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE" android:maxSdkVersion="32" />
+					<uses-permission android:name="android.permission.WRITE_EXTERNAL_STORAGE" android:maxSdkVersion="29" />
+					<uses-permission android:name="android.permission.MANAGE_EXTERNAL_STORAGE" />
+				</manifest>
+			</config:android>
+		</section>
+
+		<section if="ios">
+			<dependency name="AudioToolbox.framework" />
+			<dependency name="AVFoundation.framework" />
+			<dependency name="CoreAudio.framework" />
+			<dependency name="CoreBluetooth.framework" />
+			<dependency name="CoreGraphics.framework" />
+			<dependency name="CoreHaptics.framework" />
+			<dependency name="CoreMedia.framework" />
+			<dependency name="CoreMotion.framework" />
+			<dependency name="CoreText.framework" />
+			<dependency name="CoreVideo.framework" />
+			<dependency name="Foundation.framework" />
+			<dependency name="GameController.framework" />
+			<dependency name="IOSurface.framework" />
+			<dependency name="MediaPlayer.framework" />
+			<dependency name="Metal.framework" />
+			<dependency name="MetalKit.framework" />
+			<dependency name="OpenGLES.framework" />
+			<dependency name="QuartzCore.framework" />
+			<dependency name="Security.framework" />
+			<dependency name="UIKit.framework" />
+			<dependency name="UniformTypeIdentifiers.framework" />
+			<dependency name="VideoToolbox.framework" />
+
+			<config:ios class="Main.mm" />
+			<define name="HXCPP_IOS_MIN_VERSION" value="15.0" />
+		</section>
+
+		<section if="mac">
+			<define name="MACOSX_DEPLOYMENT_TARGET" value="12" />
+			<setenv name="MACOSX_DEPLOYMENT_TARGET" value="${MACOSX_DEPLOYMENT_TARGET}" />
+		</section>
+
+	</section>
+
+	<include haxelib="lime-samples" if="create" />
+
+	<section if="rebuild">
+
+		<config:project>
+			<rebuild fulldebug="true" />
+		</config:project>
+
+	</section>
+
+	<haxeflag name="--macro" value="addMetadata('@:build(lime._internal.macros.TimerMacro.build())', 'haxe.Timer')" />
+	<haxeflag name="--macro" value="addMetadata('@:build(lime._internal.macros.AssetsMacro.embedBytes())', 'haxe.io.Bytes')" />
+
+</extension>

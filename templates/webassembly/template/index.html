@@ -1,0 +1,1094 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+
+	<meta charset="utf-8">
+
+	<title>::APP_TITLE::</title>
+
+	<meta id="viewport" name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+	<meta name="mobile-web-app-capable" content="yes">
+
+	::if favicons::::foreach (favicons)::
+	<link rel="::__current__.rel::" type="::__current__.type::" href="::__current__.href::">::end::::end::
+
+	<script>
+		window.addEventListener ("touchmove", function (event) { event.preventDefault (); }, { passive: false });
+		window.addEventListener ("gesturestart", function (event) { event.preventDefault (); });
+	</script>
+
+	<style>
+		html,body { margin: 0; padding: 0; height: 100%; overflow: hidden; overscroll-behavior: none; background: #000000; }
+		html,body { -webkit-tap-highlight-color: transparent; -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; touch-action: none; }
+		#content { background: #000000; width: 100%; height: 100%; color: #ffffff; font: 20px sans-serif; display: flex; align-items: center; justify-content: center; text-align: center; }
+		#canvas { position: absolute; top: 0; left: 0; outline: none; }
+		#landscapePrompt { position: fixed; top: 10%; left: 10%; width: 80%; z-index: 2; padding: 16px; border: 1px solid #888; border-radius: 12px; background: #181818; color: white; font: 600 18px/1.4 sans-serif; }
+		#status { position: absolute; z-index: 1; display: flex; flex-direction: column; align-items: center; gap: 14px; }
+		#status[hidden] { display: none; }
+		#statusBar { width: min(320px, 70vw); height: 6px; border-radius: 3px; background: #333333; overflow: hidden; }
+		#statusFill { width: 0; height: 100%; border-radius: 3px; background: #ffffff; }
+		#statusBar.indeterminate #statusFill { width: 35%; animation: statusSlide 1.1s ease-in-out infinite; }
+		@keyframes statusSlide { from { transform: translateX(-100%); } to { transform: translateX(290%); } }
+	</style>
+
+</head>
+<body>
+
+	<div id="content">
+		<div id="status" hidden>
+			<div id="statusLabel"></div>
+			<div id="statusBar"><div id="statusFill"></div></div>
+		</div>
+		<canvas id="canvas" tabindex="-1" oncontextmenu="event.preventDefault ()"></canvas>
+	</div>
+	<button id="landscapePrompt" type="button" hidden></button>
+
+	<script>
+		(function ()
+		{
+			var touchDevice = navigator.maxTouchPoints > 0 || "ontouchstart" in window || matchMedia ("(any-pointer: coarse)").matches;
+			var portrait = matchMedia ("(orientation: portrait)");
+			if (!touchDevice || !portrait.matches) return;
+
+			var button = document.getElementById ("landscapePrompt");
+			var orientation = screen.orientation;
+			var fallback = "Rotate your device to landscape or tap here to continue.";
+
+			function dismiss ()
+			{
+				window.removeEventListener ("resize", checkOrientation);
+				button.hidden = true;
+			}
+
+			function checkOrientation ()
+			{
+				if (!portrait.matches) dismiss ();
+			}
+
+			button.textContent = fallback;
+			button.onclick = dismiss;
+			if (orientation && typeof orientation.lock === "function")
+			{
+				button.textContent = "Tap here to switch to landscape or rotate your device.";
+				button.onclick = async function ()
+				{
+					button.onclick = null;
+					try
+					{
+						if (!document.fullscreenElement && document.documentElement.requestFullscreen)
+							await document.documentElement.requestFullscreen ();
+						await orientation.lock ("landscape");
+						dismiss ();
+					}
+					catch (error)
+					{
+						button.textContent = fallback;
+						button.onclick = dismiss;
+					}
+				};
+			}
+
+			button.hidden = false;
+			window.addEventListener ("resize", checkOrientation);
+		})();
+	</script>
+
+	<script type="text/javascript">
+		var Module = {};
+		Module.canvas = document.getElementById ("canvas");
+		Module.setStatus = function (msg) { console.log (msg); };
+
+		// The game lock. While the game is open the browser leaves the keys it uses to the game. F1 to F11 do not open help,
+		// find, reload, a menu or the browser's fullscreen any more, and the game still gets them. F11 is left to the game,
+		// which toggles fullscreen itself. A click or tap puts the keyboard in the game, and in fullscreen the keyboard is
+		// locked to it, so Escape reaches the game and does not leave fullscreen (the Keyboard Lock API, which Chromium has
+		// and the others do not). F12 and anything held with Ctrl, Alt or Meta is left to the browser, for the developer
+		// tools and for reloading on purpose.
+		// Module.limeGameLock = false before this turns it off.
+		(function ()
+		{
+			if (Module.limeGameLock === false) return;
+
+			var keyboard = navigator.keyboard;
+
+			function fullscreenElement ()
+			{
+				return document.fullscreenElement || document.webkitFullscreenElement;
+			}
+
+			function lockKeyboard (lock)
+			{
+				if (!keyboard) return;
+
+				try
+				{
+					if (!lock) { keyboard.unlock (); return; }
+
+					var result = keyboard.lock ();
+					if (result && result.catch) result.catch (function () {});
+				}
+				catch (error) {}
+			}
+
+			function onKey (event)
+			{
+				if (event.ctrlKey || event.altKey || event.metaKey) return;
+
+				var target = event.target;
+				if (target && (target.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test (target.tagName))) return;
+
+				if (/^F([1-9]|1[01])$/.test (event.code))
+				{
+					// Not stopped, so the game gets it
+					event.preventDefault ();
+				}
+			}
+
+			// Before the game's own listeners, which are on the window as well
+			window.addEventListener ("keydown", onKey, true);
+			window.addEventListener ("keyup", onKey, true);
+
+			document.addEventListener ("fullscreenchange", function () { lockKeyboard (!!fullscreenElement ()); });
+			document.addEventListener ("webkitfullscreenchange", function () { lockKeyboard (!!fullscreenElement ()); });
+
+			function focusGame () { Module.canvas.focus ({ preventScroll: true }); }
+			window.addEventListener ("pointerdown", focusGame, true);
+			window.addEventListener ("focus", focusGame);
+		})();
+
+		// Crashes the game cannot report itself, like a WebAssembly trap or an abort on one of its threads, are shown
+		// in an alert. They are held back a moment, so the errors of a page that is about to reload are not shown.
+		var crashed = false, reloading = false;
+
+		function crash (message)
+		{
+			if (crashed) return;
+			crashed = true;
+
+			setTimeout (function ()
+			{
+				if (!reloading) alert (document.title + " crashed:\n\n" + message);
+			}, 100);
+		}
+
+		function describe (error)
+		{
+			if (error && error.stack) return String (error.stack);
+			if (error && error.message) return String (error.message);
+			return String (error);
+		}
+
+		Module.onAbort = function (what) { crash (describe (what)); };
+		window.addEventListener ("error", function (event) { crash (event.error ? describe (event.error) : event.message); });
+		window.addEventListener ("unhandledrejection", function (event) { crash (describe (event.reason)); });
+
+		// SDL's save folder and the folders in -D lime-web-persist (comma separated) are kept between visits.
+		// With threads they are in the browser's private storage (OPFS), read from disk as they are used, where the browser
+		// can open a file's sync access handle more than once. Where it cannot (Firefox, Safari) they are in IndexedDB,
+		// read into memory before main runs, and the changes are written back every few seconds and when the page is left.
+		// Without threads they are in IndexedDB too, read into memory before main runs, and every change is written back on its own.
+		Module.preRun = [function ()
+		{
+			var paths = ["/libsdl"].concat ("::if SET_LIME_WEB_PERSIST::::SET_LIME_WEB_PERSIST::::end::".split (/[,;]/).map (function (path) { return path.trim (); }).filter (Boolean));
+			Module.limePersistPaths = paths;
+
+			if (navigator.storage && navigator.storage.persist) navigator.storage.persist ();
+
+			if (Module.IDBFS)
+			{
+				var FS = Module.FS, IDBFS = Module.IDBFS;
+				Module.limeStorageMode = "IndexedDB";
+				Module.limeStorageReason = "Emscripten IDBFS is available";
+				console.info ("Storage mode: " + Module.limeStorageMode + " (" + Module.limeStorageReason + ")");
+
+				paths.forEach (function (path)
+				{
+					FS.mkdirTree (path);
+					FS.mount (IDBFS, { autoPersist: true }, path);
+				});
+
+				Module.addRunDependency ("lime-persist");
+				FS.syncfs (true, function (error)
+				{
+					if (error)
+					{
+						console.warn ("Could not read saved files", error);
+						Module.limeStorageReason += "; saved files could not be read: " + String (error);
+					}
+					Module.removeRunDependency ("lime-persist");
+				});
+
+				return;
+			}
+
+			Module.addRunDependency ("lime-persist");
+			prepareStorage (paths).then (function (opfs)
+			{
+				Module.limeOPFS = opfs;
+				if (opfs)
+				{
+					Module.limeStorageMode = "OPFS";
+					Module.limeStorageReason = "shared synchronous OPFS access is supported";
+					return;
+				}
+
+				if (!window.indexedDB)
+				{
+					Module.limeStorageMode = "memory only";
+					Module.limeStorageReason = Module.limeStorageReason || "IndexedDB is unavailable";
+					return;
+				}
+
+				return readFiles (paths).then (function (files)
+				{
+					Module.limeSavedFiles = files;
+					Module.limeIDB = true;
+					Module.limeStorageMode = "IndexedDB";
+					Module.limeStorageReason = "shared synchronous OPFS access is unavailable" + (Module.limeStorageReason ? ": " + Module.limeStorageReason : "");
+				});
+			}).catch (function (error)
+			{
+				console.warn ("Could not read saved files", error);
+				Module.limeStorageMode = "memory only";
+				Module.limeStorageReason = "saved files could not be loaded: " + String (error);
+			}).then (function ()
+			{
+				Module.limeStorageMode = Module.limeStorageMode || "memory only";
+				Module.limeStorageReason = Module.limeStorageReason || "storage initialization did not complete";
+				console.info ("Storage mode: " + Module.limeStorageMode + " (" + Module.limeStorageReason + ")");
+				Module.removeRunDependency ("lime-persist");
+			});
+		}];
+
+		// The files are put back before main runs, and kept in IndexedDB from then on
+		(function ()
+		{
+			var onRuntimeInitialized = Module.onRuntimeInitialized;
+
+			Module.onRuntimeInitialized = function ()
+			{
+				if (typeof onRuntimeInitialized === "function") onRuntimeInitialized.apply (this, arguments);
+				if (Module.limeIDB) keepFiles (Module.FS, Module.limeSavedFiles, Module.limePersistPaths);
+				Module.limeSavedFiles = null;
+			};
+		}) ();
+
+		// IndexedDB keeps one database per kept folder, with a FILE_DATA store holding a record for each file and folder
+		// under its path. It is the format emscripten's IDBFS used, so the files earlier builds kept are read back as they are.
+		var DB_VERSION = 21, STORE = "FILE_DATA";
+		var databases = {};
+
+		function openDatabase (name)
+		{
+			return new Promise (function (resolve, reject)
+			{
+				function open (version)
+				{
+					var opening = version ? indexedDB.open (name, version) : indexedDB.open (name);
+
+					opening.onupgradeneeded = function ()
+					{
+						var database = opening.result;
+						var store = database.objectStoreNames.contains (STORE) ? opening.transaction.objectStore (STORE) : database.createObjectStore (STORE);
+						if (!store.indexNames.contains ("timestamp")) store.createIndex ("timestamp", "timestamp", { unique: false });
+					};
+
+					opening.onsuccess = function () { resolve (opening.result); };
+					opening.onblocked = function () { console.warn ("Saved files are waiting for another tab of this page to let go of them"); };
+
+					opening.onerror = function (event)
+					{
+						// A database a newer version made is used as it is
+						if (version && opening.error && opening.error.name === "VersionError")
+						{
+							event.preventDefault ();
+							open (0);
+							return;
+						}
+
+						reject (opening.error);
+					};
+				}
+
+				open (DB_VERSION);
+			});
+		}
+
+		// Every file and folder kept under the folders, as { path, entry }
+		function readFiles (paths)
+		{
+			var files = [];
+
+			return Promise.all (paths.map (function (root)
+			{
+				return openDatabase (root).then (function (database)
+				{
+					databases[root] = database;
+
+					return new Promise (function (resolve, reject)
+					{
+						var cursor = database.transaction (STORE).objectStore (STORE).openCursor ();
+
+						cursor.onsuccess = function ()
+						{
+							var item = cursor.result;
+
+							if (!item)
+							{
+								resolve ();
+								return;
+							}
+
+							files.push ({ path: String (item.key), entry: item.value });
+							item.continue ();
+						};
+
+						cursor.onerror = function () { reject (cursor.error); };
+					});
+				});
+			})).then (function () { return files; });
+		}
+
+		// Puts the files back into the folders, then writes what changes in them back to IndexedDB.
+		// WasmFS has no way to tell a file was written, so the folders are looked at every few seconds, and when the page is left.
+		function keepFiles (FS, files, paths)
+		{
+			var S_IFMT = 61440, S_IFDIR = 16384, S_IFREG = 32768;
+			var known = {}; // path -> null for a folder, { mtime, size, hash } for a file, as last written to IndexedDB
+			var lastScan = Date.now (), saving = false, warned = false;
+
+			function hash (bytes)
+			{
+				var value = 2166136261;
+				for (var i = 0; i < bytes.length; i++) value = Math.imul (value ^ bytes[i], 16777619);
+				return value >>> 0;
+			}
+
+			files.forEach (function (file)
+			{
+				var path = file.path, entry = file.entry;
+				file.entry = null;
+				if (!entry) return;
+
+				try
+				{
+					if (!entry.contents)
+					{
+						FS.mkdirTree (path);
+						known[path] = null;
+						return;
+					}
+
+					var data = entry.contents instanceof Uint8Array ? entry.contents : new Uint8Array (entry.contents);
+					var time = entry.timestamp ? new Date (entry.timestamp).getTime () : Date.now ();
+
+					FS.mkdirTree (path.substring (0, path.lastIndexOf ("/")) || "/");
+					FS.writeFile (path, data);
+
+					// Back to the time it was kept at, so it is not looked at again as a change
+					try { FS.utime (path, time, time); } catch (error) {}
+
+					var stat = FS.lstat (path);
+					known[path] = { mtime: stat.mtime, size: stat.size, hash: hash (data) };
+				}
+				catch (error)
+				{
+					console.warn ("Could not restore " + path, error);
+				}
+			});
+
+			function rootOf (path)
+			{
+				for (var i = 0; i < paths.length; i++)
+					if (path === paths[i] || path.indexOf (paths[i] + "/") === 0) return paths[i];
+				return null;
+			}
+
+			// Looks through the folders for what is not in IndexedDB yet or is not there any more
+			function scan ()
+			{
+				var seen = {}, changes = [], walked = {};
+				// A file written in the same second as the last look has the same time and, if it is the same size, shows no change
+				var recent = Math.floor (lastScan / 1000) - 1;
+
+				function walk (directory)
+				{
+					var names = FS.readdir (directory);
+
+					for (var i = 0; i < names.length; i++)
+					{
+						if (names[i] === "." || names[i] === "..") continue;
+
+						var path = directory + "/" + names[i], stat;
+
+						try { stat = FS.lstat (path); } catch (error) { continue; }
+
+						var type = stat.mode & S_IFMT, old = known[path];
+
+						if (type === S_IFDIR)
+						{
+							seen[path] = true;
+							if (old !== null) changes.push ({ path: path, stat: stat, folder: true });
+							walk (path);
+						}
+						else if (type === S_IFREG)
+						{
+							seen[path] = true;
+
+							if (!old || old.mtime !== stat.mtime || old.size !== stat.size) changes.push ({ path: path, stat: stat });
+							else if (stat.mtime >= recent) changes.push ({ path: path, stat: stat, same: old.hash });
+						}
+					}
+				}
+
+				paths.forEach (function (root)
+				{
+					try
+					{
+						FS.lstat (root);
+						seen[root] = true;
+						walk (root);
+						walked[root] = true;
+					}
+					catch (error) {}
+				});
+
+				var writes = [], removals = [];
+
+				changes.forEach (function (change)
+				{
+					var record = { timestamp: new Date (change.stat.mtime * 1000), mode: change.stat.mode };
+					var bytes = null, value = null;
+
+					if (!change.folder)
+					{
+						try { bytes = FS.readFile (change.path); } catch (error) { return; }
+
+						value = hash (bytes);
+						if (value === change.same) return;
+						record.contents = bytes;
+					}
+
+					writes.push ({ path: change.path, record: record, known: change.folder ? null : { mtime: change.stat.mtime, size: change.stat.size, hash: value } });
+				});
+
+				for (var path in known)
+					if (!seen[path] && walked[rootOf (path)]) removals.push (path);
+
+				return { writes: writes, removals: removals };
+			}
+
+			function save ()
+			{
+				if (saving) return;
+
+				var started = Date.now (), work;
+
+				try { work = scan (); }
+				catch (error)
+				{
+					if (!warned) console.warn ("Could not look for changed files", error);
+					warned = true;
+					return;
+				}
+
+				lastScan = started;
+				if (work.writes.length == 0 && work.removals.length == 0) return;
+
+				saving = true;
+
+				var byRoot = {};
+				work.writes.forEach (function (item) { var root = rootOf (item.path); if (root) (byRoot[root] = byRoot[root] || { writes: [], removals: [] }).writes.push (item); });
+				work.removals.forEach (function (path) { var root = rootOf (path); if (root) (byRoot[root] = byRoot[root] || { writes: [], removals: [] }).removals.push (path); });
+
+				Promise.all (Object.keys (byRoot).map (function (root)
+				{
+					return new Promise (function (resolve, reject)
+					{
+						var group = byRoot[root], transaction = databases[root].transaction (STORE, "readwrite"), store = transaction.objectStore (STORE);
+
+						group.writes.forEach (function (item)
+						{
+							store.put (item.record, item.path);
+							item.record = null;
+						});
+						group.removals.forEach (function (path) { store.delete (path); });
+
+						transaction.oncomplete = function ()
+						{
+							// Only what is in IndexedDB is taken as kept, so a failed write is tried again
+							group.writes.forEach (function (item) { known[item.path] = item.known; });
+							group.removals.forEach (function (path) { delete known[path]; });
+							resolve ();
+						};
+
+						transaction.onerror = transaction.onabort = function () { reject (transaction.error); };
+					});
+				})).catch (function (error)
+				{
+					if (!warned) console.warn ("Could not keep saved files", error);
+					warned = true;
+				}).then (function ()
+				{
+					saving = false;
+				});
+			}
+
+			setInterval (save, 4000);
+			window.addEventListener ("pagehide", save);
+			document.addEventListener ("visibilitychange", function () { if (document.visibilityState === "hidden") save (); });
+
+			// For the game to keep what it has just written, such as a mod it has installed, without waiting
+			Module.limeSaveFiles = save;
+		}
+
+		// Checks OPFS can be used, and moves the files earlier builds kept in IndexedDB into it, a file at a time.
+		// It runs in a worker, as only workers can write OPFS files without a copy of them in memory.
+		function prepareStorage (paths)
+		{
+			var source = "(" + function ()
+			{
+				function request (value)
+				{
+					return new Promise (function (resolve, reject)
+					{
+						value.onsuccess = function () { resolve (value.result); };
+						value.onerror = function () { reject (value.error); };
+					});
+				}
+
+				async function directory (root, parts)
+				{
+					for (var i = 0; i < parts.length; i++) root = await root.getDirectoryHandle (parts[i], { create: true });
+					return root;
+				}
+
+				async function move (root, name)
+				{
+					if (indexedDB.databases && !(await indexedDB.databases ()).some (function (database) { return database.name === name; })) return;
+
+					var created = false;
+					var opening = indexedDB.open (name);
+					opening.onupgradeneeded = function () { created = true; };
+					var database = await request (opening);
+
+					if (!created && database.objectStoreNames.contains ("FILE_DATA"))
+					{
+						var keys = await request (database.transaction ("FILE_DATA").objectStore ("FILE_DATA").getAllKeys ());
+
+						for (var i = 0; i < keys.length; i++)
+						{
+							var entry = await request (database.transaction ("FILE_DATA").objectStore ("FILE_DATA").get (keys[i]));
+							var parts = String (keys[i]).split ("/").filter (Boolean);
+							if (!entry || parts.length == 0) continue;
+
+							if (!entry.contents)
+							{
+								await directory (root, parts);
+								continue;
+							}
+
+							var folder = await directory (root, parts.slice (0, -1));
+							var file = await folder.getFileHandle (parts[parts.length - 1], { create: true });
+							var access = await file.createSyncAccessHandle ();
+							access.truncate (0);
+							access.write (entry.contents, { at: 0 });
+							access.flush ();
+							access.close ();
+						}
+					}
+
+					database.close ();
+					await request (indexedDB.deleteDatabase (name));
+				}
+
+				async function openSavedFiles (name)
+				{
+					var opening = indexedDB.open (name, 21);
+					opening.onupgradeneeded = function ()
+					{
+						var database = opening.result;
+						var store = database.objectStoreNames.contains ("FILE_DATA") ? opening.transaction.objectStore ("FILE_DATA") : database.createObjectStore ("FILE_DATA");
+						if (!store.indexNames.contains ("timestamp")) store.createIndex ("timestamp", "timestamp", { unique: false });
+					};
+
+					try { return await request (opening); }
+					catch (error)
+					{
+						if (!opening.error || opening.error.name !== "VersionError") throw error;
+						return request (indexedDB.open (name));
+					}
+				}
+
+				async function saveRecoveredRecord (database, path, record, rootPath)
+				{
+					await new Promise (function (resolve, reject)
+					{
+						var transaction = database.transaction ("FILE_DATA", "readwrite");
+						var store = transaction.objectStore ("FILE_DATA");
+						var rootRecord = store.get (rootPath);
+						rootRecord.onsuccess = function ()
+						{
+							// Another tab may have already finished migrating this directory.
+							if (rootRecord.result && rootRecord.result.limeOpfsRecovered) return;
+							if (path === rootPath)
+							{
+								store.put (record, path);
+								return;
+							}
+
+							var existing = store.get (path);
+							existing.onsuccess = function ()
+							{
+								// The browser may already have a more recent save from an earlier session.
+								if (!existing.result || (record.contents && existing.result.timestamp < record.timestamp))
+									store.put (record, path);
+							};
+						};
+						transaction.oncomplete = resolve;
+						transaction.onerror = transaction.onabort = function () { reject (transaction.error); };
+					});
+				}
+
+				async function recoverDirectory (directory, path, database, rootPath)
+				{
+					for await (var entry of directory.entries ())
+					{
+						var name = entry[0], handle = entry[1], entryPath = path + "/" + name;
+
+						if (handle.kind === "directory")
+						{
+							await saveRecoveredRecord (database, entryPath, { timestamp: new Date (), mode: 16877 }, rootPath);
+							await recoverDirectory (handle, entryPath, database, rootPath);
+						}
+						else
+						{
+							var file = await handle.getFile ();
+							await saveRecoveredRecord (database, entryPath, { contents: new Uint8Array (await file.arrayBuffer ()), timestamp: new Date (file.lastModified), mode: 33188 }, rootPath);
+						}
+					}
+				}
+
+				async function recoverOpfs (root, paths)
+				{
+					if (!root) return false;
+					var recovered = false;
+					for (var i = 0; i < paths.length; i++)
+					{
+						var parts = String (paths[i]).split ("/").filter (Boolean), directoryHandle = root;
+						if (parts.length === 0) continue;
+
+						try
+						{
+							for (var j = 0; j < parts.length; j++) directoryHandle = await directoryHandle.getDirectoryHandle (parts[j]);
+						}
+						catch (error)
+						{
+							if (error && error.name === "NotFoundError") continue;
+							throw error;
+						}
+
+						var database = await openSavedFiles (paths[i]);
+						try
+						{
+							var existing = await request (database.transaction ("FILE_DATA").objectStore ("FILE_DATA").get (paths[i]));
+							if (existing && existing.limeOpfsRecovered) continue;
+
+							await recoverDirectory (directoryHandle, paths[i], database, paths[i]);
+							await saveRecoveredRecord (database, paths[i], { timestamp: new Date (), mode: 16877, limeOpfsRecovered: true }, paths[i]);
+							recovered = true;
+						}
+						finally { database.close (); }
+					}
+					return recovered;
+				}
+
+				onmessage = async function (event)
+				{
+					var root;
+
+					try
+					{
+						root = await navigator.storage.getDirectory ();
+						if (typeof FileSystemSyncAccessHandle === "undefined") throw new Error ("No OPFS sync access");
+
+						// WasmFS keeps a sync access handle open per file. Without the "readwrite-unsafe" mode (Firefox, Safari) a file
+						// has one handle at a time, and the main thread then waits on the OPFS worker for good when one is still held.
+						var shared = false;
+						var probe = await root.getFileHandle (".lime-probe", { create: true });
+
+						try { (await probe.createSyncAccessHandle ({ get mode () { shared = true; return "readwrite-unsafe"; } })).close (); }
+						catch (error) { shared = false; }
+						try { await root.removeEntry (".lime-probe"); } catch (error) {}
+
+						if (!shared) throw new Error ("No shared OPFS sync access");
+					}
+					catch (error)
+					{
+						var reason = String (error);
+						var recovered = false;
+						try
+						{
+							recovered = await recoverOpfs (root, event.data);
+							if (recovered) reason += "; existing OPFS files were recovered into IndexedDB";
+						}
+						catch (recoveryError) { reason += "; OPFS recovery failed: " + String (recoveryError); }
+						postMessage ({ opfs: false, error: reason, recovered: recovered });
+						return;
+					}
+
+					for (var i = 0; i < event.data.length; i++)
+					{
+						try
+						{
+							await move (root, event.data[i]);
+						}
+						catch (error)
+						{
+							postMessage ({ warning: "Could not move the saved files in " + event.data[i] + ": " + error });
+						}
+					}
+
+					postMessage ({ opfs: true });
+				};
+			} + ") ();";
+
+			return new Promise (function (resolve)
+			{
+				var worker;
+
+				try
+				{
+					worker = new Worker (URL.createObjectURL (new Blob ([source], { type: "text/javascript" })));
+				}
+				catch (error)
+				{
+					Module.limeStorageReason = "OPFS worker could not start: " + String (error);
+					console.warn ("Saved files are not kept between visits", error);
+					resolve (false);
+					return;
+				}
+
+				worker.onmessage = function (event)
+				{
+					if (event.data.warning)
+					{
+						console.warn (event.data.warning);
+						return;
+					}
+
+					if (event.data.error)
+					{
+						Module.limeStorageReason = event.data.error;
+						if (event.data.recovered) console.info ("Recovered saved files from OPFS into IndexedDB");
+						else console.warn ("Saved files are not kept between visits", event.data.error);
+					}
+					worker.terminate ();
+					resolve (event.data.opfs);
+				};
+
+				worker.onerror = function (event)
+				{
+					Module.limeStorageReason = "OPFS worker failed: " + event.message;
+					console.warn ("Saved files are not kept between visits", event.message);
+					worker.terminate ();
+					resolve (false);
+				};
+
+				worker.postMessage (paths);
+			});
+		}
+
+		var container = document.getElementById ("content");
+		var loadingBox = document.getElementById ("status");
+		var loadingLabel = document.getElementById ("statusLabel");
+		var loadingBar = document.getElementById ("statusBar");
+		var loadingFill = document.getElementById ("statusFill");
+
+		// progress is 0 to 1, or left out for a bar that just keeps moving
+		function setLoading (text, progress)
+		{
+			loadingBox.hidden = !text;
+			loadingLabel.textContent = text || "";
+
+			if (progress == null)
+			{
+				loadingBar.className = "indeterminate";
+				loadingFill.style.width = "";
+			}
+			else
+			{
+				loadingBar.className = "";
+				loadingFill.style.width = Math.min (1, progress) * 100 + "%";
+			}
+		}
+
+		// Downloads the .wasm ourselves so there is something to show while it comes in. A file the browser has cached
+		// finishes before SHOW_AFTER, so the text only appears when there is really something to wait for.
+		var SHOW_AFTER = 250;
+
+		function megabytes (bytes)
+		{
+			return (bytes / 1048576).toFixed (1) + " MB";
+		}
+
+		Module.instantiateWasm = function (imports, onInstance)
+		{
+			var url = "./::APP_FILE::.wasm";
+			var loaded = 0, total = 0, showing = false;
+
+			function update ()
+			{
+				if (!showing) return;
+
+				// The full size is left out when it is not known, as with a Content-Encoding, where the length is the
+				// compressed size and the bytes read here are not
+				setLoading ("Downloading WASM... " + megabytes (loaded) + (total > 0 ? " / " + megabytes (total) : ""), total > 0 ? loaded / total : null);
+			}
+
+			var timer = setTimeout (function ()
+			{
+				showing = true;
+				update ();
+			}, SHOW_AFTER);
+
+			async function download (attempt)
+			{
+				loaded = total = 0;
+				update ();
+				var reader = null, streamComplete = null, finished = false;
+				try
+				{
+					// A retry uses the network even when the service worker kept a copy.
+					var response = await fetch (url, { cache: attempt === 1 ? "default" : "reload" });
+					if (!response.ok)
+					{
+						var failure = new Error ("HTTP " + response.status);
+						failure.retryable = response.status >= 500 || response.status === 429;
+						throw failure;
+					}
+
+					if (!response.body)
+						return await WebAssembly.instantiate (await response.arrayBuffer (), imports);
+
+					if (!response.headers.get ("Content-Encoding")) total = +response.headers.get ("Content-Length") || 0;
+
+					// A cloned stream can buffer the entire download when compilation falls behind.
+					if ((navigator.maxTouchPoints > 0 || matchMedia ("(any-pointer: coarse)").matches) && typeof TransformStream !== "undefined")
+					{
+						var progress = new TransformStream ({
+							transform: function (chunk, controller)
+							{
+								loaded += chunk.byteLength;
+								update ();
+								controller.enqueue (chunk);
+							},
+							flush: function ()
+							{
+								finished = true;
+								if (showing) setLoading ("Compiling WASM...", null);
+							}
+						});
+						var body = response.body.pipeThrough (progress);
+						return await WebAssembly.instantiateStreaming (new Response (body, { headers: response.headers }), imports);
+					}
+
+					// Keep the original response for the browser's compiled code cache.
+					reader = response.clone ().body.getReader ();
+					streamComplete = new Promise (function (resolve)
+					{
+						function count ()
+						{
+							reader.read ().then (function (result)
+							{
+								if (finished) return resolve (false);
+								if (result.done)
+								{
+									if (showing) setLoading ("Compiling WASM...", null);
+									return resolve (true);
+								}
+
+								loaded += result.value.length;
+								update ();
+								count ();
+							}, function () { resolve (false); });
+						}
+						count ();
+					});
+
+					return await WebAssembly.instantiateStreaming (response, imports);
+				}
+				catch (error)
+				{
+					var retryable = error.retryable === true || error.name === "AbortError" || error instanceof TypeError;
+					// A short response can reach the compiler and look like invalid bytecode.
+					if (!retryable && attempt < 3 && error instanceof WebAssembly.CompileError)
+						retryable = (streamComplete ? !(await streamComplete) : !finished) || (total > 0 && loaded < total);
+					if (!retryable || attempt >= 3) throw error;
+					console.warn ("WASM download attempt " + attempt + " failed. Retrying.", error);
+				}
+				finally
+				{
+					finished = true;
+					if (reader) reader.cancel ().catch (function () {});
+				}
+
+				await new Promise (function (resolve) { setTimeout (resolve, attempt * 500); });
+				return download (attempt + 1);
+			}
+
+			download (1).then (function (result)
+			{
+				clearTimeout (timer);
+				setLoading ("");
+				onInstance (result.instance, result.module);
+			}, function (error)
+			{
+				clearTimeout (timer);
+				console.error (error);
+				unsupported ("Could not start " + url.substr (2) + " (" + error.message + ").");
+			});
+
+			return {};
+		};
+
+		function unsupported (message)
+		{
+			Module.canvas.remove ();
+			container.textContent = message;
+		}
+
+		// bgfx renders with WebGPU or WebGL 2. The renderer comes from SDL_LIME_BGFX_RENDERER, or from this page:
+		// "?renderer=webgl", or Module.limeRenderer = "webgl" above, a comma separated list is tried in order.
+		// Left out, WebGPU is tried first and WebGL 2 after it.
+		var requested = new URLSearchParams (window.location.search).get ("renderer");
+		if (requested === null)
+		{
+			try { requested = localStorage.getItem ("shadow-engine.renderer"); } catch (error) {}
+		}
+		requested = (requested || "").toLowerCase ();
+		if (requested) Module.limeRenderer = requested;
+
+		var names = (Module.limeRenderer || "").split (/[,;\s]+/).filter (function (name) { return name && name !== "auto"; });
+		var wantsWebGPU = names.length === 0 || names.indexOf ("webgpu") !== -1;
+
+		function start ()
+		{
+			var script = document.createElement ("script");
+			script.src = "./::APP_FILE::.js";
+			document.body.appendChild (script);
+		}
+
+		// WebGPU: bgfx takes this device instead of requesting one itself, which would need Asyncify.
+		// Without one, WebGPU does not start and bgfx moves on to the next renderer.
+		function requestAdapter ()
+		{
+			return navigator.gpu.requestAdapter ({ powerPreference: "high-performance" }).then (function (adapter)
+			{
+				return adapter || navigator.gpu.requestAdapter ();
+			}).then (function (adapter)
+			{
+				if (!adapter) throw new Error ("This browser has WebGPU, but no adapter for this device.");
+				return adapter;
+			});
+		}
+
+		// Some browsers refuse features or limits their adapter lists, so less is asked for until a device is made
+		function requestDevice ()
+		{
+			if (!navigator.gpu) return Promise.reject (new Error ("This browser does not support WebGPU."));
+
+			var requests = [
+				function (adapter)
+				{
+					var limits = {};
+					for (var key in adapter.limits)
+					{
+						if (typeof adapter.limits[key] === "number") limits[key] = adapter.limits[key];
+					}
+					return { requiredFeatures: Array.from (adapter.features), requiredLimits: limits };
+				},
+				function (adapter) { return { requiredFeatures: Array.from (adapter.features) }; },
+				function (adapter) { return {}; }
+			];
+
+			function attempt (index, lastError)
+			{
+				if (index >= requests.length) return Promise.reject (lastError);
+
+				return requestAdapter ().then (function (adapter)
+				{
+					return adapter.requestDevice (requests[index] (adapter));
+				}).catch (function (error)
+				{
+					console.warn (error);
+					if (error && /no adapter|does not support/.test (error.message)) throw error;
+					return attempt (index + 1, error);
+				});
+			}
+
+			return attempt (0, null);
+		}
+
+		// Audio mixes on an AudioWorklet, which shares memory with the page, so the page has to be cross-origin isolated.
+		if (!window.isSecureContext)
+		{
+			unsupported ("This page needs to be opened over HTTPS or from localhost.");
+		}
+		else if (!window.crossOriginIsolated)
+		{
+			if (!("serviceWorker" in navigator) || navigator.serviceWorker.controller)
+			{
+				unsupported ("This page could not be cross-origin isolated.");
+			}
+			else
+			{
+				navigator.serviceWorker.addEventListener ("controllerchange", function () { reloading = true; window.location.reload (); });
+				navigator.serviceWorker.register ("./isolation.js").then (function (registration)
+				{
+					if (registration.active) { reloading = true; window.location.reload (); }
+				}).catch (function (error)
+				{
+					console.error (error);
+					unsupported ("This page could not be cross-origin isolated.");
+				});
+			}
+		}
+		else if (!wantsWebGPU)
+		{
+			start ();
+		}
+		else
+		{
+			requestDevice ().then (function (device)
+			{
+				Module.preinitializedWebGPUDevice = device;
+
+				// A lost device does not come back, so the page starts again with WebGL 2 where it may use it
+				device.lost.then (function (info)
+				{
+					if (info.reason === "destroyed") return;
+					console.error ("WebGPU device lost: " + info.message);
+
+					if (names.length === 0 || names.indexOf ("webgl") !== -1)
+					{
+						var url = new URL (window.location.href);
+						url.searchParams.set ("renderer", "webgl");
+						reloading = true;
+						window.location.replace (url.href);
+					}
+					else
+					{
+						unsupported ("The WebGPU device was lost: " + info.message);
+					}
+				});
+			}).catch (function (error)
+			{
+				console.warn (error);
+				Module.limeWebGPUError = String ((error && error.message) || error);
+			}).then (start);
+		}
+	</script>
+
+</body>
+</html>

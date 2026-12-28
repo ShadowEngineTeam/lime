@@ -1,0 +1,141 @@
+package lime.ui;
+
+import haxe.io.Path;
+
+import lime.system.CFFI;
+import lime._internal.backend.native.NativeCFFI;
+
+/**
+	File dialog for opening files, saving files, and selecting directories.
+
+	Example usage:
+	```haxe
+		FileDialog.openFile(Application.current.window, (files, filter) -> {
+			if (files.length > 0) {
+				trace('Selected file: ' + files[0]);
+				if (filter != null)
+					trace('Filter used: ' + filter.name);
+			}
+		}, [
+			new FileDialogFilter("PNG images", "png"),
+			new FileDialogFilter("All files", "*")
+		], Sys.getCwd());
+	```
+**/
+@:access(lime._internal.backend.native.NativeCFFI)
+@:access(lime.ui.Window)
+class FileDialog
+{
+	/**
+		Opens a directory selection dialog. If successful, `callback` will be called with the selected directory paths.
+		On WebAssembly, selected folders are copied to temporary paths in the virtual filesystem.
+		@param window        The parent window for the dialog.
+		@param title         The title for the dialog.
+		@param callback      Called with the list of selected directories when the dialog is confirmed, or an empty array if the user cancelled.
+		@param defaultPath   The default folder or file to start the dialog at.
+		@param allowMultiple Whether the user can select multiple directories.
+	**/
+	public static function openDirectory(window:Window = null, title:String = null, callback:Array<String>->Void = null, ?defaultPath:String = null,
+			allowMultiple:Bool = false):Void
+	{
+		#if (lime_cffi && !macro)
+		var dialogCallback = function(list:Array<String>):Void
+		{
+			if (callback != null)
+			{
+				callback(list);
+			}
+		}
+
+		NativeCFFI.lime_file_dialog_open_directory(window.__backend.handle, title, dialogCallback, defaultPath, allowMultiple);
+		#end
+	}
+
+	/**
+		Opens a file selection dialog. If successful, `callback` will be called with the selected file paths and the filter that was active when the user confirmed.
+		@param window        The parent window for the dialog.
+		@param title         The title for the dialog.
+		@param callback      Called with the list of selected files and the active `FileDialogFilter` when the dialog is confirmed, or an empty array and `null` if the user cancelled.
+		@param filters       A list of `FileDialogFilter` to show in the dialog's filter dropdown. If `null`, no filter is applied.
+		@param defaultPath   The default folder or file to start the dialog at.
+		@param allowMultiple Whether the user can select multiple files.
+	**/
+	public static function openFile(window:Window = null, title:String = null, callback:Array<String>->FileDialogFilter->Void = null,
+			filters:Array<FileDialogFilter> = null, ?defaultPath:String = null, ?allowMultiple:Bool = false):Void
+	{
+		#if (lime_cffi && !macro)
+		var count = filters != null ? filters.length : 0;
+		var names = filters != null ? filters.map(f -> f.name) : [];
+		var patterns = filters != null ? filters.map(f -> f.pattern) : [];
+		var dialogCallback = function(filelist:Array<String>, filterIndex:Int):Void
+		{
+			if (callback != null)
+			{
+				callback(filelist, filters != null && filterIndex >= 0 ? filters[filterIndex] : null);
+			}
+		}
+
+		NativeCFFI.lime_file_dialog_open_file(window.__backend.handle, title, dialogCallback, names, patterns, count, defaultPath, allowMultiple);
+		#end
+	}
+
+	/**
+		Opens a save file dialog. If successful, `callback` will be called with the selected path and the filter that was active when the user confirmed.
+		On Emscripten, write the file to the temporary path before the callback returns so the browser can save it.
+		@param window      The parent window for the dialog.
+		@param title       The title for the dialog.
+		@param callback    Called with the selected save path and the active `FileDialogFilter` when the dialog is confirmed, or `null` if the user cancelled.
+		@param filters     A list of `FileDialogFilter` to show in the dialog's filter dropdown. If `null`, no filter is applied.
+		@param defaultPath The default folder or file to start the dialog at.
+	**/
+	public static function saveFile(window:Window = null, title:String = null, callback:String->FileDialogFilter->Void = null,
+			filters:Array<FileDialogFilter> = null, ?defaultPath:String = null):Void
+	{
+		#if (lime_cffi && !macro)
+		var count = filters != null ? filters.length : 0;
+		var names = filters != null ? filters.map(f -> f.name) : [];
+		var patterns = filters != null ? filters.map(f -> f.pattern) : [];
+		var dialogCallback = function(filename:String, filterIndex:Int):Void
+		{
+			if (callback != null)
+			{
+				var filter = filters != null && filterIndex >= 0 ? filters[filterIndex] : null;
+
+				callback(__applySaveFilterExtension(filename, filter), filter);
+			}
+		}
+
+		NativeCFFI.lime_file_dialog_save_file(window.__backend.handle, title, dialogCallback, names, patterns, count, defaultPath);
+		#end
+	}
+
+	@:noCompletion
+	private static function __applySaveFilterExtension(path:String, filter:FileDialogFilter):String
+	{
+		if (path == null)
+		{
+			return null;
+		}
+
+		if (!Path.isAbsolute(path)
+			|| filter == null
+			|| (filter.pattern == null || filter.pattern.length == 0)
+			|| (filter.pattern != null && filter.pattern == '*'))
+		{
+			return path;
+		}
+
+		var extension:String = Path.extension(path);
+		var patterns:Array<String> = filter.pattern.split(';');
+
+		var extensionLower:String = extension.toLowerCase();
+		var patternsLower:Array<String> = patterns.map(f -> f.toLowerCase());
+
+		if (patterns.length == 1 || extension.length == 0 || !patternsLower.contains(extensionLower))
+		{
+			path = Path.withExtension(path, patterns[0]);
+		}
+
+		return path;
+	}
+}

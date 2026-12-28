@@ -1,0 +1,59 @@
+name: 'Setup Nokia N-Gage SDK'
+description: 'Download and set up the prebuilt Nokia N-Gage SDK (ngage-toolchain release package)'
+inputs:
+  path:
+    description: 'Installation path'
+    default: 'default'
+  version:
+    description: 'ngage-toolchain release tag'
+    default: 'v2.0.4'
+runs:
+  using: 'composite'
+  steps:
+    - name: 'Verify platform'
+      id: calc
+      shell: sh
+      run: |
+        case "${{ runner.os }}-${{ runner.arch }}" in
+          "Windows-X64") ;;
+          *)
+            echo "Unsupported ${{ runner.os }}-${{ runner.arch }} (the SDK package is Windows x64 only)"
+            exit 1
+            ;;
+        esac
+        install_path="${{ inputs.path }}"
+        if [ "x$install_path" = "xdefault" ]; then
+          install_path="C:/ngagesdk"
+        fi
+        echo "install-path=${install_path}" >> $GITHUB_OUTPUT
+
+    - name: 'Restore cached SDK package'
+      id: cache
+      uses: actions/cache@v4
+      with:
+        path: ${{ runner.temp }}/ngagesdk-windows-x64.zip
+        key: ngagesdk-${{ inputs.version }}-windows-x64
+
+    - name: 'Download SDK package'
+      if: ${{ steps.cache.outputs.cache-hit != 'true' }}
+      shell: pwsh
+      run: |
+        Invoke-WebRequest "https://github.com/ngagesdk/ngage-toolchain/releases/download/${{ inputs.version }}/ngagesdk-windows-x64.zip" `
+          -OutFile "${{ runner.temp }}/ngagesdk-windows-x64.zip"
+
+    - name: 'Extract SDK package'
+      shell: pwsh
+      run: |
+        # Extract next to the install path: Move-Item cannot move a directory across drives (runner.temp is often on D:)
+        $dst = "${{ steps.calc.outputs.install-path }}"
+        $tmp = "$dst.extract"
+        7z x "${{ runner.temp }}/ngagesdk-windows-x64.zip" -o"$tmp" -y | Out-Null
+        Move-Item "$tmp/ngagesdk-windows-x64" $dst
+        Remove-Item $tmp -Recurse -Force
+
+    # LLVM and Python are bundled in the package: no PATH changes and no setup-python needed.
+    - name: 'Set up environment'
+      shell: pwsh
+      run: |
+        "NGAGESDK=${{ steps.calc.outputs.install-path }}" | Out-File -Append $env:GITHUB_ENV
+        "CMAKE_TOOLCHAIN_FILE=${{ steps.calc.outputs.install-path }}/cmake/ngage-toolchain.cmake" | Out-File -Append $env:GITHUB_ENV

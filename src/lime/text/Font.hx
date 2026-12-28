@@ -1,0 +1,618 @@
+package lime.text;
+
+import lime._internal.backend.native.NativeCFFI;
+import lime.app.Future;
+import lime.app.Promise;
+import lime.graphics.Image;
+import lime.graphics.ImageBuffer;
+import lime.math.Vector2;
+import lime.net.HTTPRequest;
+import lime.utils.Assets;
+import lime.utils.Bytes;
+import lime.utils.UInt8Array;
+
+#if (lime_cffi && !macro)
+import haxe.io.Path;
+#end
+
+#if (!display && !macro)
+@:autoBuild(lime._internal.macros.AssetsMacro.embedFont())
+#end
+@:access(lime._internal.backend.native.NativeCFFI)
+@:access(lime.text.Glyph)
+class Font
+{
+	/**
+	 * Initialize the library instance for all fonts.
+	 */
+	public static function init():Void
+	{
+		#if (lime_cffi && !macro)
+		NativeCFFI.lime_font_initialize_library();
+		#end
+	}
+
+	/**
+	 * Shutdown the library instance for all fonts.
+	 */
+	public static function shutdown():Void
+	{
+		#if (lime_cffi && !macro)
+		NativeCFFI.lime_font_shutdown_library();
+		#end
+	}
+
+	/**
+	 * The ascender value of the font.
+	 */
+	public var ascender:Int;
+
+	/**
+	 * The descender value of the font.
+	 */
+	public var descender:Int;
+
+	/**
+	 * The height of the font.
+	 */
+	public var height:Int;
+
+	/**
+	 * The name of the font.
+	 */
+	public var name(default, null):String;
+
+	/**
+	 * The number of glyphs in the font.
+	 */
+	public var numGlyphs:Int;
+
+	public var src:Dynamic;
+
+	/**
+	 * The underline position of the font.
+	 */
+	public var underlinePosition:Int;
+
+	/**
+	 * The underline thickness of the font.
+	 */
+	public var underlineThickness:Int;
+
+	/**
+	 * The underline position of the font.
+	 */
+	public var strikethroughPosition:Int;
+
+	/**
+	 * The underline thickness of the font.
+	 */
+	public var strikethroughThickness:Int;
+
+	/**
+	 * The units per EM of the font.
+	 */
+	public var unitsPerEM:Int;
+
+	@:noCompletion private var __fontID:String;
+	@:noCompletion private var __fontPath:String;
+	#if lime_cffi
+	@:noCompletion private var __fontPathWithoutDirectory:String;
+	#end
+	@:noCompletion private var __init:Bool;
+
+	/**
+	 * Creates a new instance of a Font object.
+	 *
+	 * @param name Optional name of the font.
+	 */
+	public function new(name:String = null)
+	{
+		if (name != null)
+		{
+			this.name = name;
+		}
+
+		if (!__init)
+		{
+			ascender = 0;
+			descender = 0;
+			height = 0;
+			numGlyphs = 0;
+			underlinePosition = 0;
+			underlineThickness = 0;
+			unitsPerEM = 0;
+
+			if (__fontID != null)
+			{
+				if (Assets.isLocal(__fontID))
+				{
+					__fromBytes(Assets.getBytes(__fontID));
+				}
+			}
+			else if (__fontPath != null)
+			{
+				__fromFile(__fontPath);
+			}
+		}
+	}
+
+	/**
+	 * Creates a Font instance from byte data.
+	 *
+	 * @param bytes The byte data containing the font.
+	 * @return A `Font` instance.
+	 */
+	public static function fromBytes(bytes:Bytes):Font
+	{
+		if (bytes == null)
+			return null;
+
+		var font = new Font();
+		font.__fromBytes(bytes);
+
+		#if (lime_cffi && !macro)
+		return (font.src != null) ? font : null;
+		#else
+		return font;
+		#end
+	}
+
+	/**
+	 * Creates a Font instance from a file path.
+	 *
+	 * @param path The file path of the font.
+	 * @return A `Font` instance.
+	 */
+	public static function fromFile(path:String):Font
+	{
+		if (path == null)
+			return null;
+
+		var font = new Font();
+		font.__fromFile(path);
+
+		#if (lime_cffi && !macro)
+		return (font.src != null) ? font : null;
+		#else
+		return font;
+		#end
+	}
+
+	/**
+	 * Loads a Font from byte data asynchronously.
+	 *
+	 * @param bytes The byte data containing the font.
+	 * @return A `Future` containing a `Font` instance.
+	 */
+	public static function loadFromBytes(bytes:Bytes):Future<Font>
+	{
+		if (bytes == null)
+			return cast Future.withError("Could not load font from empty data");
+
+		// Font faces are created through FreeType, which has to stay on the main thread
+		return Future.withValue(fromBytes(bytes));
+	}
+
+	/**
+	 * Loads a Font from a file path asynchronously.
+	 *
+	 * @param path The file path of the font.
+	 * @return A `Future` containing a `Font` instance.
+	 */
+	public static function loadFromFile(path:String):Future<Font>
+	{
+		#if emscripten
+		var request = new HTTPRequest<Font>();
+		return request.load(path).then(function(font)
+		{
+			if (font != null)
+			{
+				return Future.withValue(font);
+			}
+			else
+			{
+				return cast Future.withError("");
+			}
+		});
+		#else
+		// Font faces are created through FreeType, which has to stay on the main thread
+		return Future.withValue(fromFile(path));
+		#end
+	}
+
+	/**
+	 * Loads a Font by its name asynchronously.
+	 *
+	 * @param path The name of the font.
+	 * @return A `Future` containing a `Font` instance.
+	 */
+	public static function loadFromName(path:String):Future<Font>
+	{
+		return cast Future.withError("");
+	}
+
+	/**
+	 * Retrieves a glyph from the font by a character.
+	 *
+	 * @param character The character whose glyph to retrieve.
+	 * @return A `Glyph` instance representing the glyph of the character.
+	 */
+	public function getGlyph(character:String):Glyph
+	{
+		#if (lime_cffi && !macro)
+		return NativeCFFI.lime_font_get_glyph_index(src, character);
+		#else
+		return -1;
+		#end
+	}
+
+	/**
+	 * Retrieves an array of glyphs for a set of characters.
+	 *
+	 * @param characters The string containing characters to retrieve glyphs for.
+	 * @return An array of `Glyph` instances representing the glyphs of the characters.
+	 */
+	public function getGlyphs(characters:String = "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789!@#$%^`'\"/\\&*()[]{}<>|:;_-+=?,. "):Array<Glyph>
+	{
+		#if (lime_cffi && !macro)
+		return NativeCFFI.lime_font_get_glyph_indices(src, characters);
+		#else
+		return null;
+		#end
+	}
+
+	/**
+	 * Retrieves metrics for a given glyph.
+	 *
+	 * @param glyph The glyph whose metrics to retrieve.
+	 * @return A `GlyphMetrics` instance containing the metrics of the glyph.
+	 */
+	public function getGlyphMetrics(glyph:Glyph):GlyphMetrics
+	{
+		#if (lime_cffi && !macro)
+		var value:Dynamic = NativeCFFI.lime_font_get_glyph_metrics(src, glyph);
+
+		var metrics = new GlyphMetrics();
+		metrics.advance = new Vector2(value.horizontalAdvance, value.verticalAdvance);
+		metrics.height = value.height;
+		metrics.horizontalBearing = new Vector2(value.horizontalBearingX, value.horizontalBearingY);
+		metrics.verticalBearing = new Vector2(value.verticalBearingX, value.verticalBearingY);
+		return metrics;
+		#else
+		return null;
+		#end
+	}
+
+	/**
+	 * Retrieves kerning vector between two glyphs.
+	 *
+	 * @param leftGlyph The left glyph in the kern pair.
+	 * @param rightGlyph The right glyph in the kern pair.
+	 * @return A `GlyphKerning` instance containing the kerning vector between the given glyphs.
+	 */
+	public function getGlyphKerning(leftGlyph:Glyph, rightGlyph:Glyph):GlyphKerning
+	{
+		#if (lime_cffi && !macro)
+		var value:Dynamic = NativeCFFI.lime_font_get_glyph_kerning(src, leftGlyph, rightGlyph);
+
+		var kerning = new GlyphKerning();
+		kerning.x = value.x;
+		kerning.y = value.y;
+		return kerning;
+		#else
+		return null;
+		#end
+	}
+
+	/**
+	 * Sets the font size.
+	 *
+	 * @param size The size to set the font to.
+	 */
+	public function setSize(size:Int):Void
+	{
+		#if (lime_cffi && !macro)
+		NativeCFFI.lime_font_set_size(src, size);
+		#end
+	}
+
+	/**
+	 * Renders a specific glyph to an image.
+	 *
+	 * @param glyph The glyph to render.
+	 * @param flags Additional FreeType load flags to apply when rasterizing.
+	 * @return An `Image` instance representing the rendered glyph.
+	 */
+	public function renderGlyph(glyph:Glyph, ?flags:Int = 0):Image
+	{
+		#if (lime_cffi && !macro)
+		var bytes:Bytes = Bytes.alloc(0);
+
+		if (NativeCFFI.lime_font_render_glyph(src, glyph, bytes, flags) > 0)
+		{
+			var dataPosition = 0;
+
+			// Extract glyph information from the byte array
+			var index:Int = bytes.getInt32(dataPosition);
+			dataPosition += 4;
+
+			var width:Int = bytes.getInt32(dataPosition);
+			dataPosition += 4;
+
+			var height:Int = bytes.getInt32(dataPosition);
+			dataPosition += 4;
+
+			var x:Int = bytes.getInt32(dataPosition);
+			dataPosition += 4;
+
+			var y:Int = bytes.getInt32(dataPosition);
+			dataPosition += 4;
+
+			// Check if width and height are valid before proceeding
+			if (width <= 0 || height <= 0)
+			{
+				return null;
+			}
+
+			// Extract pixel data from the byte array, accounting for 32-bit RGBA data
+			var pitch = width * 4;
+
+			// Create a new Bytes array to store the extracted bitmap data without padding
+			var dataBytes = Bytes.alloc(width * height * 4);
+
+			// Extract row by row to handle RGBA data
+			for (i in 0...height)
+			{
+				dataBytes.blit(i * width * 4, bytes, dataPosition + (i * pitch), width * 4);
+			}
+
+			// Create ImageBuffer and Image from the extracted data
+			var buffer = new ImageBuffer(new UInt8Array(dataBytes), width, height, 32);
+			var image = new Image(buffer, 0, 0, width, height);
+			image.x = x;
+			image.y = y;
+
+			return image;
+		}
+		#end
+
+		return null;
+	}
+
+	/**
+	 * Renders a set of glyphs to images.
+	 *
+	 * @param glyphs The glyphs to render.
+	 * @param flags Additional FreeType load flags to apply when rasterizing.
+	 * @return A `Map` containing glyphs mapped to their corresponding images.
+	 */
+	public function renderGlyphs(glyphs:Array<Glyph>, ?flags:Int = 0):Map<Glyph, Image>
+	{
+		#if (lime_cffi && !macro)
+		var uniqueGlyphs = new Map<Int, Bool>();
+
+		for (glyph in glyphs)
+		{
+			uniqueGlyphs.set(glyph, true);
+		}
+
+		var glyphList = [];
+
+		for (key in uniqueGlyphs.keys())
+		{
+			glyphList.push(key);
+		}
+
+		var bytes:Bytes = Bytes.alloc(0);
+
+		if (NativeCFFI.lime_font_render_glyphs(src, glyphList, bytes, flags) > 0)
+		{
+			var bytesPosition = 0;
+			var count = bytes.getInt32(bytesPosition);
+			bytesPosition += 4;
+
+			var bufferWidth = 128;
+			var bufferHeight = 128;
+			var offsetX = 0;
+			var offsetY = 0;
+			var maxRows = 0;
+
+			var width:Int;
+			var height:Int;
+			var i = 0;
+
+			while (i < count)
+			{
+				bytesPosition += 4;
+				width = bytes.getInt32(bytesPosition);
+				bytesPosition += 4;
+				height = bytes.getInt32(bytesPosition);
+				bytesPosition += 4;
+
+				bytesPosition += (4 * 2) + width * height;
+
+				if (offsetX + width > bufferWidth)
+				{
+					offsetY += maxRows + 1;
+					offsetX = 0;
+					maxRows = 0;
+				}
+
+				if (offsetY + height > bufferHeight)
+				{
+					if (bufferWidth < bufferHeight)
+					{
+						bufferWidth *= 2;
+					}
+					else
+					{
+						bufferHeight *= 2;
+					}
+
+					offsetX = 0;
+					offsetY = 0;
+					maxRows = 0;
+					bytesPosition = 4;
+					i = 0;
+					continue;
+				}
+
+				offsetX += width + 1;
+
+				if (height > maxRows)
+				{
+					maxRows = height;
+				}
+
+				i++;
+			}
+
+			var map = new Map<Int, Image>();
+			var buffer = new ImageBuffer(null, bufferWidth, bufferHeight, 8);
+			var dataPosition = 0;
+			var data = Bytes.alloc(bufferWidth * bufferHeight);
+
+			bytesPosition = 4;
+			offsetX = 0;
+			offsetY = 0;
+			maxRows = 0;
+
+			var index:Int;
+			var x:Int;
+			var y:Int;
+			var image:Image;
+
+			for (i in 0...count)
+			{
+				index = bytes.getInt32(bytesPosition);
+				bytesPosition += 4;
+				width = bytes.getInt32(bytesPosition);
+				bytesPosition += 4;
+				height = bytes.getInt32(bytesPosition);
+				bytesPosition += 4;
+				x = bytes.getInt32(bytesPosition);
+				bytesPosition += 4;
+				y = bytes.getInt32(bytesPosition);
+				bytesPosition += 4;
+
+				if (offsetX + width > bufferWidth)
+				{
+					offsetY += maxRows + 1;
+					offsetX = 0;
+					maxRows = 0;
+				}
+
+				for (i in 0...height)
+				{
+					dataPosition = ((i + offsetY) * bufferWidth) + offsetX;
+					data.blit(dataPosition, bytes, bytesPosition, width);
+					bytesPosition += width;
+				}
+
+				image = new Image(buffer, offsetX, offsetY, width, height);
+				image.x = x;
+				image.y = y;
+
+				map.set(index, image);
+
+				offsetX += width + 1;
+
+				if (height > maxRows)
+				{
+					maxRows = height;
+				}
+			}
+
+			buffer.data = new UInt8Array(data);
+
+			return map;
+		}
+		#end
+
+		return null;
+	}
+
+	@:noCompletion private function __copyFrom(other:Font):Void
+	{
+		if (other != null)
+		{
+			ascender = other.ascender;
+			descender = other.descender;
+			height = other.height;
+			name = other.name;
+			numGlyphs = other.numGlyphs;
+			src = other.src;
+			underlinePosition = other.underlinePosition;
+			underlineThickness = other.underlineThickness;
+			unitsPerEM = other.unitsPerEM;
+
+			__fontID = other.__fontID;
+			__fontPath = other.__fontPath;
+
+			#if lime_cffi
+			__fontPathWithoutDirectory = other.__fontPathWithoutDirectory;
+			#end
+
+			__init = true;
+		}
+	}
+
+	@:noCompletion private function __fromBytes(bytes:Bytes):Void
+	{
+		__fontPath = null;
+
+		#if (lime_cffi && !macro)
+		__fontPathWithoutDirectory = null;
+
+		src = NativeCFFI.lime_font_load_bytes(bytes);
+
+		__initializeSource();
+		#end
+	}
+
+	@:noCompletion private function __fromFile(path:String):Void
+	{
+		__fontPath = path;
+
+		#if (lime_cffi && !macro)
+		__fontPathWithoutDirectory = Path.withoutDirectory(__fontPath);
+
+		src = NativeCFFI.lime_font_load_file(__fontPath);
+
+		__initializeSource();
+		#end
+	}
+
+	@:noCompletion private function __initializeSource():Void
+	{
+		#if (lime_cffi && !macro)
+		if (src != null)
+		{
+			if (name == null)
+			{
+				name = NativeCFFI.lime_font_get_family_name(src);
+			}
+
+			ascender = NativeCFFI.lime_font_get_ascender(src);
+			descender = NativeCFFI.lime_font_get_descender(src);
+			height = NativeCFFI.lime_font_get_height(src);
+			numGlyphs = NativeCFFI.lime_font_get_num_glyphs(src);
+			underlinePosition = NativeCFFI.lime_font_get_underline_position(src);
+			underlineThickness = NativeCFFI.lime_font_get_underline_thickness(src);
+			strikethroughPosition = NativeCFFI.lime_font_get_strikethrough_position(src);
+			strikethroughThickness = NativeCFFI.lime_font_get_strikethrough_thickness(src);
+			unitsPerEM = NativeCFFI.lime_font_get_units_per_em(src);
+		}
+		#end
+
+		__init = true;
+	}
+
+	@:noCompletion private function __loadFromName(name:String):Future<Font>
+	{
+		var promise = new Promise<Font>();
+		promise.error("");
+		return promise.future;
+	}
+}

@@ -1,0 +1,792 @@
+package lime._internal.backend.native;
+
+import haxe.io.Bytes;
+
+import lime._internal.backend.native.NativeCFFI;
+import lime.app.Application;
+import lime.graphics.bgfx.BGFX;
+import lime.graphics.bgfx.BGFXScreenShot;
+import lime.graphics.Image;
+import lime.graphics.ImageBuffer;
+import lime.graphics.PixelFormat;
+import lime.graphics.RenderContext;
+import lime.math.Rectangle;
+import lime.math.Vector2;
+import lime.system.CFFI;
+import lime.system.Display;
+import lime.system.DisplayMode;
+import lime.system.JNI;
+import lime.system.System;
+import lime.ui.MouseCursor;
+import lime.ui.Window;
+import lime.utils.UInt8Array;
+
+@:access(lime._internal.backend.native.NativeCFFI)
+@:access(lime._internal.backend.native.NativeBGFXRenderContext)
+@:access(lime.app.Application)
+@:access(lime.graphics.RenderContext)
+@:access(lime.system.DisplayMode)
+@:access(lime.ui.Window)
+class NativeWindow
+{
+	public var handle:Dynamic;
+
+	private var closing:Bool;
+	private var cursor:MouseCursor;
+	private var displayMode:DisplayMode;
+	private var frameRate:Float;
+	private var mouseLock:Bool;
+	private var parent:Window;
+
+	private static var nextReadPixelsID:Int = 0;
+
+	public function new(parent:Window)
+	{
+		this.parent = parent;
+
+		cursor = DEFAULT;
+		displayMode = new DisplayMode(0, 0, 0, 0);
+
+		var attributes = parent.__attributes;
+		var contextAttributes = Reflect.hasField(attributes, "context") ? attributes.context : {};
+		var title = Reflect.hasField(attributes, "title") ? attributes.title : "Lime Application";
+		var transparent = Reflect.hasField(attributes, "transparent") && attributes.transparent;
+		var flags = 0;
+
+		if (!Reflect.hasField(contextAttributes, "antialiasing"))
+			contextAttributes.antialiasing = 0;
+
+		if (transparent)
+			contextAttributes.background = null;
+		else if (!Reflect.hasField(contextAttributes, "background"))
+			contextAttributes.background = 0;
+
+		if (!Reflect.hasField(contextAttributes, "colorDepth"))
+			contextAttributes.colorDepth = transparent ? 32 : 24;
+		else if (transparent && contextAttributes.colorDepth < 32)
+			contextAttributes.colorDepth = 32;
+
+		if (!Reflect.hasField(contextAttributes, "depth"))
+			contextAttributes.depth = true;
+		if (!Reflect.hasField(contextAttributes, "stencil"))
+			contextAttributes.stencil = true;
+		if (!Reflect.hasField(contextAttributes, "vsync"))
+			contextAttributes.vsync = false;
+
+		if (Reflect.hasField(attributes, "allowHighDPI") && attributes.allowHighDPI)
+			flags |= cast WindowFlags.WINDOW_FLAG_ALLOW_HIGHDPI;
+		if (Reflect.hasField(attributes, "alwaysOnTop") && attributes.alwaysOnTop)
+			flags |= cast WindowFlags.WINDOW_FLAG_ALWAYS_ON_TOP;
+		if (Reflect.hasField(attributes, "transparent") && attributes.transparent)
+			flags |= cast WindowFlags.WINDOW_FLAG_TRANSPARENT;
+		if (Reflect.hasField(attributes, "borderless") && attributes.borderless)
+			flags |= cast WindowFlags.WINDOW_FLAG_BORDERLESS;
+		if (Reflect.hasField(attributes, "fullscreen") && attributes.fullscreen)
+			flags |= cast WindowFlags.WINDOW_FLAG_FULLSCREEN;
+		if (Reflect.hasField(attributes, "hidden") && attributes.hidden)
+			flags |= cast WindowFlags.WINDOW_FLAG_HIDDEN;
+		if (Reflect.hasField(attributes, "maximized") && attributes.maximized)
+			flags |= cast WindowFlags.WINDOW_FLAG_MAXIMIZED;
+		if (Reflect.hasField(attributes, "minimized") && attributes.minimized)
+			flags |= cast WindowFlags.WINDOW_FLAG_MINIMIZED;
+		if (Reflect.hasField(attributes, "resizable") && attributes.resizable)
+			flags |= cast WindowFlags.WINDOW_FLAG_RESIZABLE;
+
+		if (contextAttributes.antialiasing >= 8)
+		{
+			flags |= cast WindowFlags.WINDOW_FLAG_ANTIALIASING_8X;
+		}
+		else if (contextAttributes.antialiasing >= 4)
+		{
+			flags |= cast WindowFlags.WINDOW_FLAG_ANTIALIASING_4X;
+		}
+		else if (contextAttributes.antialiasing >= 2)
+		{
+			flags |= cast WindowFlags.WINDOW_FLAG_ANTIALIASING_2X;
+		}
+
+		if (contextAttributes.colorDepth == 32)
+			flags |= cast WindowFlags.WINDOW_FLAG_COLOR_DEPTH_32_BIT;
+		if (contextAttributes.depth)
+			flags |= cast WindowFlags.WINDOW_FLAG_DEPTH_BUFFER;
+		if (contextAttributes.stencil)
+			flags |= cast WindowFlags.WINDOW_FLAG_STENCIL_BUFFER;
+		if (contextAttributes.vsync)
+			flags |= cast WindowFlags.WINDOW_FLAG_VSYNC;
+
+		contextAttributes.hardware = true;
+
+		var width = Reflect.hasField(attributes, "width") ? attributes.width : #if desktop 800 #else 0 #end;
+		var height = Reflect.hasField(attributes, "height") ? attributes.height : #if desktop 600 #else 0 #end;
+
+		#if (!macro && lime_cffi)
+		handle = NativeCFFI.lime_window_create(parent.application.__backend.handle, width, height, flags, title);
+
+		if (handle != null)
+		{
+			parent.__width = NativeCFFI.lime_window_get_width(handle);
+			parent.__height = NativeCFFI.lime_window_get_height(handle);
+			parent.__x = NativeCFFI.lime_window_get_x(handle);
+			parent.__y = NativeCFFI.lime_window_get_y(handle);
+			parent.__hidden = (Reflect.hasField(attributes, "hidden") && attributes.hidden);
+			parent.id = NativeCFFI.lime_window_get_id(handle);
+		}
+
+		parent.__scale = NativeCFFI.lime_window_get_scale(handle);
+		parent.__displayScale = NativeCFFI.lime_window_get_display_scale(handle);
+
+		var context = new RenderContext();
+		context.window = parent;
+
+		// The native window tells which renderer it was created with (see `ui/Window.cpp`)
+		var useBGFX = false;
+
+		#if lime_bgfx
+		var contextType:String = handle != null ? NativeCFFI.lime_window_get_context_type(handle) : null;
+		useBGFX = (contextType == "bgfx");
+
+		if (useBGFX)
+		{
+			var bgfx = new NativeBGFXRenderContext();
+
+			context.bgfx = bgfx;
+			context.type = bgfx.type;
+			context.version = Std.string(bgfx.version);
+
+			if (BGFX.context == null)
+			{
+				BGFX.context = bgfx;
+			}
+		}
+		#end
+
+		contextAttributes.type = context.type;
+		context.attributes = contextAttributes;
+		parent.context = context;
+
+		setFrameRate(Reflect.hasField(attributes, "frameRate") ? attributes.frameRate : 60);
+		#end
+
+		// SDL 2 enables text input events by default, but we want them only
+		// when requested. otherwise, we might get weird behavior like IME
+		// candidate windows appearing unexpectedly when holding down a key.
+		// See, for example: openfl/openfl#2697
+		// it appears that SDL 3 may behave differently, if we ever upgrade.
+		setTextInputEnabled(false);
+	}
+
+	public function alert(type:lime.ui.MessageBoxType, message:String, title:String, buttons:Array<String>):Int
+	{
+		if (handle != null)
+		{
+			#if (!macro && lime_cffi)
+			if (buttons == null || buttons.length <= 0)
+			{
+				buttons = ["OK"];
+			}
+			return NativeCFFI.lime_window_alert(handle, type, message, title, buttons);
+			#end
+		}
+
+		return -1;
+	}
+
+	public function close():Void
+	{
+		if (!closing)
+		{
+			closing = true;
+			parent.onClose.dispatch();
+
+			if (!parent.onClose.canceled)
+			{
+				if (handle != null)
+				{
+					#if (!macro && lime_cffi)
+					NativeCFFI.lime_window_close(handle);
+					#end
+					handle = null;
+				}
+			}
+			else
+			{
+				closing = false;
+			}
+		}
+	}
+
+	public function contextFlip():Void
+	{
+		#if (!macro && lime_cffi)
+		NativeCFFI.lime_window_context_flip(handle);
+		#end
+	}
+
+	public function focus():Void
+	{
+		if (handle != null)
+		{
+			#if (!macro && lime_cffi)
+			NativeCFFI.lime_window_focus(handle);
+			#end
+		}
+	}
+
+	public function setVSyncMode(mode:lime.ui.WindowVSyncMode):Bool
+	{
+		if (handle != null)
+		{
+			#if (!macro && lime_cffi)
+			return NativeCFFI.lime_window_set_vsync_mode(handle, mode);
+			#end
+		}
+
+		return false;
+	}
+
+	public function getCursor():MouseCursor
+	{
+		return cursor;
+	}
+
+	public function getDisplay():Display
+	{
+		if (handle != null)
+		{
+			#if (!macro && lime_cffi)
+			var index = NativeCFFI.lime_window_get_display(handle);
+
+			if (index >= 1)
+			{
+				return System.getDisplay(index);
+			}
+			#end
+		}
+
+		return null;
+	}
+
+	public function getNativeHandle():Dynamic
+	{
+		if (handle != null)
+		{
+			#if (!macro && lime_cffi)
+			return NativeCFFI.lime_window_get_handle(handle);
+			#end
+		}
+
+		return null;
+	}
+
+	public function getSafeArea():Rectangle
+	{
+		var rect:Rectangle = new Rectangle(0, 0, parent.width, parent.height);
+
+		#if (!macro && lime_cffi)
+		if (handle != null)
+		{
+			var data:Dynamic = NativeCFFI.lime_window_get_safe_area(handle);
+			rect.setTo(data.x, data.y, data.width, data.height);
+		}
+		#end
+
+		return rect;
+	}
+
+	public function getDisplayMode():DisplayMode
+	{
+		if (handle != null)
+		{
+			#if (!macro && lime_cffi)
+			var data:Dynamic = NativeCFFI.lime_window_get_display_mode(handle);
+			displayMode.width = data.width;
+			displayMode.height = data.height;
+			displayMode.pixelFormat = data.pixelFormat;
+			displayMode.refreshRate = data.refreshRate;
+			#end
+		}
+
+		return displayMode;
+	}
+
+	public function getFrameRate():Float
+	{
+		return frameRate;
+	}
+
+	public function getMouseLock():Bool
+	{
+		if (handle != null)
+		{
+			#if (!macro && lime_cffi)
+			mouseLock = NativeCFFI.lime_window_get_mouse_lock(handle);
+			#end
+		}
+
+		return mouseLock;
+	}
+
+	public function getOpacity():Float
+	{
+		if (handle != null)
+		{
+			#if (!macro && lime_cffi)
+			return NativeCFFI.lime_window_get_opacity(handle);
+			#end
+		}
+
+		return 1.0;
+	}
+
+	public function getTextInputEnabled():Bool
+	{
+		if (handle != null)
+		{
+			#if (!macro && lime_cffi)
+			return NativeCFFI.lime_window_get_text_input_enabled(handle);
+			#end
+		}
+
+		return false;
+	}
+
+	public function move(x:Int, y:Int):Void
+	{
+		if (handle != null)
+		{
+			#if (!macro && lime_cffi)
+			NativeCFFI.lime_window_move(handle, x, y);
+			#end
+		}
+	}
+
+	public function readPixels(rect:Rectangle):Image
+	{
+		var imageBuffer:ImageBuffer = null;
+
+		#if (!macro && lime_cffi)
+		imageBuffer = new ImageBuffer(new UInt8Array(Bytes.alloc(0)));
+
+		NativeCFFI.lime_window_read_pixels(handle, rect, imageBuffer);
+
+		if (imageBuffer != null)
+		{
+			imageBuffer.format = RGBA32;
+		}
+		#end
+
+		if (imageBuffer != null)
+		{
+			return new Image(imageBuffer);
+		}
+
+		return null;
+	}
+
+	public function readPixelsAsync(rect:Rectangle, callback:Image->Void):Void
+	{
+		switch (parent.context.type)
+		{
+			case BGFX:
+				#if (!macro && lime_cffi && lime_bgfx)
+				parent.context.bgfx.requestScreenShot(null, 'lime-read-pixels-${nextReadPixelsID++}', function(screenShot:BGFXScreenShot):Void
+				{
+					function processScreenshot():Image
+					{
+						final format:Null<PixelFormat> = switch (screenShot.format)
+						{
+							case RGBA8: RGBA32;
+							case BGRA8: BGRA32;
+							default: null;
+						}
+
+						if (format == null)
+							return null;
+
+						final width = screenShot.width;
+						final height = screenShot.height;
+						final stride = width * 4;
+						var data:UInt8Array;
+
+						if (screenShot.pitch == stride && !screenShot.yflip)
+						{
+							data = UInt8Array.fromBytes(screenShot.data);
+						}
+						else
+						{
+							data = new UInt8Array(stride * height);
+
+							for (y in 0...height)
+								data.buffer.blit(y * stride, screenShot.data, (screenShot.yflip ? height - 1 - y : y) * screenShot.pitch, stride);
+						}
+
+						var image = new Image(new ImageBuffer(data, width, height, 32, format));
+						if (format != RGBA32)
+							image.format = RGBA32;
+
+						if (rect != null)
+						{
+							var cropped = new Image(null, 0, 0, Std.int(rect.width), Std.int(rect.height));
+							cropped.copyPixels(image, rect, new Vector2());
+							image = cropped;
+						}
+
+						return image;
+					}
+					callback(processScreenshot());
+				});
+				#else
+				callback(null);
+				#end
+
+			default:
+				callback(readPixels(rect));
+		}
+	}
+
+	public function render():Void
+	{
+		#if (!macro && lime_cffi)
+		NativeCFFI.lime_window_context_make_current(handle);
+		#end
+	}
+
+	public function resize(width:Int, height:Int):Void
+	{
+		if (handle != null)
+		{
+			#if (!macro && lime_cffi)
+			NativeCFFI.lime_window_resize(handle, width, height);
+			#end
+		}
+	}
+
+	public function setMinSize(width:Int, height:Int):Void
+	{
+		if (handle != null)
+		{
+			#if (!macro && lime_cffi)
+			NativeCFFI.lime_window_set_minimum_size(handle, width, height);
+			#end
+		}
+	}
+
+	public function setMaxSize(width:Int, height:Int):Void
+	{
+		if (handle != null)
+		{
+			#if (!macro && lime_cffi)
+			NativeCFFI.lime_window_set_maximum_size(handle, width, height);
+			#end
+		}
+	}
+
+	public function setBorderless(value:Bool):Bool
+	{
+		if (handle != null)
+		{
+			#if (!macro && lime_cffi)
+			NativeCFFI.lime_window_set_borderless(handle, value);
+			#end
+		}
+
+		return value;
+	}
+
+	public function setCursor(value:MouseCursor):MouseCursor
+	{
+		if (cursor != value)
+		{
+			if (value == null)
+			{
+				#if (!macro && lime_cffi)
+				NativeCFFI.lime_window_set_cursor(handle, 0);
+				#end
+			}
+			else
+			{
+				var type:MouseCursorType = switch (value)
+				{
+					case ARROW: ARROW;
+					case CROSSHAIR: CROSSHAIR;
+					case MOVE: MOVE;
+					case POINTER: POINTER;
+					case RESIZE_NESW: RESIZE_NESW;
+					case RESIZE_NS: RESIZE_NS;
+					case RESIZE_NWSE: RESIZE_NWSE;
+					case RESIZE_WE: RESIZE_WE;
+					case TEXT: TEXT;
+					case WAIT: WAIT;
+					case WAIT_ARROW: WAIT_ARROW;
+					default: DEFAULT;
+				}
+
+				#if (!macro && lime_cffi)
+				NativeCFFI.lime_window_set_cursor(handle, type);
+				#end
+			}
+
+			cursor = value;
+		}
+
+		return cursor;
+	}
+
+	public function setDisplayMode(value:DisplayMode):DisplayMode
+	{
+		if (handle != null)
+		{
+			#if (!macro && lime_cffi)
+			NativeCFFI.lime_window_set_display_mode(handle, value);
+			#end
+
+			displayMode = value;
+		}
+
+		return displayMode;
+	}
+
+	public function setMouseLock(value:Bool):Bool
+	{
+		if (mouseLock != value)
+		{
+			#if (!macro && lime_cffi)
+			NativeCFFI.lime_window_set_mouse_lock(handle, value);
+			#end
+
+			mouseLock = value;
+		}
+
+		return mouseLock;
+	}
+
+	public function setTextInputEnabled(value:Bool):Bool
+	{
+		if (handle != null)
+		{
+			#if (!macro && lime_cffi)
+			NativeCFFI.lime_window_set_text_input_enabled(handle, value);
+			#end
+		}
+
+		return value;
+	}
+
+	public function setTextInputRect(value:Rectangle):Rectangle
+	{
+		if (handle != null)
+		{
+			#if (!macro && lime_cffi)
+			NativeCFFI.lime_window_set_text_input_rect(handle, value);
+			#end
+		}
+
+		return value;
+	}
+
+	public function setFrameRate(value:Float):Float
+	{
+		// TODO: Support multiple independent frame rates per window
+
+		if (handle != null)
+		{
+			#if (!macro && lime_cffi)
+			NativeCFFI.lime_application_set_frame_rate(parent.application.__backend.handle, value);
+			#end
+		}
+
+		return frameRate = value;
+	}
+
+	public function setFullscreen(value:Bool):Bool
+	{
+		if (handle != null)
+		{
+			#if (!macro && lime_cffi)
+			value = NativeCFFI.lime_window_set_fullscreen(handle, value);
+
+			parent.__width = NativeCFFI.lime_window_get_width(handle);
+			parent.__height = NativeCFFI.lime_window_get_height(handle);
+			parent.__x = NativeCFFI.lime_window_get_x(handle);
+			parent.__y = NativeCFFI.lime_window_get_y(handle);
+			#end
+
+			if (value)
+			{
+				parent.onFullscreen.dispatch();
+			}
+		}
+
+		return value;
+	}
+
+	public function setIcon(image:Image):Void
+	{
+		if (handle != null)
+		{
+			#if (!macro && lime_cffi)
+			NativeCFFI.lime_window_set_icon(handle, image.buffer);
+			#end
+		}
+	}
+
+	public function setMaximized(value:Bool):Bool
+	{
+		if (handle != null)
+		{
+			#if (!macro && lime_cffi)
+			return NativeCFFI.lime_window_set_maximized(handle, value);
+			#end
+		}
+
+		return value;
+	}
+
+	public function setMinimized(value:Bool):Bool
+	{
+		if (handle != null)
+		{
+			#if (!macro && lime_cffi)
+			return NativeCFFI.lime_window_set_minimized(handle, value);
+			#end
+		}
+
+		return value;
+	}
+
+	public function setOpacity(value:Float):Void
+	{
+		if (handle != null)
+		{
+			#if (!macro && lime_cffi)
+			NativeCFFI.lime_window_set_opacity(handle, value);
+			#end
+		}
+	}
+
+	public function setResizable(value:Bool):Bool
+	{
+		if (handle != null)
+		{
+			#if (!macro && lime_cffi)
+			NativeCFFI.lime_window_set_resizable(handle, value);
+
+			// TODO: remove need for workaround
+
+			NativeCFFI.lime_window_set_borderless(handle, !parent.__borderless);
+			NativeCFFI.lime_window_set_borderless(handle, parent.__borderless);
+			#end
+		}
+
+		return value;
+	}
+
+	public function setTitle(value:String):String
+	{
+		if (handle != null)
+		{
+			#if (!macro && lime_cffi)
+			return NativeCFFI.lime_window_set_title(handle, value);
+			#end
+		}
+
+		return value;
+	}
+
+	public function setVisible(value:Bool):Bool
+	{
+		if (handle != null)
+		{
+			#if (!macro && lime_cffi)
+			NativeCFFI.lime_window_set_visible(handle, value);
+			#end
+		}
+
+		return value;
+	}
+
+	public function setAlwaysOnTop(value:Bool):Bool
+	{
+		if (handle != null)
+		{
+			#if (!macro && lime_cffi)
+			NativeCFFI.lime_window_set_always_on_top(handle, value);
+			#end
+		}
+
+		return value;
+	}
+
+	public function warpMouse(x:Int, y:Int):Void
+	{
+		#if (!macro && lime_cffi)
+		NativeCFFI.lime_window_warp_mouse(handle, x, y);
+		#end
+	}
+
+	public function getDrawScale():Float
+	{
+		#if (!macro && lime_cffi)
+		return NativeCFFI.lime_window_get_draw_scale(handle);
+		#else
+		return 1;
+		#end
+	}
+
+	public function getNativeWidth():Int
+	{
+		#if (!macro && lime_cffi)
+		return NativeCFFI.lime_window_get_native_width(handle);
+		#else
+		return parent.width;
+		#end
+	}
+
+	public function getNativeHeight():Int
+	{
+		#if (!macro && lime_cffi)
+		return NativeCFFI.lime_window_get_native_height(handle);
+		#else
+		return parent.height;
+		#end
+	}
+}
+
+private enum abstract MouseCursorType(Int) from Int to Int
+{
+	var HIDDEN = 0;
+	var ARROW = 1;
+	var CROSSHAIR = 2;
+	var DEFAULT = 3;
+	var MOVE = 4;
+	var POINTER = 5;
+	var RESIZE_NESW = 6;
+	var RESIZE_NS = 7;
+	var RESIZE_NWSE = 8;
+	var RESIZE_WE = 9;
+	var TEXT = 10;
+	var WAIT = 11;
+	var WAIT_ARROW = 12;
+}
+
+private enum abstract WindowFlags(Int)
+{
+	var WINDOW_FLAG_FULLSCREEN = 0x00000001;
+	var WINDOW_FLAG_TRANSPARENT = 0x00000002;
+	var WINDOW_FLAG_BORDERLESS = 0x00000004;
+	var WINDOW_FLAG_RESIZABLE = 0x00000008;
+	var WINDOW_FLAG_VSYNC = 0x00000010;
+	var WINDOW_FLAG_ANTIALIASING_2X = 0x00000020;
+	var WINDOW_FLAG_ANTIALIASING_4X = 0x00000040;
+	var WINDOW_FLAG_ANTIALIASING_8X = 0x00000080;
+	var WINDOW_FLAG_ALLOW_SHADERS = 0x00000100;
+	var WINDOW_FLAG_REQUIRE_SHADERS = 0x00000200;
+	var WINDOW_FLAG_DEPTH_BUFFER = 0x00000400;
+	var WINDOW_FLAG_STENCIL_BUFFER = 0x00000800;
+	var WINDOW_FLAG_ALLOW_HIGHDPI = 0x00001000;
+	var WINDOW_FLAG_HIDDEN = 0x00002000;
+	var WINDOW_FLAG_MINIMIZED = 0x00004000;
+	var WINDOW_FLAG_MAXIMIZED = 0x00008000;
+	var WINDOW_FLAG_ALWAYS_ON_TOP = 0x00010000;
+	var WINDOW_FLAG_COLOR_DEPTH_32_BIT = 0x00020000;
+}

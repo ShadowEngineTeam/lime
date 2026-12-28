@@ -1,0 +1,33 @@
+*/.DS_Store
+.DS_Store
+.DS_Store?
+Export/
+templates/bin/alias/*
+ndll
+project/all_objs
+project/obj
+project/vc*.pdb
+*.userprefs
+*.swp
+.idea/
+*.iml
+#tools/*.n
+#tools/*.exe
+tools/obj
+tools/alias/obj
+haxedoc.xml
+docs/*.xml
+docs/xml
+docs/pages*
+docs/dump
+.vscode/settings.json
+package-lock.json
+node_modules
+!templates/**/node_modules
+.vscode/
+.gradle/
+# Built by `lime setup`
+templates/bin/alias/
+
+# Built by RunScript on first use
+tools/tools.n

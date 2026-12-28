@@ -1,0 +1,56 @@
+package lime.graphics.bgfx;
+
+typedef BGFXStats =
+{
+	var cpuTimeFrame:Float;
+	var cpuTimeBegin:Float;
+	var cpuTimeEnd:Float;
+	var cpuTimerFreq:Float;
+	var gpuTimeBegin:Float;
+	var gpuTimeEnd:Float;
+	var gpuTimerFreq:Float;
+	var waitRender:Float;
+	var waitSubmit:Float;
+	var latencySleep:Float;
+	var latencyTotal:Float;
+	var latencySimulation:Float;
+	var latencyRenderSubmit:Float;
+	var latencyPresent:Float;
+	var latencyQueue:Float;
+	var latencyGpu:Float;
+	var numDraw:Int;
+	var numCompute:Int;
+	var numBlit:Int;
+	var numBlitRepack:Int;
+	var numDrawCallsPeak:Int;
+	var maxGpuLatency:Int;
+	var gpuFrameNum:Int;
+	var numDynamicIndexBuffers:Int;
+	var numDynamicVertexBuffers:Int;
+	var numFrameBuffers:Int;
+	var numIndexBuffers:Int;
+	var numOcclusionQueries:Int;
+	var numPrograms:Int;
+	var numShaders:Int;
+	var numTextures:Int;
+	var numUniforms:Int;
+	var numVertexBuffers:Int;
+	var numVertexLayouts:Int;
+	var transientVbUsed:Int;
+	var transientIbUsed:Int;
+	var numPrims:Array<Int>;
+	var width:Int;
+	var height:Int;
+	var textWidth:Int;
+	var textHeight:Int;
+	var numViewStats:Int;
+	var viewStats:Array<BGFXViewStats>;
+	var numEncoders:Int;
+	var encoderStats:Array<BGFXEncoderStats>;
+	var transientTextureMemoryUsed:Float;
+	var transientTextureMemoryAliased:Float;
+	var gpuMemoryMax:Float;
+	var gpuMemoryUsed:Float;
+	var gpuMemoryUsedByType:Array<Float>;
+	var gpuMemoryReusable:Float;
+}

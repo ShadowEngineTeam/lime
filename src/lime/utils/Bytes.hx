@@ -1,0 +1,146 @@
+package lime.utils;
+
+import haxe.io.Bytes as HaxeBytes;
+import haxe.io.BytesData;
+
+import lime._internal.backend.native.NativeCFFI;
+import lime._internal.format.Deflate;
+import lime._internal.format.GZip;
+import lime._internal.format.LZMA;
+import lime._internal.format.Zlib;
+import lime._internal.format.Zstd;
+import lime.app.Future;
+import lime.net.HTTPRequest;
+
+@:access(haxe.io.Bytes)
+@:access(lime._internal.backend.native.NativeCFFI)
+@:forward()
+@:transitive
+abstract Bytes(HaxeBytes) from HaxeBytes to HaxeBytes
+{
+	public function new(length:Int, bytesData:BytesData)
+	{
+		this = new HaxeBytes(length, bytesData);
+	}
+
+	#if !haxe5
+	public function toString():String
+	{
+		return this.getString(0, this.length);
+	}
+	#end
+
+	public static function alloc(length:Int):Bytes
+	{
+		return HaxeBytes.alloc(length);
+	}
+
+	public function compress(algorithm:CompressionAlgorithm):Bytes
+	{
+		switch (algorithm)
+		{
+			case DEFLATE:
+				return Deflate.compress(this);
+
+			case GZIP:
+				return GZip.compress(this);
+
+			case LZMA:
+				return LZMA.compress(this);
+
+			case ZLIB:
+				return Zlib.compress(this);
+
+			case ZSTD:
+				return Zstd.compress(this);
+
+			default:
+				return null;
+		}
+	}
+
+	public function decompress(algorithm:CompressionAlgorithm):Bytes
+	{
+		switch (algorithm)
+		{
+			case DEFLATE:
+				return Deflate.decompress(this);
+
+			case GZIP:
+				return GZip.decompress(this);
+
+			case LZMA:
+				return LZMA.decompress(this);
+
+			case ZLIB:
+				return Zlib.decompress(this);
+
+			case ZSTD:
+				return Zstd.decompress(this);
+
+			default:
+				return null;
+		}
+	}
+
+	public static inline function fastGet(b:BytesData, pos:Int):Int
+	{
+		return HaxeBytes.fastGet(b, pos);
+	}
+
+	public static function fromBytes(bytes:haxe.io.Bytes):Bytes
+	{
+		if (bytes == null)
+			return null;
+
+		return new Bytes(bytes.length, bytes.getData());
+	}
+
+	public static function fromFile(path:String):Bytes
+	{
+		#if (sys && lime_cffi && !macro)
+		var bytes = Bytes.alloc(0);
+
+		if (NativeCFFI.lime_bytes_read_file(path, bytes) > 0)
+		{
+			return bytes;
+		}
+		#end
+
+		return null;
+	}
+
+	public static function toFile(path:String, bytes:Bytes):Void
+	{
+		#if (sys && lime_cffi && !macro)
+		NativeCFFI.lime_bytes_write_file(path, bytes);
+		#end
+	}
+
+	public static function loadFromBytes(bytes:haxe.io.Bytes):Future<Bytes>
+	{
+		return Future.ofWork(fromBytes.bind(bytes));
+	}
+
+	public static function loadFromFile(path:String):Future<Bytes>
+	{
+		#if emscripten
+		var request = new HTTPRequest<Bytes>();
+		return request.load(path);
+		#else
+		return Future.ofWork(fromFile.bind(path));
+		#end
+	}
+
+	public static function ofData(b:BytesData):Bytes
+	{
+		var bytes = HaxeBytes.ofData(b);
+		return new Bytes(bytes.length, bytes.getData());
+	}
+
+	public static function ofString(s:String):Bytes
+	{
+		var bytes = HaxeBytes.ofString(s);
+		return new Bytes(bytes.length, bytes.getData());
+	}
+}

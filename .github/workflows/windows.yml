@@ -1,0 +1,60 @@
+name: Windows CI
+on:
+  workflow_dispatch:
+  workflow_call:
+
+env:
+  HAXE_VERSION: 4.3.7
+
+jobs:
+  windows:
+    runs-on: windows-2025
+    steps:
+      - name: Checkout
+        uses: actions/checkout@main
+      - name: Setup Haxe
+        uses: ShadowEngineTeam/setup-haxe@main
+        with:
+          haxe-version: ${{ env.HAXE_VERSION }}
+      - name: Set HAXEPATH
+        run: echo "HAXEPATH=$HAXE_STD_PATH/.." >> $GITHUB_ENV
+      - name: Install Haxe dependencies
+        run: |
+          haxelib git hxcpp https://github.com/ShadowEngineTeam/libhxcpp --quiet
+          haxelib git format https://github.com/HaxeFoundation/format 6e41f83987139febbb078ca5056c9c2f395e99d9 --quiet
+          haxelib git hxp https://github.com/openfl/hxp 9019664c287ce1322abac47a7317515511cd21ff --quiet
+      - name: Configure Lime
+        run: haxelib dev lime ${{ github.workspace }}
+      - name: Rebuild Lime
+        shell: bash
+        run: |
+          haxelib run lime rebuild windows -32 -release -nocffi -D HXCPP_OPTIMIZE_LINK
+          haxelib run lime rebuild windows -64 -release -nocffi -D HXCPP_OPTIMIZE_LINK
+          haxelib run lime rebuild windows -arm64 -release -D HXCPP_ARM64 -D HXCPP_OPTIMIZE_LINK
+      - name: Upload Artifact (x86)
+        uses: actions/upload-artifact@main
+        with:
+          name: Windows-NDLL
+          path: |
+            ndll/Windows/
+            !**/.gitignore
+            lime.png
+          if-no-files-found: error
+      - name: Upload Artifact (x86_64)
+        uses: actions/upload-artifact@main
+        with:
+          name: Windows64-NDLL
+          path: |
+            ndll/Windows64/
+            !**/.gitignore
+            lime.png
+          if-no-files-found: error
+      - name: Upload Artifact (ARM64)
+        uses: actions/upload-artifact@main
+        with:
+          name: WindowsArm64-NDLL
+          path: |
+            ndll/WindowsArm64/
+            !**/.gitignore
+            lime.png
+          if-no-files-found: error
