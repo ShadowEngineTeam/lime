@@ -547,11 +547,33 @@ namespace lime
 
 		SDL_GetWindowSize(sdlWindow, &windowWidth, &windowHeight);
 
+#if defined(__EMSCRIPTEN__)
+		// SDL does not know it on the web, where the page fills the screen (viewport-fit=cover) and the browser tells it.
+		// The inset of a side, as a part of the page
+		auto inset = [](int side) -> double
+		{
+			return MAIN_THREAD_EM_ASM_DOUBLE({
+				var probe = document.createElement("div");
+				var side = $0 == 0 ? "left" : $0 == 1 ? "top" : $0 == 2 ? "right" : "bottom";
+				probe.style.cssText = "position: fixed; visibility: hidden; width: env(safe-area-inset-" + side + ")";
+				document.documentElement.appendChild(probe);
+				var size = probe.getBoundingClientRect().width;
+				probe.remove();
+				return size / ($0 % 2 ? window.innerHeight : window.innerWidth) || 0;
+			}, side);
+		};
+
+		area.x = (int)(inset(0) * windowWidth + 0.5);
+		area.y = (int)(inset(1) * windowHeight + 0.5);
+		area.w = windowWidth - area.x - (int)(inset(2) * windowWidth + 0.5);
+		area.h = windowHeight - area.y - (int)(inset(3) * windowHeight + 0.5);
+#else
 		if (!SDL_GetWindowSafeArea(sdlWindow, &area))
 		{
 			area.w = windowWidth;
 			area.h = windowHeight;
 		}
+#endif
 
 		const double scaleX = windowWidth > 0 ? (double)GetWidth() / windowWidth : 1.0;
 		const double scaleY = windowHeight > 0 ? (double)GetHeight() / windowHeight : 1.0;
