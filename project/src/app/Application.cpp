@@ -683,6 +683,12 @@ namespace lime
 					mouseEvent.y = event->motion.y * scale;
 					mouseEvent.movementX = event->motion.xrel * scale;
 					mouseEvent.movementY = event->motion.yrel * scale;
+
+					// A finger moves the cursor too, but is not the locked mouse
+					if (event->motion.which == SDL_TOUCH_MOUSEID
+						&& SDL_GetWindowRelativeMouseMode(SDL_GetWindowFromID(event->motion.windowID)))
+						mouseEvent.movementX = mouseEvent.movementY = 0;
+
 					break;
 				case SDL_EVENT_MOUSE_BUTTON_DOWN:
 					mouseEvent.type = MOUSE_DOWN;

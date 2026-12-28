@@ -197,6 +197,9 @@ class NativeApplication
 			case UPDATE:
 				updateTimer();
 
+				for (window in parent.windows)
+					window.__backend.updateMouseLock();
+
 				parent.onUpdate.dispatch(applicationEventInfo.deltaTime);
 
 				#if (!macro && HXCPP_TRACY)

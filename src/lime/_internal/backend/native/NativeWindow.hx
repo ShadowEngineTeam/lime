@@ -35,6 +35,7 @@ class NativeWindow
 	private var cursor:MouseCursor;
 	private var displayMode:DisplayMode;
 	private var frameRate:Float;
+	private var mouseHeld:Bool;
 	private var mouseLock:Bool;
 	private var parent:Window;
 
@@ -316,14 +317,12 @@ class NativeWindow
 
 	public function getMouseLock():Bool
 	{
-		if (handle != null)
-		{
-			#if (!macro && lime_cffi)
-			mouseLock = NativeCFFI.lime_window_get_mouse_lock(handle);
-			#end
-		}
+		#if (!macro && lime_cffi)
+		if (mouseLock && handle != null)
+			return NativeCFFI.lime_window_get_mouse_lock(handle);
+		#end
 
-		return mouseLock;
+		return false;
 	}
 
 	public function getOpacity():Float
@@ -548,16 +547,24 @@ class NativeWindow
 
 	public function setMouseLock(value:Bool):Bool
 	{
-		if (mouseLock != value)
-		{
-			#if (!macro && lime_cffi)
+		#if (!macro && lime_cffi)
+		if (handle != null)
 			NativeCFFI.lime_window_set_mouse_lock(handle, value);
-			#end
+		#end
 
-			mouseLock = value;
-		}
+		mouseHeld = mouseHeld && value;
+		return mouseLock = value;
+	}
 
-		return mouseLock;
+	public function updateMouseLock():Void
+	{
+		var held = getMouseLock();
+		var lost = mouseHeld && !held;
+
+		mouseHeld = held;
+
+		if (lost)
+			parent.onMouseLockLost.dispatch();
 	}
 
 	public function setTextInputEnabled(value:Bool):Bool

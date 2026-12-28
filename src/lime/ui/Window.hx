@@ -46,6 +46,15 @@ class Window
 	public var minHeight(get, set):Int;
 	public var minimized(get, set):Bool;
 	public var minWidth(get, set):Int;
+
+	/**
+		Whether the window holds the mouse: the cursor is hidden and stays where it is, and
+		`onMouseMoveRelative` tells how far the mouse moves.
+
+		After setting it to `true`, it is `true` once the mouse is really held. A browser only
+		gives the mouse after a click or a key press, and the lock pauses while the window is
+		not focused. Set it to `true` again to ask again.
+	**/
 	public var mouseLock(get, set):Bool;
 	public var onActivate(default, null) = new Event<Void->Void>();
 	public var onClose(default, null) = new Event<Void->Void>();
@@ -94,10 +103,21 @@ class Window
 	public var onMouseDown(default, null) = new Event<Float->Float->MouseButton->Void>();
 
 	/**
+		Fired when the window loses the mouse it held with `mouseLock` without having set it to
+		`false`: another window got the focus, or on the web Escape was pressed, a key the page
+		does not get then. A good time to pause.
+	**/
+	public var onMouseLockLost(default, null) = new Event<Void->Void>();
+
+	/**
 		Fired when the mouse is moved over the window.
 	**/
 	public var onMouseMove(default, null) = new Event<Float->Float->Void>();
 
+	/**
+		Fired with how far the mouse moved, which goes on past the edges of the window while
+		`mouseLock` is on.
+	**/
 	public var onMouseMoveRelative(default, null) = new Event<Float->Float->Void>();
 
 	/**

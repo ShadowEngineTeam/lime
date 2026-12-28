@@ -12,6 +12,7 @@
 
 #if defined(__EMSCRIPTEN__)
 #include <emscripten.h>
+#include <emscripten/html5.h>
 #endif
 
 namespace lime
@@ -504,7 +505,17 @@ namespace lime
 
 	bool Window::GetMouseLock()
 	{
-		return SDL_GetWindowRelativeMouseMode(sdlWindow);
+		// SDL remembers what was asked for. The mouse is only held while the window has the focus,
+		// and on the web while the browser agrees, which it stops doing when Escape is pressed
+		if (!SDL_GetWindowRelativeMouseMode(sdlWindow))
+			return false;
+
+#if defined(__EMSCRIPTEN__)
+		EmscriptenPointerlockChangeEvent status;
+		return emscripten_get_pointerlock_status(&status) == EMSCRIPTEN_RESULT_SUCCESS && status.isActive;
+#else
+		return SDL_GetKeyboardFocus() == sdlWindow;
+#endif
 	}
 
 	float Window::GetOpacity()
@@ -725,6 +736,12 @@ namespace lime
 
 	void Window::SetMouseLock(bool mouseLock)
 	{
+#if defined(__EMSCRIPTEN__)
+		// SDL does nothing when it is on already, even after the browser took the mouse back
+		if (mouseLock && !GetMouseLock())
+			SDL_SetWindowRelativeMouseMode(sdlWindow, false);
+#endif
+
 		SDL_SetWindowRelativeMouseMode(sdlWindow, mouseLock);
 	}
 
