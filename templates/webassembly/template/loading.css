@@ -1,0 +1,8 @@
+/* The loading screen. A project can have its own in templates/webassembly/template/loading.css */
+#status { position: fixed; inset: 0; z-index: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px; color: #ffffff; font: 20px sans-serif; pointer-events: none; }
+#status[hidden] { display: none; }
+#statusBar { width: min(320px, 70vw); height: 6px; border-radius: 3px; background: #333333; overflow: hidden; }
+#statusFill { width: 0; height: 100%; border-radius: 3px; background: #ffffff; }
+#statusBar.indeterminate #statusFill { width: 35%; animation: statusSlide 1.1s ease-in-out infinite; }
+@keyframes statusSlide { from { transform: translateX(-100%); } to { transform: translateX(290%); } }
+#statusPercent { display: none; }
