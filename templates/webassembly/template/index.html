@@ -97,8 +97,8 @@
 		Module.setStatus = function (msg) { console.log (msg); };
 
 		// The game lock. While the game is open the browser leaves the keys it uses to the game. F1 to F11 do not open help,
-		// find, reload, a menu or the browser's fullscreen any more, and the game still gets them. F11 is left to the game,
-		// which toggles fullscreen itself. A click or tap puts the keyboard in the game, and in fullscreen the keyboard is
+		// find, reload, a menu or the browser's fullscreen any more, and the game still gets them. F11 is the browser's until
+		// a game that toggles fullscreen itself sets Module.limeOwnsF11 = true. A click or tap puts the keyboard in the game, and in fullscreen the keyboard is
 		// locked to it, so Escape reaches the game and does not leave fullscreen (the Keyboard Lock API, which Chromium has
 		// and the others do not). F12 and anything held with Ctrl, Alt or Meta is left to the browser, for the developer
 		// tools and for reloading on purpose.
@@ -128,9 +128,24 @@
 				catch (error) {}
 			}
 
+			var browserF11 = false;
+
 			function onKey (event)
 			{
 				if (event.ctrlKey || event.altKey || event.metaKey) return;
+
+				if (event.code === "F11")
+				{
+					// The browser's own fullscreen can only be left with the browser's F11
+					if (event.type === "keydown" && !event.repeat)
+						browserF11 = !Module.limeOwnsF11 || (!fullscreenElement () && matchMedia ("(display-mode: fullscreen)").matches);
+
+					if (browserF11)
+					{
+						event.stopImmediatePropagation ();
+						return;
+					}
+				}
 
 				var target = event.target;
 				if (target && (target.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test (target.tagName))) return;
