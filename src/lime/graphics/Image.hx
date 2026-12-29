@@ -326,7 +326,6 @@ class Image
 
 		if (sourceImage == this && destPoint.x < sourceRect.right && destPoint.y < sourceRect.bottom)
 		{
-			// TODO: Optimize further?
 			sourceImage = clone();
 		}
 
@@ -1072,7 +1071,6 @@ class Image
 					ImageDataUtil.multiplyAlpha(this);
 
 				default:
-					// TODO
 			}
 		}
 		else if (!value && buffer.premultiplied)
@@ -1083,7 +1081,6 @@ class Image
 					ImageDataUtil.unmultiplyAlpha(this);
 
 				default:
-					// TODO
 			}
 		}
 

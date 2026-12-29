@@ -303,8 +303,6 @@ class Assets
 
 	private static function isValidImage(image:Image):Bool
 	{
-		// TODO: Check disposed
-
 		return (image != null && image.buffer != null);
 	}
 

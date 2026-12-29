@@ -656,65 +656,45 @@ abstract Matrix4(Float32Array) from Float32Array to Float32Array
 	**/
 	public function pointAt(pos:Vector4, at:Vector4 = null, up:Vector4 = null):Void
 	{
-		// TODO: This implementation is broken
+		// The way `at` points after the turn, and the way `up` does: towards the target, and as far up as that leaves
+		var dir = pos.subtract(position);
+		if (dir.normalize() == 0)
+			return;
 
-		if (at == null)
-		{
-			at = new Vector4(0, 0, 1);
-		}
+		var dirUp = __perpendicular(new Vector4(0, 1, 0), dir);
+		var dirRight = dir.crossProduct(dirUp);
 
-		if (up == null)
-		{
-			up = new Vector4(0, 1, 0);
-		}
+		at = at != null ? at.clone() : new Vector4(0, 0, 1);
+		at.normalize();
+		up = __perpendicular(up != null ? up : new Vector4(0, 1, 0), at);
+		var right = at.crossProduct(up);
 
-		var dir = pos.subtract(at);
-		var vup = up.clone();
-		var right:Vector4;
+		this[0] = at.x * dir.x + up.x * dirUp.x + right.x * dirRight.x;
+		this[1] = at.x * dir.y + up.x * dirUp.y + right.x * dirRight.y;
+		this[2] = at.x * dir.z + up.x * dirUp.z + right.x * dirRight.z;
+		this[3] = 0;
+		this[4] = at.y * dir.x + up.y * dirUp.x + right.y * dirRight.x;
+		this[5] = at.y * dir.y + up.y * dirUp.y + right.y * dirRight.y;
+		this[6] = at.y * dir.z + up.y * dirUp.z + right.y * dirRight.z;
+		this[7] = 0;
+		this[8] = at.z * dir.x + up.z * dirUp.x + right.z * dirRight.x;
+		this[9] = at.z * dir.y + up.z * dirUp.y + right.z * dirRight.y;
+		this[10] = at.z * dir.z + up.z * dirUp.z + right.z * dirRight.z;
+		this[11] = 0;
+	}
 
-		dir.normalize();
-		vup.normalize();
+	@:noCompletion private static function __perpendicular(vector:Vector4, to:Vector4):Vector4
+	{
+		var result = to.clone();
+		result.scaleBy(-vector.dotProduct(to));
+		result = result.add(vector);
 
-		var dir2 = dir.clone();
-		dir2.scaleBy(vup.dotProduct(dir));
+		// Along each other, any way across will do
+		if (result.length < 0.00001)
+			result = to.crossProduct(Math.abs(to.x) < 0.9 ? new Vector4(1, 0, 0) : new Vector4(0, 0, 1));
 
-		vup = vup.subtract(dir2);
-
-		if (vup.length > 0)
-		{
-			vup.normalize();
-		}
-		else
-		{
-			if (dir.x != 0)
-			{
-				vup = new Vector4(-dir.y, dir.x, 0);
-			}
-			else
-			{
-				vup = new Vector4(1, 0, 0);
-			}
-		}
-
-		right = vup.crossProduct(dir);
-		right.normalize();
-
-		this[0] = right.x;
-		this[4] = right.y;
-		this[8] = right.z;
-		this[12] = 0.0;
-		this[1] = vup.x;
-		this[5] = vup.y;
-		this[9] = vup.z;
-		this[13] = 0.0;
-		this[2] = dir.x;
-		this[6] = dir.y;
-		this[10] = dir.z;
-		this[14] = 0.0;
-		this[3] = pos.x;
-		this[7] = pos.y;
-		this[11] = pos.z;
-		this[15] = 1.0;
+		result.normalize();
+		return result;
 	}
 
 	/**

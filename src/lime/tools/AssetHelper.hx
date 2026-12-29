@@ -547,8 +547,6 @@ class AssetHelper
 					}
 					else
 					{
-						// TODO: Make this assumption elsewhere?
-
 						var allEmbedded = true;
 
 						for (childAsset in manifest.assets)
@@ -612,7 +610,6 @@ class AssetHelper
 
 			if (isPackedLibrary(project, library))
 			{
-				// TODO
 				if (type == "zip")
 					type = "deflate";
 

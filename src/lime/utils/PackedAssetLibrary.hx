@@ -53,13 +53,7 @@ import lime.utils.Bytes;
 		}
 		else
 		{
-			// TODO: More efficient method
-			var bytes = Bytes.alloc(lengths[id]);
-			bytes.blit(0, packedData, positions[id], lengths[id]);
-			if (type == "gzip")
-				bytes = bytes.decompress(GZIP);
-			else if (type == "zip" || type == "deflate")
-				bytes = bytes.decompress(DEFLATE);
+			var bytes = __unpack(id);
 			return AudioBuffer.fromBytes(bytes);
 		}
 	}
@@ -78,12 +72,7 @@ import lime.utils.Bytes;
 		}
 		else
 		{
-			var bytes = Bytes.alloc(lengths[id]);
-			bytes.blit(0, packedData, positions[id], lengths[id]);
-			if (type == "gzip")
-				bytes = bytes.decompress(GZIP);
-			else if (type == "zip" || type == "deflate")
-				bytes = bytes.decompress(DEFLATE);
+			var bytes = __unpack(id);
 			return bytes;
 		}
 	}
@@ -96,13 +85,7 @@ import lime.utils.Bytes;
 		}
 		else
 		{
-			// TODO: More efficient method
-			var bytes = Bytes.alloc(lengths[id]);
-			bytes.blit(0, packedData, positions[id], lengths[id]);
-			if (type == "gzip")
-				bytes = bytes.decompress(GZIP);
-			else if (type == "zip" || type == "deflate")
-				bytes = bytes.decompress(DEFLATE);
+			var bytes = __unpack(id);
 			return Font.fromBytes(bytes);
 		}
 	}
@@ -115,13 +98,7 @@ import lime.utils.Bytes;
 		}
 		else
 		{
-			// TODO: More efficient method
-			var bytes = Bytes.alloc(lengths[id]);
-			bytes.blit(0, packedData, positions[id], lengths[id]);
-			if (type == "gzip")
-				bytes = bytes.decompress(GZIP);
-			else if (type == "zip" || type == "deflate")
-				bytes = bytes.decompress(DEFLATE);
+			var bytes = __unpack(id);
 			return Image.fromBytes(bytes);
 		}
 	}
@@ -134,12 +111,7 @@ import lime.utils.Bytes;
 		}
 		else if (type == "gzip" || type == "zip" || type == "deflate")
 		{
-			var bytes = Bytes.alloc(lengths[id]);
-			bytes.blit(0, packedData, positions[id], lengths[id]);
-			if (type == "gzip")
-				bytes = bytes.decompress(GZIP);
-			else if (type == "zip" || type == "deflate")
-				bytes = bytes.decompress(DEFLATE);
+			var bytes = __unpack(id);
 			return bytes.getString(0, bytes.length);
 		}
 		else
@@ -277,12 +249,7 @@ import lime.utils.Bytes;
 		}
 		else
 		{
-			var bytes = Bytes.alloc(lengths[id]);
-			bytes.blit(0, packedData, positions[id], lengths[id]);
-			if (type == "gzip")
-				bytes = bytes.decompress(GZIP);
-			else if (type == "zip" || type == "deflate")
-				bytes = bytes.decompress(DEFLATE);
+			var bytes = __unpack(id);
 			return AudioBuffer.loadFromBytes(bytes);
 		}
 	}
@@ -295,13 +262,7 @@ import lime.utils.Bytes;
 		}
 		else
 		{
-			// TODO: More efficient method
-			var bytes = Bytes.alloc(lengths[id]);
-			bytes.blit(0, packedData, positions[id], lengths[id]);
-			if (type == "gzip")
-				bytes = bytes.decompress(GZIP);
-			else if (type == "zip" || type == "deflate")
-				bytes = bytes.decompress(DEFLATE);
+			var bytes = __unpack(id);
 			return Future.withValue(bytes);
 		}
 	}
@@ -314,13 +275,7 @@ import lime.utils.Bytes;
 		}
 		else
 		{
-			// TODO: More efficient method
-			var bytes = Bytes.alloc(lengths[id]);
-			bytes.blit(0, packedData, positions[id], lengths[id]);
-			if (type == "gzip")
-				bytes = bytes.decompress(GZIP);
-			else if (type == "zip" || type == "deflate")
-				bytes = bytes.decompress(DEFLATE);
+			var bytes = __unpack(id);
 			return Font.loadFromBytes(bytes);
 		}
 	}
@@ -356,13 +311,7 @@ import lime.utils.Bytes;
 		}
 		else
 		{
-			// TODO: More efficient method
-			var bytes = Bytes.alloc(lengths[id]);
-			bytes.blit(0, packedData, positions[id], lengths[id]);
-			if (type == "gzip")
-				bytes = bytes.decompress(GZIP);
-			else if (type == "zip" || type == "deflate")
-				bytes = bytes.decompress(DEFLATE);
+			var bytes = __unpack(id);
 			return Image.loadFromBytes(bytes);
 		}
 	}
@@ -388,14 +337,9 @@ import lime.utils.Bytes;
 				return Future.withValue(text);
 			}
 		}
-		else if (type == "gzip" || type == "deflate")
+		else if (type == "gzip" || type == "zip" || type == "deflate")
 		{
-			var bytes = Bytes.alloc(lengths[id]);
-			bytes.blit(0, packedData, positions[id], lengths[id]);
-			if (type == "gzip")
-				bytes = bytes.decompress(GZIP);
-			else if (type == "zip" || type == "deflate")
-				bytes = bytes.decompress(DEFLATE);
+			var bytes = __unpack(id);
 			return Future.withValue(bytes.getString(0, bytes.length));
 		}
 		else
@@ -405,6 +349,17 @@ import lime.utils.Bytes;
 	}
 
 	public override function unload():Void {}
+
+	@:noCompletion private function __unpack(id:String):Bytes
+	{
+		var bytes:Bytes = packedData.sub(positions[id], lengths[id]);
+		return switch (type)
+		{
+			case "gzip": bytes.decompress(GZIP);
+			case "zip", "deflate": bytes.decompress(DEFLATE);
+			default: bytes;
+		}
+	}
 
 	@:noCompletion private override function __fromManifest(manifest:AssetManifest):Void
 	{

@@ -2,7 +2,6 @@ package lime.tools;
 
 class Dependency
 {
-	// TODO: Is "forceLoad" the best name? Implement "whole-archive" on GCC
 	public var embed:Bool;
 	public var forceLoad:Bool;
 	public var allowWebWorkers:Bool;

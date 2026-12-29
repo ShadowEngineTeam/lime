@@ -21,107 +21,6 @@ import lime.utils.UInt8Array;
 @:access(lime.math.RGBA)
 class ImageDataUtil
 {
-	public static function displaceMap(target:Image, source:Image, map:Image, mapPoint:Vector2, componentX:Vector4, componentY:Vector4, smooth:Bool):Void
-	{
-		var targetData:UInt8Array = target.buffer.data;
-		var sourceData:UInt8Array = source.buffer.data;
-		var mapData:UInt8Array = map.buffer.data;
-
-		var targetFormat:PixelFormat = target.buffer.format;
-		var sourceFormat:PixelFormat = source.buffer.format;
-		var mapFormat:PixelFormat = map.buffer.format;
-
-		var targetPremultiplied:Bool = target.premultiplied;
-		var sourcePremultiplied:Bool = source.premultiplied;
-		var mapPremultiplied:Bool = map.premultiplied;
-
-		var sourceView:ImageDataView = new ImageDataView(source);
-		var mapView:ImageDataView = new ImageDataView(map);
-
-		var row:Int;
-
-		var sourceOffset:Int;
-
-		var sourcePixel:RGBA = 0;
-		var mapPixel:RGBA = 0;
-		var targetPixel:RGBA = 0;
-
-		var mapPixelX:Float;
-		var mapPixelY:Float;
-		var mapPixelA:Float;
-
-		// for bilinear smoothing
-		var s1:RGBA = 0;
-		var s2:RGBA = 0;
-		var s3:RGBA = 0;
-		var s4:RGBA = 0;
-
-		var mPointXFloor:Int;
-		var mPointYFloor:Int;
-
-		var disOffsetXFloor:Int;
-		var disOffsetYFloor:Int;
-
-		var disX:Float;
-		var disY:Float;
-
-		for (y in 0...sourceView.height)
-		{
-			row = sourceView.row(y);
-
-			for (x in 0...sourceView.width)
-			{
-				sourceOffset = row + (x * 4);
-
-				mPointXFloor = Std.int(mapPoint.x);
-				mPointYFloor = Std.int(mapPoint.y);
-
-				if (smooth)
-				{
-					s1.readUInt8(mapData, sourceView.row(y - mPointYFloor + 1) + (x - mPointXFloor) * 4, mapFormat, mapPremultiplied);
-					s2.readUInt8(mapData, sourceView.row(y - mPointYFloor) + (x - mPointXFloor + 1) * 4, mapFormat, mapPremultiplied);
-					s3.readUInt8(mapData, sourceView.row(y - mPointYFloor + 1) + (x - mPointXFloor + 1) * 4, mapFormat, mapPremultiplied);
-					s4.readUInt8(mapData, sourceView.row(y - mPointYFloor) + (x - mPointXFloor) * 4, mapFormat, mapPremultiplied);
-
-					mapPixel = bilinear(s1, s2, s3, s4, mapPoint.x - mPointXFloor, mapPoint.y - mPointYFloor);
-				}
-				else
-				{
-					mapPixel.readUInt8(mapData, mapView.row(y - mPointYFloor) + (x - mPointXFloor) * 4, mapFormat, mapPremultiplied);
-				}
-
-				mapPixelA = mapPixel.a / 255.0;
-				mapPixelX = (((mapPixel.r - 128) / 255.0)) * mapPixelA;
-				mapPixelY = (((mapPixel.g - 128) / 255.0)) * mapPixelA;
-
-				disX = mapPixelX * componentX.x + mapPixelY * componentY.x;
-				disY = mapPixelX * componentX.y + mapPixelY * componentY.y;
-
-				disOffsetXFloor = Math.floor(disX * sourceView.width);
-				disOffsetYFloor = Math.floor(disY * sourceView.height);
-
-				if (smooth)
-				{
-					s1.readUInt8(sourceData, sourceView.row(y + disOffsetYFloor + 1) + (x + disOffsetXFloor) * 4, sourceFormat, sourcePremultiplied);
-					s2.readUInt8(sourceData, sourceView.row(y + disOffsetYFloor) + (x + disOffsetXFloor + 1) * 4, sourceFormat, sourcePremultiplied);
-					s3.readUInt8(sourceData, sourceView.row(y + disOffsetYFloor + 1) + (x + disOffsetXFloor + 1) * 4, sourceFormat, sourcePremultiplied);
-					s4.readUInt8(sourceData, sourceView.row(y + disOffsetYFloor) + (x + disOffsetXFloor) * 4, sourceFormat, sourcePremultiplied);
-
-					sourcePixel = bilinear(s1, s2, s3, s4, disX * sourceView.width - disOffsetXFloor, disY * sourceView.height - disOffsetYFloor);
-				}
-				else
-				{
-					sourcePixel.readUInt8(sourceData, sourceView.row(y + disOffsetYFloor) + (x + disOffsetXFloor) * 4, sourceFormat, sourcePremultiplied);
-				}
-
-				sourcePixel.writeUInt8(targetData, sourceOffset, targetFormat, targetPremultiplied);
-			}
-		}
-
-		target.dirty = true;
-		target.version++;
-	}
-
 	// s1 = (x, y+1)
 	// s2 = (x + 1, y);
 	// s3 = (x + 1, y + 1);
@@ -372,12 +271,7 @@ class ImageDataUtil
 						sourcePosition = sourceView.row(y);
 						destPosition = destView.row(y);
 
-						#if js
-						// TODO: Is this faster on HTML5 than the normal copy method?
-						destData.set(sourceData.subarray(sourcePosition, sourcePosition + destView.width * destBytesPerPixel), destPosition);
-						#else
 						destData.buffer.blit(destPosition, sourceData.buffer, sourcePosition, destView.width * destBytesPerPixel);
-						#end
 					}
 				}
 				else
@@ -599,35 +493,6 @@ class ImageDataUtil
 
 		image.dirty = true;
 		image.version++;
-	}
-
-	public static function gaussianBlur(image:Image, sourceImage:Image, sourceRect:Rectangle, destPoint:Vector2, blurX:Float = 4, blurY:Float = 4,
-			quality:Int = 1, strength:Float = 1, color:Null<Int> = null):Image
-	{
-		// TODO: Support sourceRect better, do not modify sourceImage, create C++ implementation for native
-
-		// TODO: Faster approach
-		var imagePremultiplied = image.premultiplied;
-		if (imagePremultiplied)
-			image.premultiplied = false;
-
-		// TODO: Use ImageDataView
-
-		// if (image.buffer.premultiplied || sourceImage.buffer.premultiplied) {
-		// 	// TODO: Better handling of premultiplied alpha
-		// 	throw "Pre-multiplied bitmaps are not supported";
-
-		// }
-
-		StackBlur.blur(image, sourceImage, sourceRect, destPoint, blurX, blurY, quality);
-
-		image.dirty = true;
-		image.version++;
-
-		if (imagePremultiplied)
-			image.premultiplied = true;
-
-		return image;
 	}
 
 	public static function getColorBoundsRect(image:Image, mask:Int, color:Int, findColor:Bool, format:PixelFormat):Rectangle
@@ -955,6 +820,7 @@ class ImageDataUtil
 		var data = image.data;
 		var newData = newBuffer.data;
 		var sourceIndex:Int, sourceIndexX:Int, sourceIndexY:Int, sourceIndexXY:Int, index:Int;
+		var premultiplied = buffer.premultiplied;
 		var sourceX:Int, sourceY:Int;
 		var u:Float, v:Float, uRatio:Float, vRatio:Float, uOpposite:Float, vOpposite:Float;
 
@@ -962,10 +828,8 @@ class ImageDataUtil
 		{
 			for (x in 0...newWidth)
 			{
-				// TODO: Handle more color formats
-
-				u = ((x + 0.5) / newWidth) * imageWidth - 0.5;
-				v = ((y + 0.5) / newHeight) * imageHeight - 0.5;
+				u = Math.max(((x + 0.5) / newWidth) * imageWidth - 0.5, 0);
+				v = Math.max(((y + 0.5) / newHeight) * imageHeight - 0.5, 0);
 
 				sourceX = Std.int(u);
 				sourceY = Std.int(v);
@@ -991,7 +855,12 @@ class ImageDataUtil
 
 				// Maybe it would be better to not weigh colors with an alpha of zero, but the below should help prevent black fringes caused by transparent pixels made visible
 
-				if (data[sourceIndexX + 3] == 0 || data[sourceIndexY + 3] == 0 || data[sourceIndexXY + 3] == 0)
+				if (premultiplied)
+				{
+					newData[index + 3] = Std.int((data[sourceIndex + 3] * uOpposite + data[sourceIndexX + 3] * uRatio) * vOpposite
+						+ (data[sourceIndexY + 3] * uOpposite + data[sourceIndexXY + 3] * uRatio) * vRatio);
+				}
+				else if (data[sourceIndexX + 3] == 0 || data[sourceIndexY + 3] == 0 || data[sourceIndexXY + 3] == 0)
 				{
 					newData[index + 3] = 0;
 				}
@@ -1135,8 +1004,6 @@ class ImageDataUtil
 			default:
 				pixel = color;
 		}
-
-		// TODO: Write only RGB instead?
 
 		var source = new RGBA();
 		source.readUInt8(image.buffer.data, (4 * (y + image.offsetY) * image.buffer.width + (x + image.offsetX) * 4), image.buffer.format,

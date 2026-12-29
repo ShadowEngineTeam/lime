@@ -157,7 +157,6 @@ class ProjectHelper
 		{
 			return project.environment.get(string);
 		}
-		// TODO: Should we start phasing this out?
 		else if (string == "projectDirectory")
 		{
 			Log.info("", "Consider using ${project.workingDirectory} instead of ${projectDirectory}.");

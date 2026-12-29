@@ -148,7 +148,6 @@ class HXProject extends Script
 				PlatformType.WEB;
 
 			default:
-				// TODO: Better handling of platform type for pluggable targets
 				PlatformType.CONSOLE;
 		}
 
@@ -828,7 +827,7 @@ class HXProject extends Script
 
 		defines.set("lime-tools", "1");
 
-		defines.set("hxp", "1"); // TODO: Version?
+		defines.set("hxp", "1");
 	}
 
 	private static function initializeStatics():Void

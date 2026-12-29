@@ -221,8 +221,6 @@ class JNI
 
 	public static function postUICallback(callback:Void->Void):Void
 	{
-		// TODO: Rename this?
-
 		#if (android && lime_cffi && !macro)
 		NativeCFFI.lime_jni_post_ui_callback(callback);
 		#else

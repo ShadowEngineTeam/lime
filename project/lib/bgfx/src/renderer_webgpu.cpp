@@ -1548,6 +1548,36 @@ WGPU_IMPORT
 						m_backendType = adapterInfo.backendType;
 
 						g_caps.vendorId = bx::narrowCast<uint16_t>(adapterInfo.vendorID);
+
+						// Browsers give the vendor by name only.
+						if (0 == g_caps.vendorId)
+						{
+							struct VendorName { const char* name; uint16_t id; };
+							static const VendorName s_vendorNames[] =
+							{
+								{ "amd",       BGFX_PCI_ID_AMD         },
+								{ "apple",     BGFX_PCI_ID_APPLE       },
+								{ "arm",       BGFX_PCI_ID_ARM         },
+								{ "google",    BGFX_PCI_ID_GOOGLE      },
+								{ "img-tec",   BGFX_PCI_ID_IMAGINATION },
+								{ "intel",     BGFX_PCI_ID_INTEL       },
+								{ "microsoft", BGFX_PCI_ID_MICROSOFT   },
+								{ "nvidia",    BGFX_PCI_ID_NVIDIA      },
+								{ "qualcomm",  BGFX_PCI_ID_QUALCOMM    },
+								{ "samsung",   0x144d                  },
+								{ "broadcom",  0x14e4                  },
+							};
+
+							for (uint32_t ii = 0; ii < BX_COUNTOF(s_vendorNames); ++ii)
+							{
+								if (0 == bx::strCmpI(toStringView(adapterInfo.vendor), s_vendorNames[ii].name) )
+								{
+									g_caps.vendorId = s_vendorNames[ii].id;
+									break;
+								}
+							}
+						}
+
 						g_caps.deviceId = bx::narrowCast<uint16_t>(adapterInfo.deviceID);
 						bx::strCopy(g_deviceName, BX_COUNTOF(g_deviceName), toStringView(0 != adapterInfo.device.length ? adapterInfo.device : adapterInfo.description) );
 					}

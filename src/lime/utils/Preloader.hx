@@ -75,8 +75,6 @@ class Preloader
 
 	public function new()
 	{
-		// TODO: Split out core preloader support from generic Preloader type
-
 		bytesLoaded = 0;
 		bytesTotal = 0;
 

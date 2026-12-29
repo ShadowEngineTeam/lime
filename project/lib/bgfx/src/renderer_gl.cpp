@@ -2295,6 +2295,18 @@ namespace bgfx { namespace gl
 		{ "Intel",                        BGFX_PCI_ID_INTEL  },
 		{ "ATI Technologies Inc.",        BGFX_PCI_ID_AMD    },
 		{ "ARM",                          BGFX_PCI_ID_ARM    },
+		{ "AMD",                          BGFX_PCI_ID_AMD    },
+		{ "nouveau",                      BGFX_PCI_ID_NVIDIA },
+		{ "Qualcomm",                     BGFX_PCI_ID_QUALCOMM },
+		{ "Imagination Technologies",     BGFX_PCI_ID_IMAGINATION },
+		{ "Apple",                        BGFX_PCI_ID_APPLE  },
+		{ "Microsoft Corporation",        BGFX_PCI_ID_MICROSOFT },
+		{ "Google",                       BGFX_PCI_ID_GOOGLE },
+		{ "Samsung",                      0x144d             },
+		{ "Broadcom",                     0x14e4             },
+		{ "VMware",                       0x15ad             },
+		{ "HUAWEI",                       0x19e5             },
+		{ "Red Hat",                      0x1af4             },
 	};
 
 	struct Workaround

@@ -95,8 +95,6 @@ class BackgroundWorker
 		__messageQueue = new Deque<Dynamic>();
 		__workerThread = Thread.create(__doWork);
 
-		// TODO: Better way to do this
-
 		if (Application.current != null)
 		{
 			Application.current.onUpdate.add(__update);
