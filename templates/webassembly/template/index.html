@@ -806,9 +806,6 @@
 		var loadingFill = document.getElementById ("statusFill");
 		var loadingPercent = document.getElementById ("statusPercent");
 
-		// The part of the bar the .wasm takes. The game fills the rest, so the bar goes along it once
-		var WASM_PART = 0.7;
-
 		// progress is 0 to 1, or left out for a bar that just keeps moving
 		// step is for a preloader's style: 1 downloads the .wasm, 2 compiles it, 3 downloads the assets. The game leaves it
 		// out, which keeps it for as long as the text stays the same
@@ -835,10 +832,7 @@
 		}
 
 		// For lime.utils.Preloader. The game takes the loading screen down once it is ready, with no text
-		Module.limeSetLoading = function (text, progress)
-		{
-			setLoading (text, progress == null ? null : WASM_PART + (1 - WASM_PART) * Math.min (1, progress));
-		};
+		Module.limeSetLoading = setLoading;
 
 		// Downloads the .wasm ourselves so there is something to show while it comes in. A file the browser has cached
 		// finishes before SHOW_AFTER, so the text only appears when there is really something to wait for.
@@ -863,7 +857,7 @@
 
 				// The full size is left out when it is not known: with a Content-Encoding and no wasmSize the length is the
 				// compressed size and the bytes read here are not
-				setLoading ("Downloading WASM ", total > 0 ? Math.min (1, loaded / total) * WASM_PART : null, 1, megabytes (loaded) + (total > 0 ? " / " + megabytes (total) : "") + " ");
+				setLoading ("Downloading WASM ", total > 0 ? loaded / total : null, 1, megabytes (loaded) + (total > 0 ? " / " + megabytes (total) : "") + " ");
 			}
 
 			var timer = setTimeout (function ()
@@ -907,7 +901,7 @@
 							flush: function ()
 							{
 								finished = true;
-								if (showing) setLoading ("Compiling WASM ", WASM_PART, 2);
+								if (showing) setLoading ("Compiling WASM ", 0, 2);
 							}
 						});
 						var body = response.body.pipeThrough (progress);
@@ -925,7 +919,7 @@
 								if (finished) return resolve (false);
 								if (result.done)
 								{
-									if (showing) setLoading ("Compiling WASM ", WASM_PART, 2);
+									if (showing) setLoading ("Compiling WASM ", 0, 2);
 									return resolve (true);
 								}
 
@@ -961,7 +955,7 @@
 			download (1).then (function (result)
 			{
 				clearTimeout (timer);
-				setLoading ("Downloading assets ", WASM_PART, 3);
+				setLoading ("Downloading assets ", 0, 3);
 				onInstance (result.instance, result.module);
 			}, function (error)
 			{
