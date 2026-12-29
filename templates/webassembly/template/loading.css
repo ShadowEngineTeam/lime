@@ -1,8 +1,8 @@
-/* The loading screen. A preloader changes its look in templates/webassembly/template/preloader/<its class, with the package>.css */
-#status { position: fixed; inset: 0; z-index: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px; color: #ffffff; font: 20px sans-serif; pointer-events: none; }
+/* The loading screen, with the bar of OpenFL's preloader. A preloader changes its look in templates/webassembly/template/preloader/<its class, with the package>.css */
+#status { position: fixed; inset: 0; z-index: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px; padding-bottom: 37px; background: var(--background); color: var(--foreground); font: 20px/23px sans-serif; pointer-events: none; }
 #status[hidden] { display: none; }
-#statusBar { width: min(320px, 70vw); height: 6px; border-radius: 3px; background: #333333; overflow: hidden; }
-#statusFill { width: 0; height: 100%; border-radius: 3px; background: #ffffff; }
+#statusBar { width: calc(100% - 60px); height: 7px; background: color-mix(in srgb, currentColor 7%, transparent); overflow: hidden; }
+#statusFill { width: 0; height: 100%; background: linear-gradient(color-mix(in srgb, currentColor 35%, transparent) 0 0) 2px 2px / calc(100% - 4px) 3px no-repeat; }
 #statusBar.indeterminate #statusFill { width: 35%; animation: statusSlide 1.1s ease-in-out infinite; }
 @keyframes statusSlide { from { transform: translateX(-100%); } to { transform: translateX(290%); } }
 #statusPercent { display: none; }

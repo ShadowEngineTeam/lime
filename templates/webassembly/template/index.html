@@ -25,7 +25,7 @@
 		#landscapePrompt { position: fixed; top: 10%; left: 10%; width: 80%; z-index: 2; padding: 16px; border: 1px solid #888; border-radius: 12px; background: #181818; color: white; font: 600 18px/1.4 sans-serif; }
 	</style>
 	<link rel="stylesheet" href="./loading.css">
-	::if (PRELOADER_NAME)::<link rel="stylesheet" href="./preloader/::PRELOADER_NAME::.css">::end::
+	::if (PRELOADER_NAME != "")::<link rel="stylesheet" href="./preloader/::PRELOADER_NAME::.css">::end::
 
 </head>
 <body>
@@ -800,6 +800,10 @@
 		var loadingBox = document.getElementById ("status");
 		// SDL hides everything in the body but the canvas when the game opens its window
 		document.documentElement.appendChild (loadingBox);
+		// The window's color, with a text color that shows on it, as OpenFL's preloader picks it
+		var background = ::if (WIN_BACKGROUND)::::WIN_BACKGROUND::::else::0::end::;
+		loadingBox.style.setProperty ("--background", "#" + (background & 0xFFFFFF).toString (16).padStart (6, "0"));
+		loadingBox.style.setProperty ("--foreground", 0.299 * (background >> 16 & 0xFF) + 0.587 * (background >> 8 & 0xFF) + 0.114 * (background & 0xFF) < 70 ? "#ffffff" : "#000000");
 		var loadingText = document.getElementById ("statusText");
 		var loadingSize = document.getElementById ("statusSize");
 		var loadingBar = document.getElementById ("statusBar");
