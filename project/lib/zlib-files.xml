@@ -1,6 +1,6 @@
 <xml>
 
-	<files id="native-toolkit-zlib" dependIncludes="true">
+	<files id="native-toolkit-zlib">
 
 		<compilerflag value="-I${NATIVE_TOOLKIT_PATH}/custom/zlib" />
 		<compilerflag value="-I${NATIVE_TOOLKIT_PATH}/zlib" />

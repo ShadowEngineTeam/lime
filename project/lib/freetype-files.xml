@@ -1,6 +1,6 @@
 <xml>
 
-	<files id="native-toolkit-freetype" dependIncludes="true">
+	<files id="native-toolkit-freetype">
 
 		<section>
 

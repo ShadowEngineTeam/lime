@@ -1,6 +1,6 @@
 <xml>
 
-	<files id="native-toolkit-zstd" dependIncludes="true">
+	<files id="native-toolkit-zstd">
 
 		<section unless="HXCPP_ARM64 || HXCPP_ARMV7 || emscripten || isMsvc">
 

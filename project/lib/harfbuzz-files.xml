@@ -1,6 +1,6 @@
 <xml>
 
-	<files id="native-toolkit-harfbuzz" dependIncludes="true">
+	<files id="native-toolkit-harfbuzz">
 
 		<section>
 

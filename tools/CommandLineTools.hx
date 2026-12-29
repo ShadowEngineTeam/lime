@@ -205,7 +205,8 @@ class CommandLineTools
 					switch (haxelib.name)
 					{
 						case "hxcpp":
-							hxmlPath = Path.combine(haxelibPath, "tools/hxcpp/compile.hxml");
+							// -exec builds the build tool as a native program, which hxcpp then uses instead of hxcpp.n
+							hxmlPath = Path.combine(haxelibPath, targetFlags.exists("exec") ? "tools/hxcpp/compile-cpp.hxml" : "tools/hxcpp/compile.hxml");
 
 						case "haxelib":
 							hxmlPath = Path.combine(haxelibPath, "../client.hxml");

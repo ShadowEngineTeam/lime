@@ -1,6 +1,6 @@
 <xml>
 
-    <files id="native-toolkit-sdl" dependIncludes="true">
+    <files id="native-toolkit-sdl">
 
         <section if="linux">
 
