@@ -1055,6 +1055,10 @@ static void nvg__appendCommands(NVGcontext* ctx, float* vals, int nvals)
 	NVGstate* state = nvg__getState(ctx);
 	int i;
 
+	// A path that was drawn and then goes on is flattened again
+	ctx->cache->npoints = 0;
+	ctx->cache->npaths = 0;
+
 	if (ctx->ncommands+nvals > ctx->ccommands) {
 		float* commands;
 		int ccommands = ctx->ncommands+nvals + ctx->ccommands/2;
@@ -2230,7 +2234,7 @@ void nvgStroke(NVGcontext* ctx)
 {
 	NVGstate* state = nvg__getState(ctx);
 	float scale = nvg__getAverageScale(state->xform);
-	float strokeWidth = nvg__clampf(state->strokeWidth * scale, 0.0f, 200.0f);
+	float strokeWidth = nvg__clampf(state->strokeWidth * scale, 0.0f, 10000.0f);
 	NVGpaint strokePaint = state->stroke;
 	const NVGpath* path;
 	int i;
@@ -2268,14 +2272,19 @@ void nvgStroke(NVGcontext* ctx)
 }
 
 // Add fonts
-int nvgCreateFont(NVGcontext* ctx, const char* name, const char* path)
+int nvgCreateFont(NVGcontext* ctx, const char* name, const char* path, int hinting)
 {
-	return fonsAddFont(ctx->fs, name, path);
+	return fonsAddFont(ctx->fs, name, path, hinting);
 }
 
-int nvgCreateFontMem(NVGcontext* ctx, const char* name, unsigned char* data, int ndata, int freeData)
+int nvgCreateFontMem(NVGcontext* ctx, const char* name, unsigned char* data, int ndata, int freeData, int hinting)
 {
-	return fonsAddFontMem(ctx->fs, name, data, ndata, freeData);
+	return fonsAddFontMem(ctx->fs, name, data, ndata, freeData, hinting);
+}
+
+int nvgCreateFontFace(NVGcontext* ctx, const char* name, void* face, int hinting)
+{
+	return fonsAddFontFace(ctx->fs, name, face, hinting);
 }
 
 int nvgFindFont(NVGcontext* ctx, const char* name)
@@ -2477,6 +2486,57 @@ float nvgText(NVGcontext* ctx, float x, float y, const char* string, const char*
 	return iter.nextx / scale;
 }
 
+void nvgGlyphs(NVGcontext* ctx, const float* glyphs, int count)
+{
+	NVGstate* state = nvg__getState(ctx);
+	NVGvertex* verts;
+	float scale = nvg__getFontScale(state) * ctx->devicePxRatio;
+	float invscale = 1.0f / scale;
+	int nverts = 0;
+	int i;
+
+	if (state->fontId == FONS_INVALID || count < 1) return;
+
+	fonsSetSize(ctx->fs, state->fontSize*scale);
+	fonsSetBlur(ctx->fs, state->fontBlur*scale);
+	fonsSetFont(ctx->fs, state->fontId);
+
+	verts = nvg__allocTempVerts(ctx, count * 6);
+	if (verts == NULL) return;
+
+	for (i = 0; i < count; i++, glyphs += 3) {
+		FONSquad q;
+		float c[4*2];
+
+		if (!fonsGlyphQuad(ctx->fs, (int)glyphs[0], glyphs[1]*scale, glyphs[2]*scale, &q)) {
+			// The atlas is full, what is in it is drawn before it is started over
+			if (nverts != 0) {
+				nvg__flushTextTexture(ctx);
+				nvg__renderText(ctx, verts, nverts);
+				nverts = 0;
+			}
+			if (!nvg__allocTextAtlas(ctx)) break;
+			if (!fonsGlyphQuad(ctx->fs, (int)glyphs[0], glyphs[1]*scale, glyphs[2]*scale, &q)) continue;
+		}
+
+		nvgTransformPoint(&c[0],&c[1], state->xform, q.x0*invscale, q.y0*invscale);
+		nvgTransformPoint(&c[2],&c[3], state->xform, q.x1*invscale, q.y0*invscale);
+		nvgTransformPoint(&c[4],&c[5], state->xform, q.x1*invscale, q.y1*invscale);
+		nvgTransformPoint(&c[6],&c[7], state->xform, q.x0*invscale, q.y1*invscale);
+		nvg__vset(&verts[nverts], c[0], c[1], q.s0, q.t0); nverts++;
+		nvg__vset(&verts[nverts], c[4], c[5], q.s1, q.t1); nverts++;
+		nvg__vset(&verts[nverts], c[2], c[3], q.s1, q.t0); nverts++;
+		nvg__vset(&verts[nverts], c[0], c[1], q.s0, q.t0); nverts++;
+		nvg__vset(&verts[nverts], c[6], c[7], q.s0, q.t1); nverts++;
+		nvg__vset(&verts[nverts], c[4], c[5], q.s1, q.t1); nverts++;
+	}
+
+	if (nverts == 0) return;
+
+	nvg__flushTextTexture(ctx);
+	nvg__renderText(ctx, verts, nverts);
+}
+
 void nvgTextBox(NVGcontext* ctx, float x, float y, float breakRowWidth, const char* string, const char* end)
 {
 	NVGstate* state = nvg__getState(ctx);
@@ -2559,6 +2619,89 @@ enum NVGcodepointType {
 	NVG_CHAR,
 	NVG_CJK_CHAR,
 };
+
+static int nvg__isJpNoBreakStart(unsigned int cp)
+{
+	switch (cp) {
+		case 0x3001:
+		case 0x3002:
+		case 0x3005:
+		case 0x3095:
+		case 0x3096:
+		case 0x30F5:
+		case 0x30F6:
+		case 0xFF1A:
+		case 0xFF1B:
+		case 0x3009:
+		case 0x300B:
+		case 0x300D:
+		case 0x300F:
+		case 0x3011:
+		case 0x3015:
+		case 0x3017:
+		case 0x3019:
+		case 0x301B:
+		case 0x3041:
+		case 0x3043:
+		case 0x3045:
+		case 0x3047:
+		case 0x3049:
+		case 0x3063:
+		case 0x3083:
+		case 0x3085:
+		case 0x3087:
+		case 0x308E:
+		case 0x309B:
+		case 0x309C:
+		case 0x309D:
+		case 0x309E:
+		case 0x30A1:
+		case 0x30A3:
+		case 0x30A5:
+		case 0x30A7:
+		case 0x30A9:
+		case 0x30C3:
+		case 0x30E3:
+		case 0x30E5:
+		case 0x30E7:
+		case 0x30EE:
+		case 0x30FB:
+		case 0x30FC:
+		case 0x30FD:
+		case 0x30FE:
+		case 0xFF01:
+		case 0xFF09:
+		case 0xFF0C:
+		case 0xFF0E:
+		case 0xFF1F:
+		case 0xFF3D:
+		case 0xFF5D:
+			return 1;
+		default:
+			return 0;
+	}
+}
+
+static int nvg__isJpNoBreakEnd(unsigned int cp)
+{
+	switch (cp) {
+		case 0x3008:
+		case 0x300A:
+		case 0x300C:
+		case 0x300E:
+		case 0x3010:
+		case 0x3014:
+		case 0x3016:
+		case 0x3018:
+		case 0x301A:
+		case 0xFF08:
+		case 0xFF3B:
+		case 0xFF5B:
+			return 1;
+		default:
+			return 0;
+	}
+}
 
 int nvgTextBreakLines(NVGcontext* ctx, const char* string, const char* end, float breakRowWidth, NVGtextRow* rows, int maxRows)
 {
@@ -2686,13 +2829,13 @@ int nvgTextBreakLines(NVGcontext* ctx, const char* string, const char* end, floa
 					rowMaxX = q.x1 - rowStartX;
 				}
 				// track last end of a word
-				if (((ptype == NVG_CHAR || ptype == NVG_CJK_CHAR) && type == NVG_SPACE) || type == NVG_CJK_CHAR) {
+				if (((ptype == NVG_CHAR || ptype == NVG_CJK_CHAR) && type == NVG_SPACE) || (type == NVG_CJK_CHAR && !nvg__isJpNoBreakStart(iter.codepoint) && !nvg__isJpNoBreakEnd(pcodepoint))) {
 					breakEnd = iter.str;
 					breakWidth = rowWidth;
 					breakMaxX = rowMaxX;
 				}
 				// track last beginning of a word
-				if ((ptype == NVG_SPACE && (type == NVG_CHAR || type == NVG_CJK_CHAR)) || type == NVG_CJK_CHAR) {
+				if ((ptype == NVG_SPACE && (type == NVG_CHAR || type == NVG_CJK_CHAR)) || (type == NVG_CJK_CHAR && !nvg__isJpNoBreakStart(iter.codepoint) && !nvg__isJpNoBreakEnd(pcodepoint))) {
 					wordStart = iter.str;
 					wordStartX = iter.x;
 					wordMinX = q.x0 - rowStartX;

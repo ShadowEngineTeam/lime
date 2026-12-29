@@ -26,6 +26,13 @@ enum FONSflags {
 	FONS_ZERO_BOTTOMLEFT = 2,
 };
 
+enum FONShinting {
+	FONS_HINTING_LIGHT,	// Default
+	FONS_HINTING_NORMAL,
+	FONS_HINTING_NONE,
+	FONS_HINTING_NONE_ALIASED,
+};
+
 enum FONSalign {
 	// Horizontal align
 	FONS_ALIGN_LEFT 	= 1<<0,	// Default
@@ -84,6 +91,7 @@ struct FONStextIter {
 	const char* end;
 	unsigned int utf8state;
 	int bitmapOption;
+	int shapedIndex;
 };
 typedef struct FONStextIter FONStextIter;
 
@@ -102,8 +110,9 @@ int fonsExpandAtlas(FONScontext* s, int width, int height);
 int fonsResetAtlas(FONScontext* stash, int width, int height);
 
 // Add fonts
-int fonsAddFont(FONScontext* s, const char* name, const char* path);
-int fonsAddFontMem(FONScontext* s, const char* name, unsigned char* data, int ndata, int freeData);
+int fonsAddFont(FONScontext* s, const char* name, const char* path, int hinting);
+int fonsAddFontMem(FONScontext* s, const char* name, unsigned char* data, int ndata, int freeData, int hinting);
+int fonsAddFontFace(FONScontext* s, const char* name, void* face, int hinting);
 int fonsGetFontByName(FONScontext* s, const char* name);
 
 // State handling
@@ -121,6 +130,9 @@ void fonsSetFont(FONScontext* s, int font);
 
 // Draw text
 float fonsDrawText(FONScontext* s, float x, float y, const char* string, const char* end);
+
+// The quad of a glyph of the current font, by its index. Returns 0 when it does not fit in the atlas.
+int fonsGlyphQuad(FONScontext* s, int glyph, float x, float y, FONSquad* quad);
 
 // Measure text
 float fonsTextBounds(FONScontext* s, float x, float y, const char* string, const char* end, float* bounds);
@@ -145,19 +157,77 @@ void fonsDrawDebug(FONScontext* s, float x, float y);
 
 #define FONS_NOTUSED(v) BX_UNUSED(v)
 
+#include <stdlib.h>
+#include <string.h>
+#include <stdio.h>
+#include <math.h>
+
+#if defined(FONS_USE_FREETYPE) && defined(FONS_USE_HARFBUZZ)
+#  define FONS_SHAPING 1
+#else
+#  define FONS_SHAPING 0
+#endif
+
+#define FONS_GID_TAG 0x80000000u
+
+typedef struct FONSshapedGlyph {
+	struct FONSfont* font;
+	unsigned int gid;
+	float xadv, xoff, yoff;
+	const char* str;
+	const char* next;
+	unsigned int codepoint;
+} FONSshapedGlyph;
+
 #ifdef FONS_USE_FREETYPE
 
 #include <ft2build.h>
 #include FT_FREETYPE_H
 #include FT_ADVANCES_H
-#include <math.h>
+#ifdef FONS_USE_HARFBUZZ
+#include <hb.h>
+#include <hb-ft.h>
+#endif
 
 struct FONSttFontImpl {
 	FT_Face font;
+	FT_F26Dot6 sizeKey;
+	FT_Fixed xScale;
+	int hinting;
+#ifdef FONS_USE_HARFBUZZ
+	hb_font_t* hb;
+#endif
 };
 typedef struct FONSttFontImpl FONSttFontImpl;
 
 static FT_Library ftLibrary;
+
+static int fons__tt_setSize(FONSttFontImpl* font, float size)
+{
+	FT_F26Dot6 sizeKey = (FT_F26Dot6)(size * 64.0f + 0.5f);
+	// The face can be shared, and its size set by another
+	if (font->sizeKey != sizeKey || font->font->size->metrics.x_scale != font->xScale) {
+		if (FT_Set_Char_Size(font->font, sizeKey, sizeKey, 72, 72)) return 0;
+		font->sizeKey = sizeKey;
+		font->xScale = font->font->size->metrics.x_scale;
+#ifdef FONS_USE_HARFBUZZ
+		hb_ft_font_changed(font->hb);
+#endif
+	}
+	return 1;
+}
+
+static int fons__tt_initHB(FONSttFontImpl* font)
+{
+#ifdef FONS_USE_HARFBUZZ
+	font->hb = hb_ft_font_create_referenced(font->font);
+	if (font->hb == NULL) return 0;
+	hb_ft_font_set_load_flags(font->hb, FT_LOAD_NO_HINTING);
+#else
+	FONS_NOTUSED(font);
+#endif
+	return 1;
+}
 
 int fons__tt_init(FONScontext *context)
 {
@@ -179,10 +249,39 @@ int fons__tt_loadFont(FONScontext *context, FONSttFontImpl *font, unsigned char 
 {
 	FT_Error ftError;
 	FONS_NOTUSED(context);
-
-	//font->font.userdata = stash;
+	font->sizeKey = 0;
+	font->font = NULL;
+#ifdef FONS_USE_HARFBUZZ
+	font->hb = NULL;
+#endif
 	ftError = FT_New_Memory_Face(ftLibrary, (const FT_Byte*)data, dataSize, 0, &font->font);
-	return ftError == 0;
+	if (ftError) return 0;
+	return fons__tt_initHB(font);
+}
+
+int fons__tt_loadFace(FONScontext *context, FONSttFontImpl *font, void *face)
+{
+	FONS_NOTUSED(context);
+	font->sizeKey = 0;
+	font->font = (FT_Face)face;
+#ifdef FONS_USE_HARFBUZZ
+	font->hb = NULL;
+#endif
+	if (font->font == NULL) return 0;
+	return fons__tt_initHB(font);
+}
+
+void fons__tt_unloadFont(FONSttFontImpl *font, int owned)
+{
+#ifdef FONS_USE_HARFBUZZ
+	if (font->hb != NULL) {
+		hb_font_destroy(font->hb);
+		font->hb = NULL;
+	}
+#endif
+	if (owned && font->font != NULL)
+		FT_Done_Face(font->font);
+	font->font = NULL;
 }
 
 void fons__tt_getFontVMetrics(FONSttFontImpl *font, int *ascent, int *descent, int *lineGap)
@@ -194,7 +293,12 @@ void fons__tt_getFontVMetrics(FONSttFontImpl *font, int *ascent, int *descent, i
 
 float fons__tt_getPixelHeightScale(FONSttFontImpl *font, float size)
 {
-	return size / (font->font->ascender - font->font->descender);
+	return size / font->font->units_per_EM;
+}
+
+int fons__tt_getSizeUnits(FONSttFontImpl *font)
+{
+	return font->font->units_per_EM;
 }
 
 int fons__tt_getGlyphIndex(FONSttFontImpl *font, int codepoint)
@@ -202,18 +306,42 @@ int fons__tt_getGlyphIndex(FONSttFontImpl *font, int codepoint)
 	return FT_Get_Char_Index(font->font, codepoint);
 }
 
-int fons__tt_buildGlyphBitmap(FONSttFontImpl *font, int glyph, float size, float scale,
+int fons__tt_buildGlyphBitmap(FONSttFontImpl *font, int glyph, float size, float scale, float shiftX,
 							  int *advance, int *lsb, int *x0, int *y0, int *x1, int *y1)
 {
 	FT_Error ftError;
 	FT_GlyphSlot ftGlyph;
 	FT_Fixed advFixed;
+	FT_Vector delta;
 	FONS_NOTUSED(scale);
 
-	ftError = FT_Set_Pixel_Sizes(font->font, 0, (FT_UInt)(size * (float)font->font->units_per_EM / (float)(font->font->ascender - font->font->descender)));
+	if (!fons__tt_setSize(font, size)) return 0;
+
+	delta.x = (FT_Pos)(shiftX * 64.0f);
+	delta.y = 0;
+	FT_Set_Transform(font->font, NULL, &delta);
+	FT_Int32 loadTarget;
+	switch (font->hinting) {
+		case FONS_HINTING_LIGHT:
+			loadTarget = FT_LOAD_TARGET_LIGHT;
+			break;
+		case FONS_HINTING_NORMAL:
+			loadTarget = FT_LOAD_TARGET_NORMAL;
+			break;
+		case FONS_HINTING_NONE:
+			loadTarget = FT_LOAD_NO_HINTING;
+			break;
+		case FONS_HINTING_NONE_ALIASED:
+			loadTarget = FT_LOAD_NO_HINTING | FT_LOAD_TARGET_MONO;
+			break;
+		default:
+			loadTarget = FT_LOAD_TARGET_LIGHT;
+			break;
+	}
+	ftError = FT_Load_Glyph(font->font, glyph, FT_LOAD_RENDER | loadTarget);
+	FT_Set_Transform(font->font, NULL, NULL);
 	if (ftError) return 0;
-	ftError = FT_Load_Glyph(font->font, glyph, FT_LOAD_RENDER | FT_LOAD_FORCE_AUTOHINT);
-	if (ftError) return 0;
+
 	ftError = FT_Get_Advance(font->font, glyph, FT_LOAD_NO_SCALE, &advFixed);
 	if (ftError) return 0;
 	ftGlyph = font->font->glyph;
@@ -227,20 +355,24 @@ int fons__tt_buildGlyphBitmap(FONSttFontImpl *font, int glyph, float size, float
 }
 
 void fons__tt_renderGlyphBitmap(FONSttFontImpl *font, unsigned char *output, int outWidth, int outHeight, int outStride,
-								float scaleX, float scaleY, int glyph)
+								float scaleX, float scaleY, float shiftX, int glyph)
 {
 	FT_GlyphSlot ftGlyph = font->font->glyph;
-	int ftGlyphOffset = 0;
+	int pitch = ftGlyph->bitmap.pitch;
 	unsigned int x, y;
 	FONS_NOTUSED(outWidth);
 	FONS_NOTUSED(outHeight);
 	FONS_NOTUSED(scaleX);
 	FONS_NOTUSED(scaleY);
+	FONS_NOTUSED(shiftX);
 	FONS_NOTUSED(glyph);	// glyph has already been loaded by fons__tt_buildGlyphBitmap
 
 	for ( y = 0; y < ftGlyph->bitmap.rows; y++ ) {
 		for ( x = 0; x < ftGlyph->bitmap.width; x++ ) {
-			output[(y * outStride) + x] = ftGlyph->bitmap.buffer[ftGlyphOffset++];
+			if (ftGlyph->bitmap.pixel_mode == FT_PIXEL_MODE_MONO)
+				output[(y * outStride) + x] = ftGlyph->bitmap.buffer[(y * pitch) + (x >> 3)] & (0x80 >> (x & 7)) ? 255 : 0;
+			else
+				output[(y * outStride) + x] = ftGlyph->bitmap.buffer[(y * pitch) + x];
 		}
 	}
 }
@@ -248,8 +380,8 @@ void fons__tt_renderGlyphBitmap(FONSttFontImpl *font, unsigned char *output, int
 int fons__tt_getGlyphKernAdvance(FONSttFontImpl *font, int glyph1, int glyph2)
 {
 	FT_Vector ftKerning;
-	FT_Get_Kerning(font->font, glyph1, glyph2, FT_KERNING_DEFAULT, &ftKerning);
-	return (int)((ftKerning.x + 32) >> 6);  // Round up and convert to integer
+	FT_Get_Kerning(font->font, glyph1, glyph2, FT_KERNING_UNSCALED, &ftKerning);
+	return (int)ftKerning.x;
 }
 
 #else
@@ -295,6 +427,20 @@ int fons__tt_loadFont(FONScontext *context, FONSttFontImpl *font, unsigned char 
 	return stbError;
 }
 
+int fons__tt_loadFace(FONScontext *context, FONSttFontImpl *font, void *face)
+{
+	FONS_NOTUSED(context);
+	FONS_NOTUSED(font);
+	FONS_NOTUSED(face);
+	return 0;
+}
+
+void fons__tt_unloadFont(FONSttFontImpl *font, int owned)
+{
+	FONS_NOTUSED(font);
+	FONS_NOTUSED(owned);
+}
+
 void fons__tt_getFontVMetrics(FONSttFontImpl *font, int *ascent, int *descent, int *lineGap)
 {
 	stbtt_GetFontVMetrics(&font->font, ascent, descent, lineGap);
@@ -305,24 +451,31 @@ float fons__tt_getPixelHeightScale(FONSttFontImpl *font, float size)
 	return stbtt_ScaleForPixelHeight(&font->font, size);
 }
 
+int fons__tt_getSizeUnits(FONSttFontImpl *font)
+{
+	int ascent, descent, lineGap;
+	stbtt_GetFontVMetrics(&font->font, &ascent, &descent, &lineGap);
+	return ascent - descent;
+}
+
 int fons__tt_getGlyphIndex(FONSttFontImpl *font, int codepoint)
 {
 	return stbtt_FindGlyphIndex(&font->font, codepoint);
 }
 
-int fons__tt_buildGlyphBitmap(FONSttFontImpl *font, int glyph, float size, float scale,
+int fons__tt_buildGlyphBitmap(FONSttFontImpl *font, int glyph, float size, float scale, float shiftX,
 							  int *advance, int *lsb, int *x0, int *y0, int *x1, int *y1)
 {
 	FONS_NOTUSED(size);
 	stbtt_GetGlyphHMetrics(&font->font, glyph, advance, lsb);
-	stbtt_GetGlyphBitmapBox(&font->font, glyph, scale, scale, x0, y0, x1, y1);
+	stbtt_GetGlyphBitmapBoxSubpixel(&font->font, glyph, scale, scale, shiftX, 0, x0, y0, x1, y1);
 	return 1;
 }
 
 void fons__tt_renderGlyphBitmap(FONSttFontImpl *font, unsigned char *output, int outWidth, int outHeight, int outStride,
-								float scaleX, float scaleY, int glyph)
+								float scaleX, float scaleY, float shiftX, int glyph)
 {
-	stbtt_MakeGlyphBitmap(&font->font, output, outWidth, outHeight, outStride, scaleX, scaleY, glyph);
+	stbtt_MakeGlyphBitmapSubpixel(&font->font, output, outWidth, outHeight, outStride, scaleX, scaleY, shiftX, 0, glyph);
 }
 
 int fons__tt_getGlyphKernAdvance(FONSttFontImpl *font, int glyph1, int glyph2)
@@ -384,6 +537,7 @@ struct FONSglyph
 	int index;
 	int next;
 	short size, blur;
+	short subx;
 	short x0,y0,x1,y1;
 	short xadv,xoff,yoff;
 };
@@ -396,6 +550,7 @@ struct FONSfont
 	unsigned char* data;
 	int dataSize;
 	unsigned char freeData;
+	int external;
 	float ascender;
 	float descender;
 	float lineh;
@@ -453,6 +608,13 @@ struct FONScontext
 	int nstates;
 	void (*handleError)(void* uptr, int error, int val);
 	void* errorUptr;
+#if FONS_SHAPING
+	hb_buffer_t* hbBuf;
+	FONSshapedGlyph* shaped;
+	int nshaped;
+	int nshapedCap;
+	int shapedLocked;
+#endif
 };
 
 #if 0 // defined(STB_TRUETYPE_IMPLEMENTATION)
@@ -737,6 +899,11 @@ FONScontext* fonsCreateInternal(FONSparams* params)
 
 	stash->params = *params;
 
+#if FONS_SHAPING
+	stash->hbBuf = hb_buffer_create();
+	if (stash->hbBuf == NULL) goto error;
+#endif
+
 	// Allocate scratch buffer.
 	stash->scratch = (unsigned char*)malloc(FONS_SCRATCH_BUF_SIZE);
 	if (stash->scratch == NULL) goto error;
@@ -865,6 +1032,7 @@ void fonsClearState(FONScontext* stash)
 static void fons__freeFont(FONSfont* font)
 {
 	if (font == NULL) return;
+	fons__tt_unloadFont(&font->font, !font->external);
 	if (font->glyphs) free(font->glyphs);
 	if (font->freeData && font->data) free(font->data);
 	free(font);
@@ -897,7 +1065,7 @@ error:
 	return FONS_INVALID;
 }
 
-int fonsAddFont(FONScontext* stash, const char* name, const char* path)
+int fonsAddFont(FONScontext* stash, const char* name, const char* path, int hinting)
 {
 	FILE* fp = 0;
 	int dataSize = 0;
@@ -917,7 +1085,7 @@ int fonsAddFont(FONScontext* stash, const char* name, const char* path)
 	fp = 0;
 	if ((int)readed != dataSize) goto error;
 
-	return fonsAddFontMem(stash, name, data, dataSize, 1);
+	return fonsAddFontMem(stash, name, data, dataSize, 1, hinting);
 
 error:
 	if (data) free(data);
@@ -925,7 +1093,7 @@ error:
 	return FONS_INVALID;
 }
 
-int fonsAddFontMem(FONScontext* stash, const char* name, unsigned char* data, int dataSize, int freeData)
+int fonsAddFontMem(FONScontext* stash, const char* name, unsigned char* data, int dataSize, int freeData, int hinting)
 {
 	int i, ascent, descent, fh, lineGap;
 	FONSfont* font;
@@ -935,6 +1103,12 @@ int fonsAddFontMem(FONScontext* stash, const char* name, unsigned char* data, in
 		return FONS_INVALID;
 
 	font = stash->fonts[idx];
+
+#ifdef FONS_USE_FREETYPE
+	font->font.hinting = hinting;
+#else
+	FONS_NOTUSED(hinting);
+#endif
 
 	strncpy(font->name, name, sizeof(font->name));
 	font->name[sizeof(font->name)-1] = '\0';
@@ -955,10 +1129,10 @@ int fonsAddFontMem(FONScontext* stash, const char* name, unsigned char* data, in
 	// Store normalized line height. The real line height is got
 	// by multiplying the lineh by font size.
 	fons__tt_getFontVMetrics( &font->font, &ascent, &descent, &lineGap);
-	fh = ascent - descent;
+	fh = fons__tt_getSizeUnits(&font->font);
 	font->ascender = (float)ascent / (float)fh;
 	font->descender = (float)descent / (float)fh;
-	font->lineh = (float)(fh + lineGap) / (float)fh;
+	font->lineh = (float)(ascent - descent + lineGap) / (float)fh;
 
 	return idx;
 
@@ -966,6 +1140,53 @@ error:
 	fons__freeFont(font);
 	stash->nfonts--;
 	return FONS_INVALID;
+}
+
+int fonsAddFontFace(FONScontext* stash, const char* name, void* face, int hinting)
+{
+	int i, ascent, descent, fh, lineGap;
+	FONSfont* font;
+
+	int idx = fons__allocFont(stash);
+	if (idx == FONS_INVALID)
+		return FONS_INVALID;
+
+	font = stash->fonts[idx];
+
+#ifdef FONS_USE_FREETYPE
+	font->font.hinting = hinting;
+#else
+	FONS_NOTUSED(hinting);
+#endif
+
+	strncpy(font->name, name, sizeof(font->name));
+	font->name[sizeof(font->name)-1] = '\0';
+
+	for (i = 0; i < FONS_HASH_LUT_SIZE; ++i)
+		font->lut[i] = -1;
+
+	font->external = 1;
+
+	stash->nscratch = 0;
+	if (!fons__tt_loadFace(stash, &font->font, face)) goto error;
+
+	fons__tt_getFontVMetrics(&font->font, &ascent, &descent, &lineGap);
+	fh = fons__tt_getSizeUnits(&font->font);
+	font->ascender = (float)ascent / (float)fh;
+	font->descender = (float)descent / (float)fh;
+	font->lineh = (float)(ascent - descent + lineGap) / (float)fh;
+
+	return idx;
+
+error:
+	fons__freeFont(font);
+	stash->nfonts--;
+	return FONS_INVALID;
+}
+
+static int fons__fontReady(FONSfont* font)
+{
+	return font->data != NULL || font->external;
 }
 
 int fonsGetFontByName(FONScontext* s, const char* name)
@@ -1056,8 +1277,17 @@ static void fons__blur(FONScontext* stash, unsigned char* dst, int w, int h, int
 //	fons__blurcols(dst, w, h, dstStride, alpha);
 }
 
+static int fons__subpixel(float x)
+{
+	float frac = x - floorf(x);
+	int s = (int)(frac * 4.0f);
+	if (s > 3) s = 3;
+	if (s < 0) s = 0;
+	return s;
+}
+
 static FONSglyph* fons__getGlyph(FONScontext* stash, FONSfont* font, unsigned int codepoint,
-								 short isize, short iblur, int bitmapOption)
+								 short isize, short iblur, int bitmapOption, int subx, int forcedGid)
 {
 	int i, g, advance, lsb, x0, y0, x1, y1, gw, gh, gx, gy, x, y;
 	float scale;
@@ -1068,6 +1298,7 @@ static FONSglyph* fons__getGlyph(FONScontext* stash, FONSfont* font, unsigned in
 	unsigned char* bdst;
 	unsigned char* dst;
 	FONSfont* renderFont = font;
+	float shiftX = subx * 0.25f;
 
 	if (isize < 2) return NULL;
 	if (iblur > 20) iblur = 20;
@@ -1080,7 +1311,8 @@ static FONSglyph* fons__getGlyph(FONScontext* stash, FONSfont* font, unsigned in
 	h = fons__hashint(codepoint) & (FONS_HASH_LUT_SIZE-1);
 	i = font->lut[h];
 	while (i != -1) {
-		if (font->glyphs[i].codepoint == codepoint && font->glyphs[i].size == isize && font->glyphs[i].blur == iblur) {
+		if (font->glyphs[i].codepoint == codepoint && font->glyphs[i].size == isize &&
+			font->glyphs[i].blur == iblur && font->glyphs[i].subx == subx) {
 			glyph = &font->glyphs[i];
 			if (bitmapOption == FONS_GLYPH_BITMAP_OPTIONAL || (glyph->x0 >= 0 && glyph->y0 >= 0)) {
 			  return glyph;
@@ -1091,24 +1323,28 @@ static FONSglyph* fons__getGlyph(FONScontext* stash, FONSfont* font, unsigned in
 		i = font->glyphs[i].next;
 	}
 
-	// Create a new glyph or rasterize bitmap data for a cached glyph.
-	g = fons__tt_getGlyphIndex(&font->font, codepoint);
-	// Try to find the glyph in fallback fonts.
-	if (g == 0) {
-		for (i = 0; i < font->nfallbacks; ++i) {
-			FONSfont* fallbackFont = stash->fonts[font->fallbacks[i]];
-			int fallbackIndex = fons__tt_getGlyphIndex(&fallbackFont->font, codepoint);
-			if (fallbackIndex != 0) {
-				g = fallbackIndex;
-				renderFont = fallbackFont;
-				break;
+	if (forcedGid >= 0) {
+		g = forcedGid;
+	} else {
+		// Create a new glyph or rasterize bitmap data for a cached glyph.
+		g = fons__tt_getGlyphIndex(&font->font, codepoint);
+		// Try to find the glyph in fallback fonts.
+		if (g == 0) {
+			for (i = 0; i < font->nfallbacks; ++i) {
+				FONSfont* fallbackFont = stash->fonts[font->fallbacks[i]];
+				int fallbackIndex = fons__tt_getGlyphIndex(&fallbackFont->font, codepoint);
+				if (fallbackIndex != 0) {
+					g = fallbackIndex;
+					renderFont = fallbackFont;
+					break;
+				}
 			}
+			// It is possible that we did not find a fallback glyph.
+			// In that case the glyph index 'g' is 0, and we'll proceed below and cache empty glyph.
 		}
-		// It is possible that we did not find a fallback glyph.
-		// In that case the glyph index 'g' is 0, and we'll proceed below and cache empty glyph.
 	}
 	scale = fons__tt_getPixelHeightScale(&renderFont->font, size);
-	fons__tt_buildGlyphBitmap(&renderFont->font, g, size, scale, &advance, &lsb, &x0, &y0, &x1, &y1);
+	fons__tt_buildGlyphBitmap(&renderFont->font, g, size, scale, shiftX, &advance, &lsb, &x0, &y0, &x1, &y1);
 	gw = x1-x0 + pad*2;
 	gh = y1-y0 + pad*2;
 
@@ -1134,6 +1370,7 @@ static FONSglyph* fons__getGlyph(FONScontext* stash, FONSfont* font, unsigned in
 		glyph->codepoint = codepoint;
 		glyph->size = isize;
 		glyph->blur = iblur;
+		glyph->subx = (short)subx;
 		glyph->next = 0;
 
 		// Insert char to hash lookup.
@@ -1145,7 +1382,7 @@ static FONSglyph* fons__getGlyph(FONScontext* stash, FONSfont* font, unsigned in
 	glyph->y0 = (short)gy;
 	glyph->x1 = (short)(glyph->x0+gw);
 	glyph->y1 = (short)(glyph->y0+gh);
-	glyph->xadv = (short)(scale * advance * 10.0f);
+	glyph->xadv = (short)(scale * advance * 10.0f + 0.5f);
 	glyph->xoff = (short)(x0 - pad);
 	glyph->yoff = (short)(y0 - pad);
 
@@ -1155,7 +1392,7 @@ static FONSglyph* fons__getGlyph(FONScontext* stash, FONSfont* font, unsigned in
 
 	// Rasterize
 	dst = &stash->texData[(glyph->x0+pad) + (glyph->y0+pad) * stash->params.width];
-	fons__tt_renderGlyphBitmap(&renderFont->font, dst, gw-pad*2,gh-pad*2, stash->params.width, scale, scale, g);
+	fons__tt_renderGlyphBitmap(&renderFont->font, dst, gw-pad*2,gh-pad*2, stash->params.width, scale, scale, shiftX, g);
 
 	// Make sure there is one pixel empty border.
 	dst = &stash->texData[glyph->x0 + glyph->y0 * stash->params.width];
@@ -1193,16 +1430,28 @@ static FONSglyph* fons__getGlyph(FONScontext* stash, FONSfont* font, unsigned in
 	return glyph;
 }
 
-static void fons__getQuad(FONScontext* stash, FONSfont* font,
-						   int prevGlyphIndex, FONSglyph* glyph,
-						   float scale, float spacing, float* x, float* y, FONSquad* q)
+static FONSglyph* fons__getGlyphAt(FONScontext* stash, FONSfont* font, unsigned int codepoint,
+								   short isize, short iblur, int bitmapOption,
+								   int prevGlyphIndex, float scale, float spacing, float* x)
 {
-	float rx,ry,xoff,yoff,x0,y0,x1,y1;
+	FONSglyph* glyph = fons__getGlyph(stash, font, codepoint, isize, iblur, bitmapOption, fons__subpixel(*x), -1);
+	if (glyph == NULL) return NULL;
 
 	if (prevGlyphIndex != -1) {
 		float adv = fons__tt_getGlyphKernAdvance(&font->font, prevGlyphIndex, glyph->index) * scale;
-		*x += (int)(adv + spacing + 0.5f);
+		*x += adv + spacing;
+		if (fons__subpixel(*x) != glyph->subx) {
+			glyph = fons__getGlyph(stash, font, codepoint, isize, iblur, bitmapOption, fons__subpixel(*x), -1);
+		}
 	}
+	return glyph;
+}
+
+static void fons__getQuad(FONScontext* stash, FONSfont* font, FONSglyph* glyph,
+						  float* x, float* y, FONSquad* q)
+{
+	float rx,ry,xoff,yoff,x0,y0,x1,y1;
+	(void)font;
 
 	// Each glyph has 2px border to allow good interpolation,
 	// one pixel to prevent leaking, and one to allow good interpolation for rendering.
@@ -1215,8 +1464,8 @@ static void fons__getQuad(FONScontext* stash, FONSfont* font,
 	y1 = (float)(glyph->y1-1);
 
 	if (stash->params.flags & FONS_ZERO_TOPLEFT) {
-		rx = (float)(int)(*x + xoff);
-		ry = (float)(int)(*y + yoff);
+		rx = floorf(*x) + xoff;
+		ry = floorf(*y + yoff);
 
 		q->x0 = rx;
 		q->y0 = ry;
@@ -1228,8 +1477,8 @@ static void fons__getQuad(FONScontext* stash, FONSfont* font,
 		q->s1 = x1 * stash->itw;
 		q->t1 = y1 * stash->ith;
 	} else {
-		rx = (float)(int)(*x + xoff);
-		ry = (float)(int)(*y - yoff);
+		rx = floorf(*x) + xoff;
+		ry = floorf(*y - yoff);
 
 		q->x0 = rx;
 		q->y0 = ry;
@@ -1242,7 +1491,7 @@ static void fons__getQuad(FONScontext* stash, FONSfont* font,
 		q->t1 = y1 * stash->ith;
 	}
 
-	*x += (int)(glyph->xadv / 10.0f + 0.5f);
+	*x += glyph->xadv / 10.0f;
 }
 
 static void fons__flush(FONScontext* stash)
@@ -1274,6 +1523,180 @@ static __inline void fons__vertex(FONScontext* stash, float x, float y, float s,
 	stash->tcoords[stash->nverts*2+1] = t;
 	stash->colors[stash->nverts] = c;
 	stash->nverts++;
+}
+
+#if FONS_SHAPING
+
+static FONSfont* fons__pickRunFont(FONScontext* stash, FONSfont* font, unsigned int cp)
+{
+	int i;
+	if (fons__fontReady(font) && fons__tt_getGlyphIndex(&font->font, cp) != 0) return font;
+	for (i = 0; i < font->nfallbacks; i++) {
+		FONSfont* fb = stash->fonts[font->fallbacks[i]];
+		if (fons__fontReady(fb) && fons__tt_getGlyphIndex(&fb->font, cp) != 0)
+			return fb;
+	}
+	return font;
+}
+
+static int fons__staysInRun(unsigned int cp)
+{
+	return (cp >= 0x0300 && cp <= 0x036F) || cp == 0x3099 || cp == 0x309A ||
+		cp == 0x200C || cp == 0x200D || (cp >= 0xFE00 && cp <= 0xFE0F);
+}
+
+static int fons__shapeAppend(FONScontext* stash, FONSfont* font, float size,
+							 const char* str, int len)
+{
+	int i, n, need, backward;
+	hb_glyph_info_t* info;
+	hb_glyph_position_t* pos;
+	const char* clusterEnd = str + len;
+
+	if (len <= 0) return 0;
+	if (!fons__tt_setSize(&font->font, size)) return -1;
+
+	hb_buffer_clear_contents(stash->hbBuf);
+	hb_buffer_add_utf8(stash->hbBuf, str, len, 0, len);
+	hb_buffer_guess_segment_properties(stash->hbBuf);
+	hb_shape(font->font.hb, stash->hbBuf, NULL, 0);
+
+	n = (int)hb_buffer_get_length(stash->hbBuf);
+	if (n <= 0) return 0;
+	need = stash->nshaped + n;
+	if (need > stash->nshapedCap) {
+		int cap = stash->nshapedCap > 0 ? stash->nshapedCap : 64;
+		FONSshapedGlyph* p;
+		while (cap < need) cap *= 2;
+		p = (FONSshapedGlyph*)realloc(stash->shaped, sizeof(FONSshapedGlyph) * cap);
+		if (p == NULL) return -1;
+		stash->shaped = p;
+		stash->nshapedCap = cap;
+	}
+
+	info = hb_buffer_get_glyph_infos(stash->hbBuf, NULL);
+	pos  = hb_buffer_get_glyph_positions(stash->hbBuf, NULL);
+	backward = HB_DIRECTION_IS_BACKWARD(hb_buffer_get_direction(stash->hbBuf));
+	for (i = 0; i < n; i++) {
+		FONSshapedGlyph* sg = &stash->shaped[stash->nshaped + i];
+		unsigned int state = FONS_UTF8_ACCEPT, cp = 0;
+		const char* p;
+		sg->font = font;
+		sg->gid  = info[i].codepoint;
+		sg->xadv = pos[i].x_advance / 64.0f;
+		sg->xoff = pos[i].x_offset  / 64.0f;
+		sg->yoff = pos[i].y_offset  / 64.0f;
+		sg->str = str + info[i].cluster;
+		if (sg->str > str + len) sg->str = str + len;
+		for (p = sg->str; p != str + len; ++p)
+			if (!fons__decutf8(&state, &cp, *(const unsigned char*)p)) break;
+		sg->codepoint = cp;
+	}
+	for (i = 0; i < n; i++) {
+		int k = backward ? i : n - 1 - i;
+		int prev = backward ? k - 1 : k + 1;
+		FONSshapedGlyph* sg = &stash->shaped[stash->nshaped + k];
+		if (i > 0 && stash->shaped[stash->nshaped + prev].str != sg->str)
+			clusterEnd = stash->shaped[stash->nshaped + prev].str;
+		if (clusterEnd > str + len) clusterEnd = str + len;
+		sg->next = clusterEnd;
+	}
+	stash->nshaped = need;
+	return n;
+}
+
+static int fons__shapeText(FONScontext* stash, FONSfont* font, float size,
+						   const char* str, const char* end)
+{
+	unsigned int cp = 0, utf8state = 0;
+	const char* p;
+	const char* cpStart = str;
+	const char* runStart = str;
+	FONSfont* runFont = NULL;
+
+	stash->nshaped = 0;
+	if (str == end) return 0;
+	for (p = str; p != end; ++p) {
+		FONSfont* f;
+		if (utf8state == FONS_UTF8_ACCEPT) cpStart = p;
+		if (fons__decutf8(&utf8state, &cp, *(const unsigned char*)p)) continue;
+
+		f = (runFont != NULL && fons__staysInRun(cp)) ? runFont : fons__pickRunFont(stash, font, cp);
+		if (runFont == NULL) {
+			runFont = f;
+		} else if (f != runFont) {
+			if (fons__shapeAppend(stash, runFont, size, runStart, (int)(cpStart - runStart)) < 0)
+				return -1;
+			runStart = cpStart;
+			runFont = f;
+		}
+	}
+	if (runFont != NULL &&
+		fons__shapeAppend(stash, runFont, size, runStart, (int)(end - runStart)) < 0)
+		return -1;
+	return stash->nshaped;
+}
+
+static FONSglyph* fons__shapedGlyph(FONScontext* stash, const FONSshapedGlyph* sg,
+									short isize, short iblur, int bitmapOption, float penX)
+{
+	int subx = fons__subpixel(penX + sg->xoff);
+	return fons__getGlyph(stash, sg->font, FONS_GID_TAG | sg->gid,
+						  isize, iblur, bitmapOption, subx, (int)sg->gid);
+}
+
+static void fons__shapedQuad(FONScontext* stash, FONSglyph* glyph, float px, float py, FONSquad* q)
+{
+	float xo = (float)(glyph->xoff + 1);
+	float yo = (float)(glyph->yoff + 1);
+	float x0 = (float)(glyph->x0 + 1), y0 = (float)(glyph->y0 + 1);
+	float x1 = (float)(glyph->x1 - 1), y1 = (float)(glyph->y1 - 1);
+
+	q->x0 = floorf(px) + xo;
+	q->x1 = q->x0 + x1 - x0;
+	q->s0 = x0 * stash->itw;
+	q->t0 = y0 * stash->ith;
+	q->s1 = x1 * stash->itw;
+	q->t1 = y1 * stash->ith;
+
+	if (stash->params.flags & FONS_ZERO_TOPLEFT) {
+		q->y0 = floorf(py + yo);
+		q->y1 = q->y0 + y1 - y0;
+	} else {
+		q->y0 = floorf(py - yo);
+		q->y1 = q->y0 - y1 + y0;
+	}
+}
+
+static float fons__shapedYOff(FONScontext* stash, const FONSshapedGlyph* sg)
+{
+	return (stash->params.flags & FONS_ZERO_TOPLEFT) ? -sg->yoff : sg->yoff;
+}
+
+#endif /* FONS_SHAPING */
+
+int fonsGlyphQuad(FONScontext* stash, int index, float x, float y, FONSquad* quad)
+{
+	FONSstate* state = fons__getState(stash);
+	FONSfont* font;
+	FONSglyph* glyph;
+	int subx;
+
+	if (state->font < 0 || state->font >= stash->nfonts) return 0;
+	font = stash->fonts[state->font];
+	if (!fons__fontReady(font)) return 0;
+
+	y = floorf(y + 0.5f);
+#ifdef FONS_USE_FREETYPE
+	if (font->font.hinting == FONS_HINTING_NONE_ALIASED) x = floorf(x + 0.5f);
+#endif
+
+	subx = fons__subpixel(x);
+	glyph = fons__getGlyph(stash, font, 0x80000000u | (unsigned int)index, (short)(state->size*10.0f), (short)state->blur, FONS_GLYPH_BITMAP_REQUIRED, subx, index);
+	if (glyph == NULL) return 0;
+
+	fons__shapedQuad(stash, glyph, x, y, quad);
+	return 1;
 }
 
 static float fons__getVertAlign(FONScontext* stash, FONSfont* font, int align, short isize)
@@ -1321,7 +1744,7 @@ float fonsDrawText(FONScontext* stash,
 	if (stash == NULL) return x;
 	if (state->font < 0 || state->font >= stash->nfonts) return x;
 	font = stash->fonts[state->font];
-	if (font->data == NULL) return x;
+	if (!fons__fontReady(font)) return x;
 
 	scale = fons__tt_getPixelHeightScale(&font->font, (float)isize/10.0f);
 
@@ -1341,12 +1764,41 @@ float fonsDrawText(FONScontext* stash,
 	// Align vertically.
 	y += fons__getVertAlign(stash, font, state->align, isize);
 
+#if FONS_SHAPING
+	{
+		int i, n;
+		stash->shapedLocked = 1;
+		n = fons__shapeText(stash, font, (float)isize / 10.0f, str, end);
+		for (i = 0; i < n; i++) {
+			const FONSshapedGlyph* sg = &stash->shaped[i];
+			if (i > 0) x += state->spacing;
+			glyph = fons__shapedGlyph(stash, sg, isize, iblur, FONS_GLYPH_BITMAP_REQUIRED, x);
+			if (glyph != NULL) {
+				fons__shapedQuad(stash, glyph, x + sg->xoff, y + fons__shapedYOff(stash, sg), &q);
+
+				if (stash->nverts+6 > FONS_VERTEX_COUNT)
+					fons__flush(stash);
+
+				fons__vertex(stash, q.x0, q.y0, q.s0, q.t0, state->color);
+				fons__vertex(stash, q.x1, q.y1, q.s1, q.t1, state->color);
+				fons__vertex(stash, q.x1, q.y0, q.s1, q.t0, state->color);
+
+				fons__vertex(stash, q.x0, q.y0, q.s0, q.t0, state->color);
+				fons__vertex(stash, q.x0, q.y1, q.s0, q.t1, state->color);
+				fons__vertex(stash, q.x1, q.y1, q.s1, q.t1, state->color);
+			}
+			x += sg->xadv;
+		}
+		stash->shapedLocked = 0;
+	}
+#else
 	for (; str != end; ++str) {
 		if (fons__decutf8(&utf8state, &codepoint, *(const unsigned char*)str))
 			continue;
-		glyph = fons__getGlyph(stash, font, codepoint, isize, iblur, FONS_GLYPH_BITMAP_REQUIRED);
+		glyph = fons__getGlyphAt(stash, font, codepoint, isize, iblur, FONS_GLYPH_BITMAP_REQUIRED,
+								 prevGlyphIndex, scale, state->spacing, &x);
 		if (glyph != NULL) {
-			fons__getQuad(stash, font, prevGlyphIndex, glyph, scale, state->spacing, &x, &y, &q);
+			fons__getQuad(stash, font, glyph, &x, &y, &q);
 
 			if (stash->nverts+6 > FONS_VERTEX_COUNT)
 				fons__flush(stash);
@@ -1361,6 +1813,7 @@ float fonsDrawText(FONScontext* stash,
 		}
 		prevGlyphIndex = glyph != NULL ? glyph->index : -1;
 	}
+#endif
 	fons__flush(stash);
 
 	return x;
@@ -1377,7 +1830,7 @@ int fonsTextIterInit(FONScontext* stash, FONStextIter* iter,
 	if (stash == NULL) return 0;
 	if (state->font < 0 || state->font >= stash->nfonts) return 0;
 	iter->font = stash->fonts[state->font];
-	if (iter->font->data == NULL) return 0;
+	if (!fons__fontReady(iter->font)) return 0;
 
 	iter->isize = (short)(state->size*10.0f);
 	iter->iblur = (short)state->blur;
@@ -1409,9 +1862,45 @@ int fonsTextIterInit(FONScontext* stash, FONStextIter* iter,
 	iter->prevGlyphIndex = -1;
 	iter->bitmapOption = bitmapOption;
 
+#if FONS_SHAPING
+	if (!stash->shapedLocked) {
+		if (fons__shapeText(stash, iter->font, (float)iter->isize / 10.0f, str, end) < 0)
+			return 0;
+	}
+#endif
+
 	return 1;
 }
 
+#if FONS_SHAPING
+int fonsTextIterNext(FONScontext* stash, FONStextIter* iter, FONSquad* quad)
+{
+	const FONSshapedGlyph* sg;
+	FONSglyph* glyph;
+
+	if (iter->shapedIndex >= stash->nshaped) {
+		iter->str = iter->next = iter->end;
+		return 0;
+	}
+	sg = &stash->shaped[iter->shapedIndex];
+
+	iter->str = sg->str;
+	iter->next = sg->next;
+	iter->codepoint = sg->codepoint;
+	iter->x = iter->nextx;
+	iter->y = iter->nexty;
+	if (iter->shapedIndex > 0) iter->nextx += iter->spacing;
+
+	glyph = fons__shapedGlyph(stash, sg, iter->isize, iter->iblur, iter->bitmapOption, iter->nextx);
+	if (glyph != NULL)
+		fons__shapedQuad(stash, glyph, iter->nextx + sg->xoff, iter->nexty + fons__shapedYOff(stash, sg), quad);
+	iter->prevGlyphIndex = glyph != NULL ? glyph->index : -1;
+	iter->nextx += sg->xadv;
+	iter->shapedIndex++;
+
+	return 1;
+}
+#else
 int fonsTextIterNext(FONScontext* stash, FONStextIter* iter, FONSquad* quad)
 {
 	FONSglyph* glyph = NULL;
@@ -1428,10 +1917,11 @@ int fonsTextIterNext(FONScontext* stash, FONStextIter* iter, FONSquad* quad)
 		// Get glyph and quad
 		iter->x = iter->nextx;
 		iter->y = iter->nexty;
-		glyph = fons__getGlyph(stash, iter->font, iter->codepoint, iter->isize, iter->iblur, iter->bitmapOption);
+		glyph = fons__getGlyphAt(stash, iter->font, iter->codepoint, iter->isize, iter->iblur, iter->bitmapOption,
+								 iter->prevGlyphIndex, iter->scale, iter->spacing, &iter->nextx);
 		// If the iterator was initialized with FONS_GLYPH_BITMAP_OPTIONAL, then the UV coordinates of the quad will be invalid.
 		if (glyph != NULL)
-			fons__getQuad(stash, iter->font, iter->prevGlyphIndex, glyph, iter->scale, iter->spacing, &iter->nextx, &iter->nexty, quad);
+			fons__getQuad(stash, iter->font, glyph, &iter->nextx, &iter->nexty, quad);
 		iter->prevGlyphIndex = glyph != NULL ? glyph->index : -1;
 		break;
 	}
@@ -1439,6 +1929,7 @@ int fonsTextIterNext(FONScontext* stash, FONStextIter* iter, FONSquad* quad)
 
 	return 1;
 }
+#endif
 
 void fonsDrawDebug(FONScontext* stash, float x, float y)
 {
@@ -1509,7 +2000,7 @@ float fonsTextBounds(FONScontext* stash,
 	if (stash == NULL) return 0;
 	if (state->font < 0 || state->font >= stash->nfonts) return 0;
 	font = stash->fonts[state->font];
-	if (font->data == NULL) return 0;
+	if (!fons__fontReady(font)) return 0;
 
 	scale = fons__tt_getPixelHeightScale(&font->font, (float)isize/10.0f);
 
@@ -1523,12 +2014,39 @@ float fonsTextBounds(FONScontext* stash,
 	if (end == NULL)
 		end = str + strlen(str);
 
+#if FONS_SHAPING
+	{
+		int i, n;
+		stash->shapedLocked = 1;
+		n = fons__shapeText(stash, font, (float)isize / 10.0f, str, end);
+		for (i = 0; i < n; i++) {
+			const FONSshapedGlyph* sg = &stash->shaped[i];
+			if (i > 0) x += state->spacing;
+			glyph = fons__shapedGlyph(stash, sg, isize, iblur, FONS_GLYPH_BITMAP_OPTIONAL, x);
+			if (glyph != NULL) {
+				fons__shapedQuad(stash, glyph, x + sg->xoff, y + fons__shapedYOff(stash, sg), &q);
+				if (q.x0 < minx) minx = q.x0;
+				if (q.x1 > maxx) maxx = q.x1;
+				if (stash->params.flags & FONS_ZERO_TOPLEFT) {
+					if (q.y0 < miny) miny = q.y0;
+					if (q.y1 > maxy) maxy = q.y1;
+				} else {
+					if (q.y1 < miny) miny = q.y1;
+					if (q.y0 > maxy) maxy = q.y0;
+				}
+			}
+			x += sg->xadv;
+		}
+		stash->shapedLocked = 0;
+	}
+#else
 	for (; str != end; ++str) {
 		if (fons__decutf8(&utf8state, &codepoint, *(const unsigned char*)str))
 			continue;
-		glyph = fons__getGlyph(stash, font, codepoint, isize, iblur, FONS_GLYPH_BITMAP_OPTIONAL);
+		glyph = fons__getGlyphAt(stash, font, codepoint, isize, iblur, FONS_GLYPH_BITMAP_OPTIONAL,
+								 prevGlyphIndex, scale, state->spacing, &x);
 		if (glyph != NULL) {
-			fons__getQuad(stash, font, prevGlyphIndex, glyph, scale, state->spacing, &x, &y, &q);
+			fons__getQuad(stash, font, glyph, &x, &y, &q);
 			if (q.x0 < minx) minx = q.x0;
 			if (q.x1 > maxx) maxx = q.x1;
 			if (stash->params.flags & FONS_ZERO_TOPLEFT) {
@@ -1541,6 +2059,7 @@ float fonsTextBounds(FONScontext* stash,
 		}
 		prevGlyphIndex = glyph != NULL ? glyph->index : -1;
 	}
+#endif
 
 	advance = x - startx;
 
@@ -1576,7 +2095,7 @@ void fonsVertMetrics(FONScontext* stash,
 	if (state->font < 0 || state->font >= stash->nfonts) return;
 	font = stash->fonts[state->font];
 	isize = (short)(state->size*10.0f);
-	if (font->data == NULL) return;
+	if (!fons__fontReady(font)) return;
 
 	if (ascender)
 		*ascender = font->ascender*isize/10.0f;
@@ -1596,7 +2115,7 @@ void fonsLineBounds(FONScontext* stash, float y, float* miny, float* maxy)
 	if (state->font < 0 || state->font >= stash->nfonts) return;
 	font = stash->fonts[state->font];
 	isize = (short)(state->size*10.0f);
-	if (font->data == NULL) return;
+	if (!fons__fontReady(font)) return;
 
 	y += fons__getVertAlign(stash, font, state->align, isize);
 
@@ -1645,6 +2164,11 @@ void fonsDeleteInternal(FONScontext* stash)
 
 	for (i = 0; i < stash->nfonts; ++i)
 		fons__freeFont(stash->fonts[i]);
+
+#if FONS_SHAPING
+	if (stash->hbBuf) hb_buffer_destroy(stash->hbBuf);
+	free(stash->shaped);
+#endif
 
 	if (stash->atlas) fons__deleteAtlas(stash->atlas);
 	if (stash->fonts) free(stash->fonts);

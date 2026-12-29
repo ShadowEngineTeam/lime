@@ -36,7 +36,7 @@ class DefineMacro
 
 			if (cffi)
 			{
-				Compiler.define("lime-cairo");
+				Compiler.define("lime-nanovg");
 				Compiler.define("lime-harfbuzz");
 				Compiler.define("lime-miniaudio");
 

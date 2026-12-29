@@ -92,6 +92,7 @@ namespace
 		int vertexCount;
 		int uniformOffset;
 		GLNVGblend blendFunc;
+		int evenOdd;
 	};
 
 	struct GLNVGpath
@@ -142,6 +143,7 @@ namespace
 
 		uint64_t state;
 		bgfx::TextureHandle th;
+		uint32_t samplerFlags;
 		bgfx::TextureHandle texMissing;
 
 		bgfx::TransientVertexBuffer tvb;
@@ -533,12 +535,19 @@ namespace
 
 		bgfx::TextureHandle handle = gl->texMissing;
 
+		// Clamped and smooth unless the image says otherwise, whatever its texture was made with
+		gl->samplerFlags = BGFX_SAMPLER_UVW_CLAMP;
+
 		if (image != 0)
 		{
 			struct GLNVGtexture* tex = glnvg__findTexture(gl, image);
 			if (tex != NULL)
 			{
 				handle = tex->id;
+
+				if (tex->flags & NVG_IMAGE_REPEATX) gl->samplerFlags &= ~BGFX_SAMPLER_U_CLAMP;
+				if (tex->flags & NVG_IMAGE_REPEATY) gl->samplerFlags &= ~BGFX_SAMPLER_V_CLAMP;
+				if (tex->flags & NVG_IMAGE_NEAREST) gl->samplerFlags |= BGFX_SAMPLER_POINT;
 			}
 		}
 
@@ -578,6 +587,9 @@ namespace
 		struct GLNVGpath* paths = &gl->paths[call->pathOffset];
 		int i, npaths = call->pathCount;
 
+		// How often a pixel is covered counts up and down, whether it is odd is in the last bit
+		const uint32_t inside = call->evenOdd ? BGFX_STENCIL_FUNC_RMASK(0x01) : BGFX_STENCIL_FUNC_RMASK(0xff);
+
 		// set bindpoint for solid loc
 		nvgRenderSetUniforms(gl, call->uniformOffset, 0);
 
@@ -600,7 +612,7 @@ namespace
 					| BGFX_STENCIL_OP_PASS_Z_DECR
 					);
 				bgfx::setVertexBuffer(0, &gl->tvb);
-				bgfx::setTexture(0, gl->s_tex, gl->th);
+				bgfx::setTexture(0, gl->s_tex, gl->th, gl->samplerFlags);
 				fan(paths[i].fillOffset, paths[i].fillCount);
 				bgfx::submit(gl->viewId, gl->prog);
 			}
@@ -614,18 +626,19 @@ namespace
 			// Draw fringes
 			for (i = 0; i < npaths; i++)
 			{
+				if (paths[i].strokeCount < 3) continue;
 				bgfx::setState(gl->state
 					| BGFX_STATE_PT_TRISTRIP
 					);
 				bgfx::setStencil(0
 					| BGFX_STENCIL_TEST_EQUAL
-					| BGFX_STENCIL_FUNC_RMASK(0xff)
+					| inside
 					| BGFX_STENCIL_OP_FAIL_S_KEEP
 					| BGFX_STENCIL_OP_FAIL_Z_KEEP
 					| BGFX_STENCIL_OP_PASS_Z_KEEP
 					);
 				bgfx::setVertexBuffer(0, &gl->tvb, paths[i].strokeOffset, paths[i].strokeCount);
-				bgfx::setTexture(0, gl->s_tex, gl->th);
+				bgfx::setTexture(0, gl->s_tex, gl->th, gl->samplerFlags);
 				bgfx::submit(gl->viewId, gl->prog);
 			}
 		}
@@ -633,10 +646,10 @@ namespace
 		// Draw fill
 		bgfx::setState(gl->state);
 		bgfx::setVertexBuffer(0, &gl->tvb, call->vertexOffset, call->vertexCount);
-		bgfx::setTexture(0, gl->s_tex, gl->th);
+		bgfx::setTexture(0, gl->s_tex, gl->th, gl->samplerFlags);
 		bgfx::setStencil(0
 				| BGFX_STENCIL_TEST_NOTEQUAL
-				| BGFX_STENCIL_FUNC_RMASK(0xff)
+				| inside
 				| BGFX_STENCIL_OP_FAIL_S_ZERO
 				| BGFX_STENCIL_OP_FAIL_Z_ZERO
 				| BGFX_STENCIL_OP_PASS_Z_ZERO
@@ -656,7 +669,7 @@ namespace
 			if (paths[i].fillCount == 0) continue;
 			bgfx::setState(gl->state);
 			bgfx::setVertexBuffer(0, &gl->tvb);
-			bgfx::setTexture(0, gl->s_tex, gl->th);
+			bgfx::setTexture(0, gl->s_tex, gl->th, gl->samplerFlags);
 			fan(paths[i].fillOffset, paths[i].fillCount);
 			bgfx::submit(gl->viewId, gl->prog);
 		}
@@ -666,11 +679,12 @@ namespace
 			// Draw fringes
 			for (i = 0; i < npaths; i++)
 			{
+				if (paths[i].strokeCount < 3) continue;
 				bgfx::setState(gl->state
 					| BGFX_STATE_PT_TRISTRIP
 					);
 				bgfx::setVertexBuffer(0, &gl->tvb, paths[i].strokeOffset, paths[i].strokeCount);
-				bgfx::setTexture(0, gl->s_tex, gl->th);
+				bgfx::setTexture(0, gl->s_tex, gl->th, gl->samplerFlags);
 				bgfx::submit(gl->viewId, gl->prog);
 			}
 		}
@@ -686,11 +700,12 @@ namespace
 		// Draw Strokes
 		for (i = 0; i < npaths; i++)
 		{
+			if (paths[i].strokeCount < 3) continue;
 			bgfx::setState(gl->state
 				| BGFX_STATE_PT_TRISTRIP
 				);
 			bgfx::setVertexBuffer(0, &gl->tvb, paths[i].strokeOffset, paths[i].strokeCount);
-			bgfx::setTexture(0, gl->s_tex, gl->th);
+			bgfx::setTexture(0, gl->s_tex, gl->th, gl->samplerFlags);
 			bgfx::submit(gl->viewId, gl->prog);
 		}
 	}
@@ -703,7 +718,7 @@ namespace
 
 			bgfx::setState(gl->state);
 			bgfx::setVertexBuffer(0, &gl->tvb, call->vertexOffset, call->vertexCount);
-			bgfx::setTexture(0, gl->s_tex, gl->th);
+			bgfx::setTexture(0, gl->s_tex, gl->th, gl->samplerFlags);
 			bgfx::submit(gl->viewId, gl->prog);
 		}
 	}
@@ -907,6 +922,22 @@ _cleanup:
 		}
 	}
 
+	static bool glnvg__goesRoundOnce(const struct NVGpath* path)
+	{
+		int turns = 0;
+		float before = 0.0f;
+
+		for (int i = 0; i <= path->nfill; i++)
+		{
+			float dx = path->fill[(i + 1) % path->nfill].x - path->fill[i % path->nfill].x;
+			if (dx == 0.0f) continue;
+			if (dx * before < 0.0f) turns++;
+			before = dx;
+		}
+
+		return turns <= 2;
+	}
+
 	static void nvgRenderFill(
 		  void* _userPtr
 		, NVGpaint* paint
@@ -933,7 +964,10 @@ _cleanup:
 		call->image = paint->image;
 		call->blendFunc = glnvg__blendCompositeOperation(compositeOperation);
 
-		if (npaths == 1 && paths[0].convex)
+		// A path that goes round more than once can still turn one way only, and is not convex
+		call->evenOdd = npaths > 0 && paths[0].winding == NVG_EVEN_ODD;
+
+		if (npaths == 1 && paths[0].convex && glnvg__goesRoundOnce(&paths[0]))
 		{
 			call->type = GLNVG_CONVEXFILL;
 		}

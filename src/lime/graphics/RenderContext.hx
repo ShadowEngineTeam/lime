@@ -1,6 +1,5 @@
 package lime.graphics;
 
-import lime.app.Event;
 import lime.ui.Window;
 
 /**
@@ -12,13 +11,6 @@ class RenderContext
 		Additional information about the current context
 	**/
 	public var attributes(default, null):RenderContextAttributes;
-
-	/**
-		Access to the current Cairo render context, if available
-	**/
-	#if (!lime_doc_gen || native)
-	public var cairo(default, null):CairoRenderContext;
-	#end
 
 	/**
 		The type of the current `RenderContext`
@@ -34,7 +26,22 @@ class RenderContext
 	public var bgfx(default, null):BGFXRenderContext;
 	#end
 
+	/**
+		Access to the current NanoVG render API, if available
+	**/
+	public var nanovg(get, null):NanoVGRenderContext;
+
 	public var window(default, null):Window;
 
 	@:noCompletion private function new() {}
+
+	// Made when it is first asked for: it compiles shaders and keeps a font atlas
+	@:noCompletion private function get_nanovg():NanoVGRenderContext
+	{
+		#if (lime_nanovg && lime_cffi && !macro)
+		if (nanovg == null && bgfx != null) nanovg = lime.graphics.nanovg.NVG.create(1, 0);
+		#end
+
+		return nanovg;
+	}
 }

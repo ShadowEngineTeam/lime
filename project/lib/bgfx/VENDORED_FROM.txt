@@ -3,7 +3,15 @@ e335ea4f1c2e9282c870c30bde8a8d22bf73f892 (FunkinCrew/bgfx funkin, vendored whole
 Vendored whole (examples, bindings, docs, scripts and tools included); only the files listed in bgfx-files.xml are
 built.
 
+examples/common/nanovg/nanovg.cpp, nanovg.h and fontstash.h are from 5f745ffe02ba560088dd63914686e63278c19181
+(FunkinCrew/bgfx, the commit FunkinCrew/lime#144 pins): fonts from a FreeType face, HarfBuzz shaping, hinting.
+
 Local changes on top of that commit (keep them when re-vendoring):
+- examples/common/nanovg: built by nanovg-files.xml, OpenFL draws its text and shapes with it.
+  nvgGlyphs and fonsGlyphQuad draw glyphs that were laid out before. NVG_EVEN_ODD and NVG_NON_ZERO windings, a path that
+  goes round more than once is not taken for convex, and a path can go on after it was drawn. Strokes can be wider than
+  200 pixels. NVG_HINTING_NONE_ALIASED draws glyphs without anti-aliasing. The size of a face is set again when
+  another changed it. Textures are sampled as the image's flags say, not as the texture was made.
 - src/renderer_gl.cpp: the OpenGL renderer sets caps.vendorId to BGFX_PCI_ID_SOFTWARE_RASTERIZER when
   GL_RENDERER names a CPU implementation (llvmpipe, SwiftShader, GDI Generic...). Lime uses it to
   refuse software renderers; the vendor string alone does not tell them apart.

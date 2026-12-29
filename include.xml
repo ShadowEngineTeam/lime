@@ -8,12 +8,12 @@
 	<define name="native" if="cpp" />
 
 	<define name="lime-shadow" />
-	<define name="lime-cairo" if="native" />
 	<define name="lime-cffi" if="native" />
 	<define name="lime-harfbuzz" if="native" />
 	<define name="lime-miniaudio" if="native" />
 	<define name="lime-native" if="native" />
 	<define name="lime-bgfx" />
+	<define name="lime-nanovg" />
 
 	<haxedef name="no-compilation" />
 

@@ -58,6 +58,8 @@ typedef struct NVGpaint NVGpaint;
 enum NVGwinding {
 	NVG_CCW = 1,			// Winding for solid shapes
 	NVG_CW = 2,				// Winding for holes
+	NVG_NON_ZERO = 3,		// Filled as the points go round, whichever way that is
+	NVG_EVEN_ODD = 4,		// Filled where it is covered an odd number of times
 };
 
 enum NVGsolidity {
@@ -71,6 +73,13 @@ enum NVGlineCap {
 	NVG_SQUARE,
 	NVG_BEVEL,
 	NVG_MITER,
+};
+
+enum NVGhinting {
+	NVG_HINTING_LIGHT,
+	NVG_HINTING_NORMAL,
+	NVG_HINTING_NONE,
+	NVG_HINTING_NONE_ALIASED,	// Not hinted, and without anti-aliasing
 };
 
 enum NVGalign {
@@ -538,11 +547,15 @@ void nvgStroke(NVGcontext* ctx);
 
 // Creates font by loading it from the disk from specified file name.
 // Returns handle to the font.
-int nvgCreateFont(NVGcontext* ctx, const char* name, const char* filename);
+int nvgCreateFont(NVGcontext* ctx, const char* name, const char* filename, int hinting);
 
 // Creates font by loading it from the specified memory chunk.
 // Returns handle to the font.
-int nvgCreateFontMem(NVGcontext* ctx, const char* name, unsigned char* data, int ndata, int freeData);
+int nvgCreateFontMem(NVGcontext* ctx, const char* name, unsigned char* data, int ndata, int freeData, int hinting);
+
+// Creates font from an existing FT_Face (cast to void*). The face is not owned by NanoVG and must outlive the font.
+// Returns handle to the font, or -1 on failure.
+int nvgCreateFontFace(NVGcontext* ctx, const char* name, void* face, int hinting);
 
 // Finds a loaded font of specified name, and returns handle to it, or -1 if the font is not found.
 int nvgFindFont(NVGcontext* ctx, const char* name);
@@ -576,6 +589,9 @@ void nvgFontFace(NVGcontext* ctx, const char* font);
 
 // Draws text string at specified location. If end is specified only the sub-string up to the end is drawn.
 float nvgText(NVGcontext* ctx, float x, float y, const char* string, const char* end);
+
+// Draws glyphs that were laid out before: the index, x and y of each, y being the baseline.
+void nvgGlyphs(NVGcontext* ctx, const float* glyphs, int count);
 
 // Draws multi-line text string at specified location wrapped at the specified width. If end is specified only the sub-string up to the end is drawn.
 // White space is stripped at the beginning of the rows, the text is split at word boundaries or when new-line characters are encountered.
