@@ -33,7 +33,8 @@ namespace lime
 
 		if (val_is_string(bVal))
 		{
-			if (val_int(val_field(object, val_id("length"))) == size)
+			// The field gets the length when all is done, so it can be behind
+			if (length == size)
 			{
 				b = (unsigned char *)val_string(bVal);
 			}
@@ -43,9 +44,7 @@ namespace lime
 
 				b = (unsigned char *)val_string(fresh);
 
-				int previous = val_int(val_field(object, val_id("length")));
-
-				memcpy(b, val_string(bVal), previous < size ? previous : size);
+				memcpy(b, val_string(bVal), length < size ? length : size);
 
 				alloc_field(object, val_id("b"), fresh);
 			}

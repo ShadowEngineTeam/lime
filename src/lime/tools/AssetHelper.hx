@@ -13,6 +13,7 @@ import lime.tools.HXProject;
 import lime.tools.Library;
 import lime.utils.AssetManifest;
 import lime.utils.Bytes;
+import lime.utils.PackedAssetLibrary;
 
 import sys.io.File;
 import sys.io.FileOutput;
@@ -305,47 +306,28 @@ class AssetHelper
 				position: output.tell()
 			};
 
-			switch (library.type)
+			var compression = PackedAssetLibrary.getCompression(library.type);
+
+			if (compression != null)
 			{
-				case "deflate", "zip":
-					if (asset.data != null)
-					{
-						var bytes:Bytes = asset.data;
-						bytes = bytes.compress(DEFLATE);
-						output.writeBytes(bytes, 0, bytes.length);
-					}
-					else if (asset.sourcePath != null)
-					{
-						var tempBytes:Bytes = File.getBytes(asset.sourcePath);
-						tempBytes = tempBytes.compress(DEFLATE);
-						output.writeBytes(tempBytes, 0, tempBytes.length);
-					}
+				var bytes:Bytes = asset.data != null ? asset.data : asset.sourcePath != null ? File.getBytes(asset.sourcePath) : null;
 
-				case "gzip":
-					if (asset.data != null)
-					{
-						var bytes:Bytes = asset.data;
-						bytes = bytes.compress(GZIP);
-						output.writeBytes(bytes, 0, asset.data.length);
-					}
-					else if (asset.sourcePath != null)
-					{
-						var tempBytes:Bytes = File.getBytes(asset.sourcePath);
-						tempBytes = tempBytes.compress(GZIP);
-						output.writeBytes(tempBytes, 0, tempBytes.length);
-					}
-
-				default:
-					if (asset.data != null)
-					{
-						output.writeBytes(asset.data, 0, asset.data.length);
-					}
-					else if (asset.sourcePath != null)
-					{
-						var input = File.read(asset.sourcePath, true);
-						output.writeInput(input);
-						input.close();
-					}
+				if (bytes != null)
+				{
+					bytes = bytes.compress(compression);
+					if (bytes == null) Log.error('Cannot compress "${asset.id}" with ${library.type}, run "lime rebuild tools" first');
+					output.writeBytes(bytes, 0, bytes.length);
+				}
+			}
+			else if (asset.data != null)
+			{
+				output.writeBytes(asset.data, 0, asset.data.length);
+			}
+			else if (asset.sourcePath != null)
+			{
+				var input = File.read(asset.sourcePath, true);
+				output.writeInput(input);
+				input.close();
 			}
 
 			var position = output.tell();
@@ -371,8 +353,8 @@ class AssetHelper
 	{
 		return switch (library.type)
 		{
-			case "pak", "pack", "gzip", "zip", "deflate": true;
-			default: false;
+			case "pak", "pack": true;
+			default: PackedAssetLibrary.getCompression(library.type) != null;
 		}
 	}
 

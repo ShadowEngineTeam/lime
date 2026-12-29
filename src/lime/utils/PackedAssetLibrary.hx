@@ -109,7 +109,7 @@ import lime.utils.Bytes;
 		{
 			return cachedText.get(id);
 		}
-		else if (type == "gzip" || type == "zip" || type == "deflate")
+		else if (getCompression(type) != null)
 		{
 			var bytes = __unpack(id);
 			return bytes.getString(0, bytes.length);
@@ -337,7 +337,7 @@ import lime.utils.Bytes;
 				return Future.withValue(text);
 			}
 		}
-		else if (type == "gzip" || type == "zip" || type == "deflate")
+		else if (getCompression(type) != null)
 		{
 			var bytes = __unpack(id);
 			return Future.withValue(bytes.getString(0, bytes.length));
@@ -353,11 +353,21 @@ import lime.utils.Bytes;
 	@:noCompletion private function __unpack(id:String):Bytes
 	{
 		var bytes:Bytes = packedData.sub(positions[id], lengths[id]);
+		var compression = getCompression(type);
+		return compression != null ? bytes.decompress(compression) : bytes;
+	}
+
+	/** What the assets of a library type are compressed with, or `null` when they are not. **/
+	@:noCompletion public static function getCompression(type:String):Null<CompressionAlgorithm>
+	{
 		return switch (type)
 		{
-			case "gzip": bytes.decompress(GZIP);
-			case "zip", "deflate": bytes.decompress(DEFLATE);
-			default: bytes;
+			case "deflate", "zip": DEFLATE;
+			case "gzip": GZIP;
+			case "lzma": LZMA;
+			case "zlib": ZLIB;
+			case "zstd": ZSTD;
+			default: null;
 		}
 	}
 
