@@ -2313,6 +2313,10 @@ static void ApplyWindowFlags(SDL_Window *window, SDL_WindowFlags flags)
             SDL_MaximizeWindow(window);
         }
 
+#ifdef SDL_PLATFORM_EMSCRIPTEN
+        // The page can be fullscreen before the window exists, and a new window must not end that.
+        if (flags & SDL_WINDOW_FULLSCREEN)
+#endif
         SDL_SetWindowFullscreen(window, (flags & SDL_WINDOW_FULLSCREEN) != 0);
 
         if (flags & SDL_WINDOW_MINIMIZED) {
