@@ -363,10 +363,10 @@ import lime.utils.Bytes;
 		return switch (type)
 		{
 			case "deflate", "zip": DEFLATE;
-			case "gzip": GZIP;
+			case "gz", "gzip": GZIP;
 			case "lzma": LZMA;
 			case "zlib": ZLIB;
-			case "zstd": ZSTD;
+			case "zst", "zstd": ZSTD;
 			default: null;
 		}
 	}

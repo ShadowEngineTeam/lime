@@ -26,6 +26,7 @@ class AssetLibrary
 	@:noCompletion private var loadingFonts = new Map<String, Future<Font>>();
 	@:noCompletion private var cachedImages = new Map<String, Image>();
 	@:noCompletion private var cachedText = new Map<String, String>();
+	@:noCompletion private var compressions = new Map<String, CompressionAlgorithm>();
 	@:noCompletion private var classTypes = new Map<String, Class<Dynamic>>();
 	@:noCompletion private var loaded:Bool;
 	@:noCompletion private var paths = new Map<String, String>();
@@ -172,7 +173,7 @@ class AssetLibrary
 		}
 		else if (cachedBytes.exists(id))
 		{
-			return AudioBuffer.fromBytes(cachedBytes.get(id));
+			return AudioBuffer.fromBytes(__getCachedBytes(id));
 		}
 		else
 		{
@@ -184,7 +185,7 @@ class AssetLibrary
 	{
 		if (cachedBytes.exists(id))
 		{
-			return cachedBytes.get(id);
+			return __getCachedBytes(id);
 		}
 		else if (cachedText.exists(id))
 		{
@@ -197,7 +198,7 @@ class AssetLibrary
 		}
 		else
 		{
-			return Bytes.fromFile(getPath(id));
+			return __decompress(id, Bytes.fromFile(getPath(id)));
 		}
 	}
 
@@ -229,7 +230,7 @@ class AssetLibrary
 		}
 		else if (cachedBytes.exists(id))
 		{
-			return Image.fromBytes(cachedBytes.get(id));
+			return Image.fromBytes(__getCachedBytes(id));
 		}
 		else
 		{
@@ -371,7 +372,7 @@ class AssetLibrary
 					case BINARY:
 						assetsTotal++;
 
-						var future = loadBytes(id);
+						var future = compressions.exists(id) ? __loadFile(id) : loadBytes(id);
 						future.onProgress(function(loaded, total) if (current()) load_onProgress(id, loaded, total));
 						future.onError(function(message) if (current()) load_onError(id, message));
 						future.onComplete(function(value) if (current()) loadBytes_onComplete(id, value));
@@ -430,7 +431,7 @@ class AssetLibrary
 		}
 		else if (cachedBytes.exists(id))
 		{
-			return AudioBuffer.loadFromBytes(cachedBytes.get(id)).then(function(buffer)
+			return AudioBuffer.loadFromBytes(__getCachedBytes(id)).then(function(buffer)
 			{
 				cachedBytes.remove(id);
 				cachedAudioBuffers.set(id, buffer);
@@ -447,7 +448,7 @@ class AssetLibrary
 	{
 		if (cachedBytes.exists(id))
 		{
-			return Future.withValue(cachedBytes.get(id));
+			return Future.withValue(__getCachedBytes(id));
 		}
 		else if (classTypes.exists(id))
 		{
@@ -455,12 +456,35 @@ class AssetLibrary
 		}
 		else
 		{
-			#if emscripten
-			return __download(getPath(id));
-			#else
-			return Bytes.loadFromFile(getPath(id));
-			#end
+			var future = __loadFile(id);
+			return compressions.exists(id) ? future.then(function(bytes) return Future.withValue(__decompress(id, bytes))) : future;
 		}
+	}
+
+	/**
+		Loads the file of an asset as it is stored, still compressed when its path ends in a compression, such as `image.dds.zst`.
+	**/
+	@:noCompletion private function __loadFile(id:String):Future<Bytes>
+	{
+		if (cachedBytes.exists(id)) return Future.withValue(cachedBytes.get(id));
+
+		#if emscripten
+		return __download(getPath(id));
+		#else
+		return Bytes.loadFromFile(getPath(id));
+		#end
+	}
+
+	@:noCompletion private function __decompress(id:String, bytes:Bytes):Bytes
+	{
+		var compression = compressions.get(id);
+		return compression != null && bytes != null ? bytes.decompress(compression) : bytes;
+	}
+
+	// Compressed files stay compressed in the cache
+	@:noCompletion private function __getCachedBytes(id:String):Bytes
+	{
+		return __decompress(id, cachedBytes.get(id));
 	}
 
 	#if emscripten
@@ -583,7 +607,7 @@ class AssetLibrary
 		}
 		else if (cachedBytes.exists(id))
 		{
-			return Image.loadFromBytes(cachedBytes.get(id)).then(function(image)
+			return Image.loadFromBytes(__getCachedBytes(id)).then(function(image)
 			{
 				cachedBytes.remove(id);
 				cachedImages.set(id, image);
@@ -604,7 +628,7 @@ class AssetLibrary
 		}
 		else if (cachedBytes.exists(id))
 		{
-			var text = cachedBytes.get(id).toString();
+			var text = __getCachedBytes(id).toString();
 			return Future.withValue(text);
 		}
 		else if (classTypes.exists(id))
@@ -829,6 +853,14 @@ class AssetLibrary
 
 			if (Reflect.hasField(asset, "path"))
 			{
+				var extension = haxe.io.Path.extension(Reflect.field(asset, "path"));
+				var compression = PackedAssetLibrary.getCompression(extension);
+
+				if (compression != null && haxe.io.Path.extension(id) != extension)
+				{
+					compressions.set(id, compression);
+				}
+
 				paths.set(id, __cacheBreak(__resolvePath(basePath + Reflect.field(asset, "path"))));
 			}
 
