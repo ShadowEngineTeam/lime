@@ -5,3 +5,4 @@
 @keyframes limePulse { 0%, 100% { transform: scale(0.92); } 50% { transform: scale(1); } }
 #statusBar { width: min(320px, 70vw); height: 6px; border-radius: 3px; background: rgba(113, 173, 27, 0.25); }
 #statusFill { border-radius: 3px; background: #71ad1b; }
+#statusDots { display: none; }
