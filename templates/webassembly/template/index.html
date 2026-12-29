@@ -853,7 +853,7 @@
 		Module.instantiateWasm = function (imports, onInstance)
 		{
 			var url = "./::APP_FILE::.wasm";
-			var loaded = 0, total = 0, showing = false;
+			var loaded = 0, total = wasmSize, showing = false;
 
 			function update ()
 			{
@@ -872,7 +872,8 @@
 
 			async function download (attempt)
 			{
-				loaded = total = 0;
+				loaded = 0;
+				total = wasmSize;
 				update ();
 				var reader = null, streamComplete = null, finished = false;
 				try
@@ -889,8 +890,7 @@
 					if (!response.body)
 						return await WebAssembly.instantiate (await response.arrayBuffer (), imports);
 
-					if (wasmSize) total = wasmSize;
-					else if (!response.headers.get ("Content-Encoding")) total = +response.headers.get ("Content-Length") || 0;
+					if (!wasmSize && !response.headers.get ("Content-Encoding")) total = +response.headers.get ("Content-Length") || 0;
 
 					// A cloned stream can buffer the entire download when compilation falls behind.
 					if ((navigator.maxTouchPoints > 0 || matchMedia ("(any-pointer: coarse)").matches) && typeof TransformStream !== "undefined")
