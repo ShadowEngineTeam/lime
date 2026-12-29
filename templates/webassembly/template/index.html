@@ -44,49 +44,50 @@
 		(function ()
 		{
 			var touchDevice = navigator.maxTouchPoints > 0 || "ontouchstart" in window || matchMedia ("(any-pointer: coarse)").matches;
+			if (!touchDevice) return;
+
 			var portrait = matchMedia ("(orientation: portrait)");
-			if (!touchDevice || !portrait.matches) return;
-
 			var button = document.getElementById ("landscapePrompt");
-			var orientation = screen.orientation;
-			var fallback = "Rotate your device to landscape or tap here to continue.";
+			var canLock = screen.orientation && typeof screen.orientation.lock === "function" && document.documentElement.requestFullscreen;
+			var dismissed = false, wantsLandscape = false;
 
-			function dismiss ()
+			// SDL hides everything in the body but the canvas when the game opens its window
+			document.documentElement.appendChild (button);
+
+			function update ()
 			{
-				window.removeEventListener ("resize", checkOrientation);
-				button.hidden = true;
+				if (!portrait.matches) dismissed = false;
+				button.hidden = !portrait.matches || dismissed;
+				button.textContent = canLock ? "Tap here to switch to landscape or rotate your device." : "Rotate your device to landscape or tap here to continue.";
 			}
 
-			function checkOrientation ()
+			async function enterLandscape ()
 			{
-				if (!portrait.matches) dismiss ();
+				if (!document.fullscreenElement) await document.documentElement.requestFullscreen ();
+				await screen.orientation.lock ("landscape");
+				wantsLandscape = true;
 			}
 
-			button.textContent = fallback;
-			button.onclick = dismiss;
-			if (orientation && typeof orientation.lock === "function")
+			button.onclick = function ()
 			{
-				button.textContent = "Tap here to switch to landscape or rotate your device.";
-				button.onclick = async function ()
+				if (canLock)
 				{
-					button.onclick = null;
-					try
-					{
-						if (!document.fullscreenElement && document.documentElement.requestFullscreen)
-							await document.documentElement.requestFullscreen ();
-						await orientation.lock ("landscape");
-						dismiss ();
-					}
-					catch (error)
-					{
-						button.textContent = fallback;
-						button.onclick = dismiss;
-					}
-				};
-			}
+					enterLandscape ().catch (function () { canLock = false; update (); });
+					return;
+				}
 
-			button.hidden = false;
-			window.addEventListener ("resize", checkOrientation);
+				dismissed = true;
+				update ();
+			};
+
+			// The browser leaves fullscreen for the back gesture and its own messages, so the next touch goes back in
+			window.addEventListener ("touchend", function (event)
+			{
+				if (wantsLandscape && !document.fullscreenElement && event.target !== button) enterLandscape ().catch (function () {});
+			}, true);
+
+			portrait.addEventListener ("change", update);
+			update ();
 		})();
 	</script>
 
