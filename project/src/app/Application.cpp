@@ -743,16 +743,12 @@ namespace lime
 				textEvent.length = event->edit.length;
 			}
 
-			if (textEvent.text)
-			{
-				free(textEvent.text);
-			}
-
-			textEvent.text = (char *)malloc(strlen(event->text.text) + 1);
-			strcpy((char *)textEvent.text, event->text.text);
+			textEvent.text = SDL_strdup(event->text.text);
 			textEvent.windowID = event->text.windowID;
 
 			TextEvent::Dispatch(&textEvent);
+
+			SDL_free(textEvent.text);
 		}
 	}
 

@@ -117,8 +117,7 @@ namespace lime
 		}
 		else
 		{
-			FT_Stream_Close(stream);
-
+			// FreeType already closed the stream
 			if (ownedLibrary && library)
 			{
 				FT_Done_FreeType(library);
