@@ -1,6 +1,10 @@
 package lime.media;
 
+import lime._internal.backend.native.NativeCFFI;
 import lime.utils.Log;
+#if android
+import android.media.AudioManager as AndroidAudioManager;
+#end
 #if lime_miniaudio
 import lime.media.miniaudio.MAEngine;
 import lime.media.miniaudio.MAEngineConfig;
@@ -21,6 +25,7 @@ import lime.media.miniaudio.MALogLevel;
 	@see lime.media.AudioSource
 	@see lime.media.AudioBuffer
 **/
+@:access(lime._internal.backend.native.NativeCFFI)
 @:allow(lime._internal.backend.native.NativeApplication)
 class AudioManager
 {
@@ -158,6 +163,26 @@ class AudioManager
 		#end
 
 		__active = false;
+	}
+
+	/**
+		What the player set the volume to outside of the application, from 0 to 1.
+
+		On Windows and Linux it is the volume of this application alone, as the volume mixer shows it.
+		macOS, iOS and Android only have the volume of the device. Browsers do not tell, so there it is 1.
+
+		This asks the system, so do not call it every frame.
+	**/
+	public static function getAppVolume():Float
+	{
+		#if android
+		final max:Int = AndroidAudioManager.getStreamMaxVolume(AndroidAudioManager.STREAM_MUSIC);
+		return max > 0 ? AndroidAudioManager.getStreamVolume(AndroidAudioManager.STREAM_MUSIC) / max : 1;
+		#elseif (lime_cffi && !macro)
+		return NativeCFFI.lime_audio_get_app_volume();
+		#else
+		return 1;
+		#end
 	}
 
 	@:noCompletion

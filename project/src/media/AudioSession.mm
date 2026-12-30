@@ -1,5 +1,6 @@
 #import <AVFAudio/AVFAudio.h>
 #import <UIKit/UIKit.h>
+#include <media/AppVolume.h>
 #include <media/ios_audio_session.h>
 
 static id sInterruptionObserver = nil;
@@ -104,4 +105,10 @@ void Lime_IOSAudioSessionSetActive(bool active)
                       error:&error];
         if (error) { NSLog(@"Lime iOS session: setActive(NO) failed: %@", error); }
     }
+}
+
+// iOS has no volume per application, so this is the one of the device
+float lime::GetAppVolume()
+{
+    return [AVAudioSession sharedInstance].outputVolume;
 }

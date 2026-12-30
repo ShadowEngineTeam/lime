@@ -30,6 +30,7 @@
 #include <graphics/format/SVG.h>
 #include <graphics/format/WEBP.h>
 #include <graphics/ImageBuffer.h>
+#include <media/AppVolume.h>
 #include <system/CFFI.h>
 #include <system/CFFIPointer.h>
 #include <system/Clipboard.h>
@@ -1325,6 +1326,11 @@ namespace lime
 		return System::GetPlatformVersion();
 	}
 
+	double lime_audio_get_app_volume()
+	{
+		return GetAppVolume();
+	}
+
 	double lime_system_get_timer()
 	{
 		return System::GetTimer();
@@ -2022,6 +2028,7 @@ namespace lime
 	DEFINE_PRIME0(lime_system_get_platform_label);
 	DEFINE_PRIME0(lime_system_get_platform_name);
 	DEFINE_PRIME0(lime_system_get_platform_version);
+	DEFINE_PRIME0(lime_audio_get_app_volume);
 	DEFINE_PRIME0(lime_system_get_timer);
 	DEFINE_PRIME0(lime_system_get_theme);
 	DEFINE_PRIME0(lime_system_get_power_info);
