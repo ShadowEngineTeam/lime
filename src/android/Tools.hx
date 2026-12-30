@@ -12,7 +12,7 @@ import lime.utils.Log;
 import lime.system.JNI;
 
 #if sys
-import sys.io.Process;
+import sys.FileSystem;
 #end
 
 /**
@@ -125,21 +125,24 @@ class Tools
 	}
 
 	/**
-	 * Checks if the device is rooted.
+	 * Checks if the device is rooted, by looking for the `su` command. Starting it would ask the user
+	 * for permission, and wait for the shell it opens. Tools that hide the root from apps hide it here too.
 	 *
 	 * @return `true` if the device is rooted; `false` otherwise.
 	 */
 	public static function isRooted():Bool
 	{
 		#if sys
-		final process:Process = new Process('su');
+		final folders:Array<String> = (Sys.getEnv('PATH') ?? '').split(':').concat([
+			'/system/bin', '/system/xbin', '/system/sbin', '/sbin', '/su/bin', '/vendor/bin', '/odm/bin', '/system/sd/xbin', '/data/local/bin',
+			'/data/local/xbin', '/data/local'
+		]);
 
-		final exitCode:Null<Int> = process.exitCode(true);
-
-		return exitCode != null && exitCode != 255;
-		#else
-		return false;
+		for (folder in folders)
+			if (folder.length > 0 && FileSystem.exists(Path.join([folder, 'su'])))
+				return true;
 		#end
+		return false;
 	}
 
 	/**
