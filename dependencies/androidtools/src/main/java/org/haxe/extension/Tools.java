@@ -707,6 +707,28 @@ public class Tools extends Extension
 	}
 
 	/**
+	 * Retrieves the highest volume index for a specified audio stream.
+	 *
+	 * @param streamType The type of audio stream (e.g., AudioManager.STREAM_MUSIC).
+	 * @return The highest volume index for the specified stream, or 0 if an error occurs.
+	 */
+	public static int getStreamMaxVolume(final int streamType)
+	{
+		try
+		{
+			final AudioManager audioManager = (AudioManager) mainContext.getSystemService(Context.AUDIO_SERVICE);
+
+			return audioManager.getStreamMaxVolume(streamType);
+		}
+		catch (Exception e)
+		{
+			Log.e(LOG_TAG, e.toString());
+		}
+
+		return 0;
+	}
+
+	/**
 	 * Requests audio focus for a given stream and duration, and sets up a callback for focus changes.
 	 *
 	 * @param haxeCallbackObject The HaxeObject to receive audio focus change callbacks.

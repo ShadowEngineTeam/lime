@@ -253,6 +253,23 @@ class AudioManager
 	}
 
 	/**
+	 * Retrieves the highest volume index for a specified audio stream.
+	 *
+	 * @param streamType The type of audio stream (e.g., STREAM_MUSIC).
+	 *
+	 * @return The highest volume index for the specified stream, or 0 if an error occurs.
+	 */
+	public static function getStreamMaxVolume(streamType:Int):Int
+	{
+		final getStreamMaxVolumeJNI:Null<Dynamic> = JNICache.createStaticMethod('org/haxe/extension/Tools', 'getStreamMaxVolume', '(I)I');
+
+		if (getStreamMaxVolumeJNI != null)
+			return getStreamMaxVolumeJNI(streamType);
+
+		return 0;
+	}
+
+	/**
 	 * Requests audio focus for a given stream and duration, and sets up a callback for focus changes.
 	 *
 	 * Focus changes are dispatched through `onFocusChangeEvent`.
