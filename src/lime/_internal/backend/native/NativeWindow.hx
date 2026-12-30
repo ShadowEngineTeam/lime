@@ -46,7 +46,7 @@ class NativeWindow
 		this.parent = parent;
 
 		cursor = DEFAULT;
-		displayMode = new DisplayMode(0, 0, 0, 0);
+		displayMode = new DisplayMode(0, 0, 0);
 
 		var attributes = parent.__attributes;
 		var contextAttributes = Reflect.hasField(attributes, "context") ? attributes.context : {};
@@ -302,7 +302,6 @@ class NativeWindow
 			var data:Dynamic = NativeCFFI.lime_window_get_display_mode(handle);
 			displayMode.width = data.width;
 			displayMode.height = data.height;
-			displayMode.pixelFormat = data.pixelFormat;
 			displayMode.refreshRate = data.refreshRate;
 			#end
 		}

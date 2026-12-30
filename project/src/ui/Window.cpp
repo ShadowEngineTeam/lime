@@ -458,30 +458,14 @@ namespace lime
 
 	void Window::GetDisplayMode(DisplayMode *displayMode)
 	{
-		const SDL_DisplayMode *mode = SDL_GetDesktopDisplayMode(SDL_GetDisplayForWindow(sdlWindow));
+		const SDL_DisplayMode *mode = SDL_GetCurrentDisplayMode(SDL_GetDisplayForWindow(sdlWindow));
 
-		displayMode->width = mode->w;
-		displayMode->height = mode->h;
-
-		switch (mode->format)
+		if (mode)
 		{
-			case SDL_PIXELFORMAT_ARGB8888:
-
-				displayMode->pixelFormat = ARGB32;
-				break;
-
-			case SDL_PIXELFORMAT_BGRA8888:
-			case SDL_PIXELFORMAT_BGRX8888:
-
-				displayMode->pixelFormat = BGRA32;
-				break;
-
-			default:
-
-				displayMode->pixelFormat = RGBA32;
+			displayMode->width = mode->w;
+			displayMode->height = mode->h;
+			displayMode->refreshRate = mode->refresh_rate;
 		}
-
-		displayMode->refreshRate = mode->refresh_rate;
 	}
 
 	int Window::GetHeight()
@@ -679,33 +663,11 @@ namespace lime
 
 	void Window::SetDisplayMode(DisplayMode *displayMode)
 	{
-		SDL_PixelFormat pixelFormat;
+		SDL_DisplayMode mode;
 
-		switch (displayMode->pixelFormat)
+		if (SDL_GetClosestFullscreenDisplayMode(SDL_GetDisplayForWindow(sdlWindow), displayMode->width, displayMode->height, (float)displayMode->refreshRate, true, &mode))
 		{
-			case ARGB32:
-
-				pixelFormat = SDL_PIXELFORMAT_ARGB8888;
-				break;
-
-			case BGRA32:
-
-				pixelFormat = SDL_PIXELFORMAT_BGRA8888;
-				break;
-
-			default:
-
-				pixelFormat = SDL_PIXELFORMAT_RGBA8888;
-		}
-
-		SDL_DisplayMode mode = {static_cast<SDL_DisplayID>(GetDisplay()), pixelFormat, displayMode->width, displayMode->height, (float)(SDL_GetDesktopDisplayMode(1)->pixel_density), (float)(displayMode->refreshRate), 0, 0};
-
-		if (SDL_SetWindowFullscreenMode(sdlWindow, &mode))
-		{
-			if (SDL_GetWindowFlags(sdlWindow) & SDL_WINDOW_FULLSCREEN)
-			{
-				SDL_SetWindowFullscreen(sdlWindow, true);
-			}
+			SDL_SetWindowFullscreenMode(sdlWindow, &sdlDisplayMode);
 		}
 	}
 
