@@ -81,6 +81,7 @@ namespace lime
 		void SetDisplayMode(DisplayMode *displayMode);
 		bool SetFullscreen(bool fullscreen);
 		void SetIcon(ImageBuffer *imageBuffer);
+		void SetIconWithAlternatives(ImageBuffer *mainImage, ImageBuffer *altImages, int count);
 		bool SetMaximized(bool maximized);
 		bool SetMinimized(bool minimized);
 		void SetMouseLock(bool mouseLock);

@@ -333,6 +333,16 @@ class Window
 		__backend.setIcon(image);
 	}
 
+	public function setIconWithAlternatives(image:Image, altImages:Array<Image>):Void
+	{
+		if (image == null || altImages == null)
+		{
+			return;
+		}
+
+		__backend.setIconWithAlternatives(image, altImages);
+	}
+
 	public function toString():String
 	{
 		return "[object Window]";

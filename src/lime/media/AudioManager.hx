@@ -144,6 +144,9 @@ class AudioManager
 			return;
 
 		#if lime_miniaudio
+		if (engine == null)
+			return;
+
 		engine.start();
 		#end
 
@@ -159,6 +162,9 @@ class AudioManager
 			return;
 
 		#if lime_miniaudio
+		if (engine == null)
+			return;
+
 		engine.stop();
 		#end
 
