@@ -1381,6 +1381,9 @@ class HXProject extends Script
 			}
 		}
 
+		if (meta.company != null && meta.company != "") haxedefs.set("lime-app-company", meta.company);
+		if (app.file != null && app.file != "") haxedefs.set("lime-app-file", app.file);
+
 		for (key in haxedefs.keys())
 		{
 			var value = haxedefs.get(key);

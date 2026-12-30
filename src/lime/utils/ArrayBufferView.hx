@@ -3,6 +3,12 @@ package lime.utils;
 import lime.system.System;
 import lime.system.Endian;
 
+#if cpp
+@:headerClassCode("
+	::Dynamic __GetItem(int index) const { return const_cast<ArrayBufferView_obj *>(this)->getElement(index); }
+	::Dynamic __SetItem(int index, ::Dynamic value) { setElement(index, value); return value; }
+")
+#end
 class ArrayBufferView
 {
 	public var type = TypedArrayType.None;
@@ -35,6 +41,48 @@ class ArrayBufferView
 			length = elements;
 		}
 	} // new
+
+	// `array[index]` when the type of the array is not known, as in scripts
+	@:keep @:noCompletion private function getElement(index:Int):Dynamic
+	{
+		if (index < 0 || index >= length) return null;
+
+		final position = byteOffset + index * bytesPerElement;
+
+		return switch (type)
+		{
+			case Int8: ArrayBufferIO.getInt8(buffer, position);
+			case Int16: ArrayBufferIO.getInt16(buffer, position);
+			case Int32: ArrayBufferIO.getInt32(buffer, position);
+			case Uint8 | Uint8Clamped: ArrayBufferIO.getUint8(buffer, position);
+			case Uint16: ArrayBufferIO.getUint16(buffer, position);
+			case Uint32: ArrayBufferIO.getUint32(buffer, position);
+			case Float32: ArrayBufferIO.getFloat32(buffer, position);
+			case Float64: ArrayBufferIO.getFloat64(buffer, position);
+			default: null;
+		}
+	}
+
+	@:keep @:noCompletion private function setElement(index:Int, value:Dynamic):Void
+	{
+		if (index < 0 || index >= length) return;
+
+		final position = byteOffset + index * bytesPerElement;
+
+		switch (type)
+		{
+			case Int8: ArrayBufferIO.setInt8(buffer, position, value);
+			case Int16: ArrayBufferIO.setInt16(buffer, position, value);
+			case Int32: ArrayBufferIO.setInt32(buffer, position, value);
+			case Uint8: ArrayBufferIO.setUint8(buffer, position, value);
+			case Uint8Clamped: ArrayBufferIO.setUint8Clamped(buffer, position, value);
+			case Uint16: ArrayBufferIO.setUint16(buffer, position, value);
+			case Uint32: ArrayBufferIO.setUint32(buffer, position, value);
+			case Float32: ArrayBufferIO.setFloat32(buffer, position, value);
+			case Float64: ArrayBufferIO.setFloat64(buffer, position, value);
+			default:
+		}
+	}
 
 	// Constructor helpers
 

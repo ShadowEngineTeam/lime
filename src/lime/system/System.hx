@@ -422,8 +422,9 @@ class System
 
 			if (type == APPLICATION_STORAGE || type == CACHE)
 			{
-				var company = "MyCompany";
-				var file = "MyApplication";
+				// The project's, as this can be asked for before the application exists
+				var company = haxe.macro.Compiler.getDefine("lime-app-company");
+				var file = haxe.macro.Compiler.getDefine("lime-app-file") #if sys ?? Path.withoutDirectory(Path.withoutExtension(Sys.programPath())) #end;
 
 				if (Application.current != null)
 				{
