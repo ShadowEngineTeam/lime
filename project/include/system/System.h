@@ -13,7 +13,8 @@ namespace lime
 		APPLICATION_STORAGE,
 		DESKTOP,
 		DOCUMENTS,
-		USER
+		USER,
+		CACHE
 	};
 
 	class System

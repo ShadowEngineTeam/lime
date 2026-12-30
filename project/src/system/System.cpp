@@ -299,6 +299,22 @@ namespace lime
 				return alloc_null();
 			}
 
+			case CACHE:
+			{
+				char *cachePath = SDL_GetCachePath(company, title);
+
+				if (cachePath)
+				{
+					value result = alloc_string(cachePath);
+
+					SDL_free(cachePath);
+
+					return result;
+				}
+
+				return alloc_null();
+			}
+
 			case DESKTOP:
 			{
 				const char *folder = SDL_GetUserFolder(SDL_FOLDER_DESKTOP);

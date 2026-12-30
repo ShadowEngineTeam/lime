@@ -15,6 +15,12 @@ import lime.utils.UInt16Array;
 #if sys
 import sys.io.Process;
 #end
+#if android
+import android.Permissions;
+import android.content.Context;
+import android.os.Build;
+import android.widget.Toast;
+#end
 
 /**
 	Access operating system level settings and operations.
@@ -59,6 +65,17 @@ class System
 	public static var applicationStorageDirectory(get, never):String;
 
 	/**
+		The application's own directory on the external storage. `null` where there is none, which is
+		everywhere but on Android.
+	**/
+	public static var applicationExternalStorageDirectory(get, never):String;
+
+	/**
+		The application's directory for files that can be made again, which the system may delete.
+	**/
+	public static var cacheDirectory(get, never):String;
+
+	/**
 		The path to the directory containing the user's desktop.
 	**/
 	public static var desktopDirectory(get, never):String;
@@ -89,6 +106,11 @@ class System
 	public static var platformLabel(get, never):String;
 	public static var platformName(get, never):String;
 	public static var platformVersion(get, never):String;
+
+	/**
+		The API level of the Android device, or -1 on other platforms.
+	**/
+	public static var sdkVersion(get, never):Int;
 
 	/**
 		The path to the user's home directory.
@@ -354,6 +376,39 @@ class System
 		}
 	}
 
+	/**
+		Shows a short message over the application. Only on Android.
+
+		@param duration 0 for a short time, 1 for a longer one.
+		@param gravity Where on the screen, as in Android's `Gravity`, or -1 for the default.
+		@return Whether the platform has these.
+	**/
+	public static function showToast(message:String, duration:Int, gravity:Int = -1, xoffset:Int = 0, yoffset:Int = 0):Bool
+	{
+		#if android
+		Toast.makeText(message, duration, gravity, xoffset, yoffset);
+		return true;
+		#else
+		return false;
+		#end
+	}
+
+	/**
+		Asks the user for a permission. Only on Android.
+
+		@param callback Called with the permission and whether it was granted.
+		@return Whether the platform has these. `callback` is not called if not.
+	**/
+	public static function requestPermission(permission:String, callback:String->Bool->Void):Bool
+	{
+		#if android
+		Permissions.requestPermission(permission, granted -> callback(permission, granted));
+		return true;
+		#else
+		return false;
+		#end
+	}
+
 	@:noCompletion private static function __getDirectory(type:SystemDirectory):String
 	{
 		#if (lime_cffi && !macro)
@@ -365,7 +420,7 @@ class System
 		{
 			var path:String;
 
-			if (type == APPLICATION_STORAGE)
+			if (type == APPLICATION_STORAGE || type == CACHE)
 			{
 				var company = "MyCompany";
 				var file = "MyApplication";
@@ -464,6 +519,30 @@ class System
 		}
 
 		return __applicationDirectory;
+	}
+
+	private static function get_applicationExternalStorageDirectory():String
+	{
+		#if android
+		final path:String = Context.getExternalFilesDir();
+		return path != '' ? Path.addTrailingSlash(path) : null;
+		#else
+		return null;
+		#end
+	}
+
+	private static function get_cacheDirectory():String
+	{
+		return __getDirectory(CACHE);
+	}
+
+	private static function get_sdkVersion():Int
+	{
+		#if android
+		return VERSION.SDK_INT;
+		#else
+		return -1;
+		#end
 	}
 
 	private static function get_applicationStorageDirectory():String
@@ -683,4 +762,5 @@ private enum abstract SystemDirectory(Int) from Int to Int from UInt to UInt
 	var DESKTOP = 2;
 	var DOCUMENTS = 3;
 	var USER = 4;
+	var CACHE = 5;
 }
