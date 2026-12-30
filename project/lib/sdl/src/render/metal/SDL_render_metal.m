@@ -1675,14 +1675,10 @@ static bool SetDrawState(SDL_Renderer *renderer, const SDL_RenderCommand *cmd, c
         }
 
         // Set Scissor Rect Validation: w/h must be <= render pass
+        id<MTLTexture> mtlpasstexture = data.mtlpassdesc.colorAttachments[0].texture;
         SDL_zero(output);
-
-        if (renderer->target) {
-            output.w = renderer->target->w;
-            output.h = renderer->target->h;
-        } else {
-            METAL_GetOutputSize(renderer, &output.w, &output.h);
-        }
+        output.w = (int)mtlpasstexture.width;
+        output.h = (int)mtlpasstexture.height;
 
         if (!SDL_GetRectIntersection(&output, &clip, &clip)) {
             SDL_zero(clip);
@@ -2609,6 +2605,13 @@ static bool METAL_CreateRenderer(SDL_Renderer *renderer, SDL_Window *window, SDL
             } else {
                 SDL_assert(!"Logic error, HDR10 is not actually supported");
             }
+        } else {
+            // The view may be reused from an HDR renderer, so restore the SDR layer defaults
+            if (@available(macos 10.11, iOS 16.0, *)) {
+                layer.wantsExtendedDynamicRangeContent = NO;
+            }
+            layer.pixelFormat = MTLPixelFormatBGRA8Unorm;
+            layer.colorspace = NULL;
         }
 #endif // !SDL_PLATFORM_TVOS
 

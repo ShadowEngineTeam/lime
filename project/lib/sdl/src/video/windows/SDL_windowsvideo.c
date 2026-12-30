@@ -225,6 +225,9 @@ static void WIN_DeleteDevice(SDL_VideoDevice *device)
     if (data->dwmapiDLL) {
         SDL_UnloadObject(data->dwmapiDLL);
     }
+    if (data->shlwapiDLL) {
+        SDL_UnloadObject(data->shlwapiDLL);
+    }
 #endif
 #ifdef HAVE_DXGI_H
     if (data->pDXGIFactory) {
@@ -309,6 +312,13 @@ static SDL_VideoDevice *WIN_CreateDevice(void)
         /* *INDENT-ON* */ // clang-format on
     } else {
         SDL_ClearError();
+    }
+
+    data->shlwapiDLL = SDL_LoadObject("SHLWAPI.DLL");
+    if (data->shlwapiDLL) {
+        data->UrlCreateFromPathW = (HRESULT (WINAPI *)(PCWSTR, PWSTR, DWORD*, DWORD))SDL_LoadFunction(data->shlwapiDLL, "UrlCreateFromPathW");
+        data->UrlCreateFromPathA = (HRESULT (WINAPI *)(PCSTR, PSTR, DWORD*, DWORD))SDL_LoadFunction(data->shlwapiDLL, "UrlCreateFromPathA");
+        data->PathCreateFromUrlW = (HRESULT (WINAPI *)(PCWSTR, PWSTR,DWORD*, DWORD))SDL_LoadFunction(data->shlwapiDLL, "PathCreateFromUrlW");
     }
 #endif // #if !defined(SDL_PLATFORM_XBOXONE) && !defined(SDL_PLATFORM_XBOXSERIES)
 
@@ -685,6 +695,9 @@ void WIN_VideoPreQuit(SDL_VideoDevice *_this)
 #if !defined(SDL_PLATFORM_XBOXONE) && !defined(SDL_PLATFORM_XBOXSERIES)
     WIN_QuitKeyboardAndMouseHotplug();  // stop hotplug thread before the rest of the video subsystem cleans up.
 #endif
+
+    // Stop raw input before cleaning up the mouse and keyboard
+    WIN_QuitRawInput(_this);
 }
 
 void WIN_VideoQuit(SDL_VideoDevice *_this)

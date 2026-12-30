@@ -46,6 +46,7 @@ typedef EGLSurface (EGLAPIENTRYP PFNEGLCREATEWINDOWSURFACEPROC) (EGLDisplay dpy,
 typedef EGLBoolean (EGLAPIENTRYP PFNEGLDESTROYSURFACEPROC) (EGLDisplay dpy, EGLSurface surface);
 typedef EGLBoolean (EGLAPIENTRYP PFNEGLMAKECURRENTPROC) (EGLDisplay dpy, EGLSurface draw, EGLSurface read, EGLContext ctx);
 typedef EGLBoolean (EGLAPIENTRYP PFNEGLSWAPBUFFERSPROC) (EGLDisplay dpy, EGLSurface surface);
+typedef EGLBoolean (EGLAPIENTRYP PFNEGLQUERYSURFACEPROC) (EGLDisplay dpy, EGLSurface surface, EGLint attribute, EGLint *value);
 typedef EGLBoolean (EGLAPIENTRYP PFNEGLSWAPINTERVALPROC) (EGLDisplay dpy, EGLint interval);
 typedef const char *(EGLAPIENTRYP PFNEGLQUERYSTRINGPROC) (EGLDisplay dpy, EGLint name);
 typedef EGLBoolean (EGLAPIENTRYP PFNEGLGETCONFIGATTRIBPROC) (EGLDisplay dpy, EGLConfig config, EGLint attribute, EGLint *value);
@@ -89,6 +90,7 @@ typedef struct SDL_EGL_VideoData
     PFNEGLDESTROYSURFACEPROC eglDestroySurface;
     PFNEGLMAKECURRENTPROC eglMakeCurrent;
     PFNEGLSWAPBUFFERSPROC eglSwapBuffers;
+    PFNEGLQUERYSURFACEPROC eglQuerySurface;
     PFNEGLSWAPINTERVALPROC eglSwapInterval;
     PFNEGLQUERYSTRINGPROC eglQueryString;
     PFNEGLGETCONFIGATTRIBPROC eglGetConfigAttrib;
@@ -142,6 +144,7 @@ extern bool SDL_EGL_InitializeOffscreen(SDL_VideoDevice *_this, int device);
 extern SDL_GLContext SDL_EGL_CreateContext(SDL_VideoDevice *_this, EGLSurface egl_surface);
 extern bool SDL_EGL_MakeCurrent(SDL_VideoDevice *_this, EGLSurface egl_surface, SDL_GLContext context);
 extern bool SDL_EGL_SwapBuffers(SDL_VideoDevice *_this, EGLSurface egl_surface);
+extern bool SDL_EGL_GetSurfaceSize(SDL_VideoDevice *_this, EGLSurface egl_surface, int *w, int *h);
 
 // SDL Error-reporting
 extern bool SDL_EGL_SetErrorEx(const char *message, const char *eglFunctionName, EGLint eglErrorCode);

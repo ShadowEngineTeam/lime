@@ -23,6 +23,7 @@
 #if defined(SDL_VIDEO_DRIVER_WINDOWS)
 
 #include "SDL_windowsvideo.h"
+#include "SDL_windowsrawinput.h"
 
 #if !defined(SDL_PLATFORM_XBOXONE) && !defined(SDL_PLATFORM_XBOXSERIES)
 
@@ -245,13 +246,13 @@ static void CleanupRawInputThreadData(void)
 // Computes the desired raw input flags from SDL_VideoData and ensures the
 // raw input thread's device registrations match.
 // Creates the thread on first use, only WIN_QuitRawInput actually shuts it down.
-static bool WIN_UpdateRawInputEnabled(SDL_VideoDevice *_this)
+bool WIN_UpdateRawInputEnabled(SDL_VideoDevice *_this)
 {
     bool result = false;
     SDL_VideoData *data = _this->internal;
     Uint32 desired_flags = 0;
 
-    if (!data->gameinput_context) {
+    if (!data->gameinput_context && !_this->is_quitting) {
         if (data->raw_mouse_enabled) {
             desired_flags |= ENABLE_RAW_MOUSE_INPUT;
             if (data->raw_mouse_flag_nolegacy) {
@@ -260,7 +261,9 @@ static bool WIN_UpdateRawInputEnabled(SDL_VideoDevice *_this)
         }
         if (data->raw_keyboard_enabled) {
             desired_flags |= ENABLE_RAW_KEYBOARD_INPUT;
-            if (data->raw_keyboard_flag_nohotkeys) {
+            // Windows doesn't call our low-level keyboard hook while raw keyboard
+            // input is registered, so keyboard grab blocks hotkeys this way instead
+            if (data->raw_keyboard_flag_nohotkeys || data->keyboard_grab_count > 0) {
                 desired_flags |= RAW_KEYBOARD_FLAG_NOHOTKEYS;
             }
             if (data->raw_keyboard_flag_inputsink) {
@@ -374,6 +377,7 @@ bool WIN_SetRawKeyboardEnabled(SDL_VideoDevice *_this, bool enabled)
             data->raw_keyboard_enabled = !enabled;
             return false;
         }
+        WIN_UpdateKeyboardHooks(_this);
     }
     return true;
 }

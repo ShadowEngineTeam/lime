@@ -756,6 +756,11 @@ SDL_AudioDevice *SDL_AddAudioDevice(bool recording, const char *name, const char
         spec.freq = (inspec->freq != 0) ? inspec->freq : default_freq;
     }
 
+    // We don't support more than 8 channels yet, so clamp that here
+    if (spec.channels > 8) {
+        spec.channels = 8;
+    }
+
     SDL_AudioDevice *device = recording ? CreateAudioRecordingDevice(name, container_id, unique_id, &spec, handle) : CreateAudioPlaybackDevice(name, container_id, unique_id, &spec, handle);
 
     // Add a device add event to the pending list, to be pushed when the event queue is pumped (away from any of our internal threads).
@@ -1768,7 +1773,10 @@ static void ClosePhysicalAudioDevice(SDL_AudioDevice *device)
     }
 
     SDL_SetAtomicInt(&device->shutdown, 1);
-    current_audio.impl.UnblockWaitDevice(device);
+    if (device->thread) {
+        // Only a running device thread can be blocked in WaitDevice
+        device->UnblockWaitDevice(device);
+    }
 
     // YOU MUST PROTECT KEY POINTS WITH SerializePhysicalDeviceClose() WHILE THE THREAD JOINS
     SDL_UnlockMutex(device->lock);

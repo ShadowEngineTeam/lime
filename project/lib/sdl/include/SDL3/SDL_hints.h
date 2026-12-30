@@ -1135,6 +1135,8 @@ extern "C" {
  * This hint can be set anytime.
  *
  * \since This hint is available since SDL 3.2.0.
+ *
+ * \sa SDL_HINT_GAMECONTROLLER_IGNORE_DEVICES_EXCEPT
  */
 #define SDL_HINT_GAMECONTROLLER_IGNORE_DEVICES "SDL_GAMECONTROLLER_IGNORE_DEVICES"
 
@@ -1153,6 +1155,8 @@ extern "C" {
  * This hint can be set anytime.
  *
  * \since This hint is available since SDL 3.2.0.
+ *
+ * \sa SDL_HINT_GAMECONTROLLER_IGNORE_DEVICES
  */
 #define SDL_HINT_GAMECONTROLLER_IGNORE_DEVICES_EXCEPT "SDL_GAMECONTROLLER_IGNORE_DEVICES_EXCEPT"
 
@@ -1472,6 +1476,8 @@ extern "C" {
  * This hint can be set anytime.
  *
  * \since This hint is available since SDL 3.2.0.
+ *
+ * \sa SDL_HINT_JOYSTICK_ARCADESTICK_DEVICES_EXCLUDED
  */
 #define SDL_HINT_JOYSTICK_ARCADESTICK_DEVICES "SDL_JOYSTICK_ARCADESTICK_DEVICES"
 
@@ -1493,6 +1499,8 @@ extern "C" {
  * This hint can be set anytime.
  *
  * \since This hint is available since SDL 3.2.0.
+ *
+ * \sa SDL_HINT_JOYSTICK_ARCADESTICK_DEVICES
  */
 #define SDL_HINT_JOYSTICK_ARCADESTICK_DEVICES_EXCLUDED "SDL_JOYSTICK_ARCADESTICK_DEVICES_EXCLUDED"
 
@@ -1553,6 +1561,8 @@ extern "C" {
  * This hint can be set anytime.
  *
  * \since This hint is available since SDL 3.2.0.
+ *
+ * \sa SDL_HINT_JOYSTICK_BLACKLIST_DEVICES_EXCLUDED
  */
 #define SDL_HINT_JOYSTICK_BLACKLIST_DEVICES "SDL_JOYSTICK_BLACKLIST_DEVICES"
 
@@ -1574,6 +1584,8 @@ extern "C" {
  * This hint can be set anytime.
  *
  * \since This hint is available since SDL 3.2.0.
+ *
+ * \sa SDL_HINT_JOYSTICK_BLACKLIST_DEVICES
  */
 #define SDL_HINT_JOYSTICK_BLACKLIST_DEVICES_EXCLUDED "SDL_JOYSTICK_BLACKLIST_DEVICES_EXCLUDED"
 
@@ -1643,6 +1655,8 @@ extern "C" {
  * This hint can be set anytime.
  *
  * \since This hint is available since SDL 3.2.0.
+ *
+ * \sa SDL_HINT_JOYSTICK_FLIGHTSTICK_DEVICES_EXCLUDED
  */
 #define SDL_HINT_JOYSTICK_FLIGHTSTICK_DEVICES "SDL_JOYSTICK_FLIGHTSTICK_DEVICES"
 
@@ -1664,6 +1678,8 @@ extern "C" {
  * This hint can be set anytime.
  *
  * \since This hint is available since SDL 3.2.0.
+ *
+ * \sa SDL_HINT_JOYSTICK_FLIGHTSTICK_DEVICES
  */
 #define SDL_HINT_JOYSTICK_FLIGHTSTICK_DEVICES_EXCLUDED "SDL_JOYSTICK_FLIGHTSTICK_DEVICES_EXCLUDED"
 
@@ -1715,6 +1731,8 @@ extern "C" {
  * This hint can be set anytime.
  *
  * \since This hint is available since SDL 3.2.0.
+ *
+ * \sa SDL_HINT_JOYSTICK_GAMECUBE_DEVICES_EXCLUDED
  */
 #define SDL_HINT_JOYSTICK_GAMECUBE_DEVICES "SDL_JOYSTICK_GAMECUBE_DEVICES"
 
@@ -1736,6 +1754,8 @@ extern "C" {
  * This hint can be set anytime.
  *
  * \since This hint is available since SDL 3.2.0.
+ *
+ * \sa SDL_HINT_JOYSTICK_GAMECUBE_DEVICES
  */
 #define SDL_HINT_JOYSTICK_GAMECUBE_DEVICES_EXCLUDED "SDL_JOYSTICK_GAMECUBE_DEVICES_EXCLUDED"
 
@@ -2556,6 +2576,51 @@ extern "C" {
 #define SDL_HINT_JOYSTICK_MFI "SDL_JOYSTICK_MFI"
 
 /**
+ * A variable containing a list of devices that should be listed as joysticks
+ * but not gamepads.
+ *
+ * This would include things like wheel shifters and so on that might show up
+ * with USB Gamepad usage but shouldn't have a gamepad mapping.
+ *
+ * This overrides any gamepad mappings this device would normally get.
+ *
+ * The format of the string is a comma separated list of USB VID/PID pairs in
+ * hexadecimal form, e.g.
+ *
+ * `0xAAAA/0xBBBB,0xCCCC/0xDDDD`
+ *
+ * The variable can also take the form of "@file", in which case the named
+ * file will be loaded and interpreted as the value of the variable.
+ *
+ * This hint can be set anytime.
+ *
+ * \since This hint is available since SDL 3.6.0.
+ *
+ * \sa SDL_HINT_JOYSTICK_ONLY_DEVICES_EXCLUDED
+ */
+#define SDL_HINT_JOYSTICK_ONLY_DEVICES "SDL_JOYSTICK_ONLY_DEVICES"
+
+/**
+ * A variable overriding SDL_HINT_JOYSTICK_ONLY_DEVICES and the built in
+ * device list, allowing them to get gamepad mappings.
+ *
+ * The format of the string is a comma separated list of USB VID/PID pairs in
+ * hexadecimal form, e.g.
+ *
+ * `0xAAAA/0xBBBB,0xCCCC/0xDDDD`
+ *
+ * The variable can also take the form of "@file", in which case the named
+ * file will be loaded and interpreted as the value of the variable.
+ *
+ * This hint can be set anytime.
+ *
+ * \since This hint is available since SDL 3.6.0.
+ *
+ * \sa SDL_HINT_JOYSTICK_ONLY_DEVICES
+ */
+#define SDL_HINT_JOYSTICK_ONLY_DEVICES_EXCLUDED "SDL_JOYSTICK_ONLY_DEVICES_EXCLUDED"
+
+/**
  * A variable controlling whether the ROG Chakram mice should show up as
  * joysticks.
  *
@@ -2584,6 +2649,8 @@ extern "C" {
  * This hint can be set anytime.
  *
  * \since This hint is available since SDL 3.2.0.
+ *
+ * \sa SDL_HINT_JOYSTICK_THROTTLE_DEVICES_EXCLUDED
  */
 #define SDL_HINT_JOYSTICK_THROTTLE_DEVICES "SDL_JOYSTICK_THROTTLE_DEVICES"
 
@@ -2605,6 +2672,8 @@ extern "C" {
  * This hint can be set anytime.
  *
  * \since This hint is available since SDL 3.2.0.
+ *
+ * \sa SDL_HINT_JOYSTICK_THROTTLE_DEVICES
  */
 #define SDL_HINT_JOYSTICK_THROTTLE_DEVICES_EXCLUDED "SDL_JOYSTICK_THROTTLE_DEVICES_EXCLUDED"
 
@@ -2622,6 +2691,8 @@ extern "C" {
  * This hint can be set anytime.
  *
  * \since This hint is available since SDL 3.2.0.
+ *
+ * \sa SDL_HINT_JOYSTICK_WHEEL_DEVICES_EXCLUDED
  */
 #define SDL_HINT_JOYSTICK_WHEEL_DEVICES "SDL_JOYSTICK_WHEEL_DEVICES"
 
@@ -2643,6 +2714,8 @@ extern "C" {
  * This hint can be set anytime.
  *
  * \since This hint is available since SDL 3.2.0.
+ *
+ * \sa SDL_HINT_JOYSTICK_WHEEL_DEVICES
  */
 #define SDL_HINT_JOYSTICK_WHEEL_DEVICES_EXCLUDED "SDL_JOYSTICK_WHEEL_DEVICES_EXCLUDED"
 
@@ -3238,7 +3311,7 @@ extern "C" {
 #define SDL_HINT_MUTE_CONSOLE_KEYBOARD "SDL_MUTE_CONSOLE_KEYBOARD"
 
 /**
- * Tell SDL not to catch the SIGINT or SIGTERM signals on POSIX platforms.
+ * Tell SDL not to catch the SIGINT or SIGTERM signals.
  *
  * The variable can be set to the following values:
  *
@@ -3352,7 +3425,7 @@ extern "C" {
 #define SDL_HINT_OPENGL_FORCE_SRGB_FRAMEBUFFER "SDL_OPENGL_FORCE_SRGB_FRAMEBUFFER"
 
 /**
- * A variable controlling which orientations are allowed on iOS/Android.
+ * A variable controlling which orientations are allowed on mobile platforms.
  *
  * In some circumstances it is necessary to be able to explicitly control
  * which UI orientations are allowed.
@@ -3365,10 +3438,15 @@ extern "C" {
  * - "PortraitUpsideDown"
  *
  * If this hint isn't set, Android uses the orientation from the activity's
- * android:screenOrientation in the manifest, if any, and iOS uses the
- * orientations from the application's Info.plist.
+ * android:screenOrientation in the manifest, if any. Otherwise a resizable
+ * window allows all orientations, and a window that isn't resizable is
+ * landscape if it is wider than it is tall, and portrait otherwise.
  *
- * This hint should be set before SDL is initialized.
+ * On iOS the orientations are limited to those in the application's
+ * Info.plist, and "PortraitUpsideDown" is never allowed on iPhone.
+ *
+ * This hint can be set anytime, and affects existing windows. This hint
+ * should only be set on the main thread.
  *
  * \since This hint is available since SDL 3.2.0.
  */
@@ -3663,6 +3741,8 @@ extern "C" {
  * This hint should be set before SDL is initialized.
  *
  * \since This hint is available since SDL 3.2.0.
+ *
+ * \sa SDL_HINT_ROG_GAMEPAD_MICE
  */
 #define SDL_HINT_ROG_GAMEPAD_MICE_EXCLUDED "SDL_ROG_GAMEPAD_MICE_EXCLUDED"
 
@@ -4877,6 +4957,9 @@ extern "C" {
 
 /**
  * A variable controlling whether raw keyboard events are used on Windows.
+ *
+ * When raw keyboard events are enabled, Windows prevents keyboard hooks from
+ * running, so keyboard grab can't block Alt-Tab.
  *
  * The variable can be set to the following values:
  *

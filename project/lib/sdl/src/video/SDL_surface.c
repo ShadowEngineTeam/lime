@@ -1118,6 +1118,14 @@ static bool SDL_BlitSurfaceClippedScaled(SDL_Surface *src, const SDL_Rect *srcre
 {
     // We need to scale first, then blit into dst because we're clipping in the destination surface pixel coordinates
     bool result;
+
+#ifdef SDL_HAVE_RLE
+    // We're going to access the pixels directly, so make sure they're available
+    if (src->internal_flags & SDL_INTERNAL_SURFACE_RLEACCEL) {
+        SDL_UnRLESurface(src);
+    }
+#endif
+
     int saved_w = src->w;
     int saved_h = src->h;
     void *saved_pixels = src->pixels;
@@ -2516,7 +2524,14 @@ SDL_Surface *SDL_ConvertSurfaceRect(SDL_Surface *surface, const SDL_Rect *rect, 
         return NULL;
     }
 
-    return SDL_ConvertSurfaceRectAndColorspace(surface, rect, format, NULL, SDL_GetDefaultColorspaceForFormat(format), surface->props);
+    SDL_Colorspace colorspace;
+    if (SDL_ISPIXELFORMAT_FOURCC(surface->format) && SDL_ISPIXELFORMAT_FOURCC(format)) {
+        // Converting between YUV formats keeps the source colorspace
+        colorspace = surface->colorspace;
+    } else {
+        colorspace = SDL_GetDefaultColorspaceForFormat(format);
+    }
+    return SDL_ConvertSurfaceRectAndColorspace(surface, rect, format, NULL, colorspace, surface->props);
 }
 
 SDL_Surface *SDL_ConvertSurface(SDL_Surface *surface, SDL_PixelFormat format)

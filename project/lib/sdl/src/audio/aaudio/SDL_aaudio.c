@@ -190,10 +190,7 @@ static bool AAUDIO_WaitDevice(SDL_AudioDevice *device)
 
 static void AAUDIO_UnblockWaitDevice(SDL_AudioDevice *device)
 {
-    struct SDL_PrivateAudioData *hidden = device->hidden;
-    if (hidden) {
-        SDL_SignalSemaphore(hidden->semaphore);
-    }
+    SDL_SignalSemaphore(device->hidden->semaphore);
 }
 
 static bool BuildAAudioStream(SDL_AudioDevice *device);
@@ -272,6 +269,9 @@ static int AAUDIO_RecordDevice(SDL_AudioDevice *device, void *buffer, int buflen
         if (!RecoverAAudioDevice(device)) {
             return -1;  // oh well, we went down hard.
         }
+
+        // There's nothing to read after device recovery
+        return 0;
     }
 
     SDL_assert(buflen == device->buffer_size);  // If this isn't true, we need to change semaphore trigger logic and account for wrapping copies here

@@ -77,6 +77,8 @@
 #define USB_PRODUCT_8BITDO_SF30_PRO_BT                    0x6100    // B + START
 #define USB_PRODUCT_8BITDO_SN30_PRO                       0x6001    // B + START
 #define USB_PRODUCT_8BITDO_SN30_PRO_BT                    0x6101    // B + START
+#define USB_PRODUCT_8BITDO_SN30_PRO_PLUS                  0x6002    // B + START
+#define USB_PRODUCT_8BITDO_SN30_PRO_PLUS_BT               0x6102    // B + START
 #define USB_PRODUCT_8BITDO_PRO_2                          0x6003    // mode switch to D
 #define USB_PRODUCT_8BITDO_PRO_2_BT                       0x6006    // mode switch to D
 #define USB_PRODUCT_8BITDO_PRO_3                          0x6009    // mode switch to D
@@ -240,6 +242,8 @@
 #define USB_USAGEPAGE_DEVICE_CONTROLS 0x0006
 #define USB_USAGEPAGE_BUTTON          0x0009
 #define USB_USAGEPAGE_CONSUMER        0x000C
+#define USB_USAGEPAGE_POWER_DEVICE    0x0084
+#define USB_USAGEPAGE_BATTERY_SYSTEM  0x0085
 #define USB_USAGEPAGE_VENDOR_FLYDIGI  0xFFA0
 
 // USB usages for USAGE_PAGE_GENERIC_DESKTOP

@@ -93,6 +93,19 @@ static void SDLCALL Android_Video_InternalHintCallback(
     Android_JNI_SetBackButtonTrapActive(SDL_GetStringBoolean(newvalue, false));
 }
 
+static void SDLCALL Android_OrientationsHintCallback(
+    void *userdata,
+    const char *name,
+    const char *oldvalue,
+    const char *newvalue)
+{
+    SDL_Window *window = Android_Window;
+
+    if (window) {
+        Android_JNI_SetOrientation(window->w, window->h, window->flags & SDL_WINDOW_RESIZABLE, newvalue);
+    }
+}
+
 static void SDLCALL Android_DrawScaleHintChanged(void *userdata, const char *name, const char *oldValue, const char *newValue)
 {
     if (SDL_strcmp(oldValue ? oldValue : "", newValue ? newValue : "") == 0) {
@@ -223,6 +236,7 @@ bool Android_VideoInit(SDL_VideoDevice *_this)
     Android_SetScreenHDRHeadroom(Android_ScreenHDRHeadroom);
 
     SDL_AddHintCallback(SDL_HINT_ANDROID_TRAP_BACK_BUTTON, Android_Video_InternalHintCallback, 0);
+    SDL_AddHintCallback(SDL_HINT_ORIENTATIONS, Android_OrientationsHintCallback, NULL);
     SDL_AddHintCallback("SDL_ANDROID_DRAW_SCALE", Android_DrawScaleHintChanged, NULL);
     SDL_AddHintCallback(SDL_HINT_ANDROID_RENDER_SCALE, Android_DrawScaleHintChanged, NULL);
 
@@ -237,6 +251,7 @@ bool Android_VideoInit(SDL_VideoDevice *_this)
 void Android_VideoQuit(SDL_VideoDevice *_this)
 {
     SDL_RemoveHintCallback(SDL_HINT_ANDROID_TRAP_BACK_BUTTON, Android_Video_InternalHintCallback, 0);
+    SDL_RemoveHintCallback(SDL_HINT_ORIENTATIONS, Android_OrientationsHintCallback, NULL);
     Android_JNI_SetBackButtonTrapActive(false);
     SDL_RemoveHintCallback("SDL_ANDROID_DRAW_SCALE", Android_DrawScaleHintChanged, NULL);
     SDL_RemoveHintCallback(SDL_HINT_ANDROID_RENDER_SCALE, Android_DrawScaleHintChanged, NULL);

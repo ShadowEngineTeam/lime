@@ -663,7 +663,7 @@ extern SDL_DECLSPEC SDL_SystemTheme SDLCALL SDL_GetSystemTheme(void);
  *
  * \since This function is available since SDL 3.2.0.
  */
-extern SDL_DECLSPEC SDL_DisplayID * SDLCALL SDL_GetDisplays(int *count);
+SDL_NODISCARD extern SDL_DECLSPEC SDL_DisplayID * SDLCALL SDL_GetDisplays(int *count);
 
 /**
  * Return the primary display.
@@ -866,7 +866,7 @@ extern SDL_DECLSPEC float SDLCALL SDL_GetDisplayContentScale(SDL_DisplayID displ
  *
  * \sa SDL_GetDisplays
  */
-extern SDL_DECLSPEC SDL_DisplayMode ** SDLCALL SDL_GetFullscreenDisplayModes(SDL_DisplayID displayID, int *count);
+SDL_NODISCARD extern SDL_DECLSPEC SDL_DisplayMode ** SDLCALL SDL_GetFullscreenDisplayModes(SDL_DisplayID displayID, int *count);
 
 /**
  * Get the closest match to the requested display mode.
@@ -1098,7 +1098,7 @@ extern SDL_DECLSPEC const SDL_DisplayMode * SDLCALL SDL_GetWindowFullscreenMode(
  *
  * \since This function is available since SDL 3.2.0.
  */
-extern SDL_DECLSPEC void * SDLCALL SDL_GetWindowICCProfile(SDL_Window *window, size_t *size);
+SDL_NODISCARD extern SDL_DECLSPEC void * SDLCALL SDL_GetWindowICCProfile(SDL_Window *window, size_t *size);
 
 /**
  * Get the pixel format associated with the window.
@@ -1128,7 +1128,7 @@ extern SDL_DECLSPEC SDL_PixelFormat SDLCALL SDL_GetWindowPixelFormat(SDL_Window 
  *
  * \since This function is available since SDL 3.2.0.
  */
-extern SDL_DECLSPEC SDL_Window ** SDLCALL SDL_GetWindows(int *count);
+SDL_NODISCARD extern SDL_DECLSPEC SDL_Window ** SDLCALL SDL_GetWindows(int *count);
 
 /**
  * Create a window with the specified dimensions and flags.
@@ -1635,6 +1635,9 @@ extern SDL_DECLSPEC SDL_Window * SDLCALL SDL_GetWindowParent(SDL_Window *window)
  *
  * - `SDL_PROP_WINDOW_COCOA_WINDOW_POINTER`: the `(__unsafe_unretained)`
  *   NSWindow associated with the window
+ * - `SDL_PROP_WINDOW_COCOA_VIEW_POINTER`: the `(__unsafe_unretained)` NSView
+ *   that SDL uses for the window's content, valid for the lifetime of the
+ *   window. (since SDL 3.6.0)
  * - `SDL_PROP_WINDOW_COCOA_METAL_VIEW_TAG_NUMBER`: the NSInteger tag
  *   associated with metal views on the window
  *
@@ -1755,6 +1758,7 @@ extern SDL_DECLSPEC SDL_PropertiesID SDLCALL SDL_GetWindowProperties(SDL_Window 
 #define SDL_PROP_WINDOW_KMSDRM_DRM_FD_NUMBER                        "SDL.window.kmsdrm.drm_fd"
 #define SDL_PROP_WINDOW_KMSDRM_GBM_DEVICE_POINTER                   "SDL.window.kmsdrm.gbm_dev"
 #define SDL_PROP_WINDOW_COCOA_WINDOW_POINTER                        "SDL.window.cocoa.window"
+#define SDL_PROP_WINDOW_COCOA_VIEW_POINTER                          "SDL.window.cocoa.view"
 #define SDL_PROP_WINDOW_COCOA_METAL_VIEW_TAG_NUMBER                 "SDL.window.cocoa.metal_view_tag"
 #define SDL_PROP_WINDOW_QNX_WINDOW_POINTER                          "SDL.window.qnx.window"
 #define SDL_PROP_WINDOW_QNX_SURFACE_POINTER                         "SDL.window.qnx.surface"
@@ -2533,8 +2537,9 @@ extern SDL_DECLSPEC bool SDLCALL SDL_WindowHasSurface(SDL_Window *window);
  * necessary. This surface will be freed when the window is destroyed. Do not
  * free this surface.
  *
- * This surface will be invalidated if the window is resized. After resizing a
- * window this function must be called again to return a valid surface.
+ * This surface will be invalidated if the window is resized or the pixel
+ * format of the display mode changes. After that this function must be called
+ * again to return a valid surface.
  *
  * You may not combine this with 3D or the rendering API on this window.
  *
@@ -2686,6 +2691,11 @@ extern SDL_DECLSPEC bool SDLCALL SDL_DestroyWindowSurface(SDL_Window *window);
  * If the caller enables a grab while another window is currently grabbed, the
  * other window loses its grab in favor of the caller's window.
  *
+ * On Windows, when raw keyboard input is enabled with
+ * `SDL_HINT_WINDOWS_RAW_KEYBOARD`, keyboard grab blocks the Windows key and
+ * other hotkeys using RIDEV_NOHOTKEYS, but Alt+Tab and Alt+Esc are still
+ * handled by the system.
+ *
  * \param window the window for which the keyboard grab mode should be set.
  * \param grabbed this is true to grab keyboard, and false to release.
  * \returns true on success or false on failure; call SDL_GetError() for more
@@ -2769,7 +2779,7 @@ extern SDL_DECLSPEC SDL_Window * SDLCALL SDL_GetGrabbedWindow(void);
  * Confines the cursor to the specified area of a window.
  *
  * Note that this does NOT grab the cursor, it only defines the area a cursor
- * is restricted to when the window has mouse focus.
+ * is restricted to when the window has input focus.
  *
  * \param window the window that will be associated with the barrier.
  * \param rect a rectangle area in window-relative coordinates. If NULL the
@@ -3461,7 +3471,7 @@ extern SDL_DECLSPEC bool SDLCALL SDL_GL_GetAttribute(SDL_GLAttr attr, int *value
  * \sa SDL_GL_DestroyContext
  * \sa SDL_GL_MakeCurrent
  */
-extern SDL_DECLSPEC SDL_GLContext SDLCALL SDL_GL_CreateContext(SDL_Window *window);
+SDL_NODISCARD extern SDL_DECLSPEC SDL_GLContext SDLCALL SDL_GL_CreateContext(SDL_Window *window);
 
 /**
  * Set the currently-active OpenGL context.
@@ -3584,6 +3594,9 @@ extern SDL_DECLSPEC void SDLCALL SDL_EGL_SetAttributeCallbacks(SDL_EGLAttribArra
 
 /**
  * Set the swap interval for the current OpenGL context.
+ *
+ * The swap interval only affects buffer swaps, so it has no effect on
+ * single-buffered contexts (SDL_GL_DOUBLEBUFFER set to 0).
  *
  * Some systems allow specifying -1 for the interval, to enable adaptive
  * vsync. Adaptive vsync works the same as vsync, but if you've already missed

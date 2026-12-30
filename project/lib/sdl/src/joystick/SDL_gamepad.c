@@ -1369,6 +1369,8 @@ static GamepadMapping_t *SDL_CreateMappingForHIDAPIGamepad(SDL_GUID guid)
     } else if (vendor == USB_VENDOR_8BITDO &&
                (product == USB_PRODUCT_8BITDO_SN30_PRO ||
                 product == USB_PRODUCT_8BITDO_SN30_PRO_BT ||
+                product == USB_PRODUCT_8BITDO_SN30_PRO_PLUS ||
+                product == USB_PRODUCT_8BITDO_SN30_PRO_PLUS_BT ||
                 product == USB_PRODUCT_8BITDO_PRO_2 ||
                 product == USB_PRODUCT_8BITDO_PRO_2_BT ||
                 product == USB_PRODUCT_8BITDO_ULTIMATE2_BT ||
@@ -2615,6 +2617,13 @@ static GamepadMapping_t *SDL_PrivateGetGamepadMapping(SDL_JoystickID instance_id
 
     name = SDL_GetJoystickNameForID(instance_id);
     guid = SDL_GetJoystickGUIDForID(instance_id);
+
+    Uint16 vendor, product;
+    SDL_GetJoystickGUIDInfo(guid, &vendor, &product, NULL, NULL);
+    if (SDL_IsJoystickOnlyDevice(vendor, product)) {
+        return NULL;
+    }
+
     mapping = SDL_PrivateGetGamepadMappingForNameAndGUID(name, guid);
     if (!mapping && create_mapping) {
         SDL_GamepadMapping raw_map;

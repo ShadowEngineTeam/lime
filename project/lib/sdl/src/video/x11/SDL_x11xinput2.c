@@ -56,6 +56,7 @@ static Atom xinput2_rel_x_atom;
 static Atom xinput2_rel_y_atom;
 static Atom xinput2_abs_x_atom;
 static Atom xinput2_abs_y_atom;
+static Atom xinput2_natural_scroll_atom;
 
 // Pointer button remapping table
 static unsigned char *xinput2_pointer_button_map;
@@ -93,6 +94,7 @@ typedef struct
 typedef struct SDL_XInput2DeviceInfo
 {
     int device_id;
+    SDL_MouseWheelDirection wheel_direction;
     SDL_XInput2RelativeDevice relative;
 #ifdef SDL_VIDEO_DRIVER_X11_XINPUT2_SUPPORTS_SCROLLINFO
     SDL_XInput2ScrollableDevice scroll;
@@ -176,7 +178,7 @@ static SDL_Window *xinput2_get_sdlwindow(SDL_VideoData *videodata, Window window
 #endif // SDL_VIDEO_DRIVER_X11_XINPUT2
 
 #ifdef SDL_VIDEO_DRIVER_X11_XINPUT2_SUPPORTS_SCROLLINFO
-static void xinput2_parse_scrollable_valuators(SDL_XInput2ScrollableDevice *scroll_dev, const XIDeviceEvent *xev)
+static void xinput2_parse_scrollable_valuators(SDL_XInput2ScrollableDevice *scroll_dev, SDL_MouseWheelDirection direction, const XIDeviceEvent *xev)
 {
     int values_i = 0;
     for (int j = 0; j < xev->valuators.mask_len * 8; ++j) {
@@ -205,7 +207,7 @@ static void xinput2_parse_scrollable_valuators(SDL_XInput2ScrollableDevice *scro
                     const double y = info->scroll_type == XIScrollTypeVertical ? delta : 0;
 
                     SDL_Mouse *mouse = SDL_GetMouse();
-                    SDL_SendMouseWheel(xev->time, mouse->focus, (SDL_MouseID)xev->sourceid, (float)-x, (float)y, SDL_MOUSEWHEEL_NORMAL);
+                    SDL_SendMouseWheel(X11_GetEventTimestamp(xev->time), mouse->focus, (SDL_MouseID)xev->sourceid, (float)-x, (float)y, direction);
 
                     // A stop, or "lift-off" event is triggered by all active axes going to 0.
                     bool send_stop = false;
@@ -230,7 +232,7 @@ static void xinput2_parse_scrollable_valuators(SDL_XInput2ScrollableDevice *scro
                     }
 
                     if (send_stop) {
-                        SDL_SendMouseWheelStop(xev->time, mouse->focus, (SDL_MouseID)xev->sourceid, SDL_MOUSEWHEEL_NORMAL);
+                        SDL_SendMouseWheelStop(X11_GetEventTimestamp(xev->time), mouse->focus, (SDL_MouseID)xev->sourceid, direction);
                     }
                 }
                 info->prev_value = current_val;
@@ -317,6 +319,9 @@ bool X11_InitXinput2(SDL_VideoDevice *_this)
     xinput2_rel_y_atom = X11_XInternAtom(data->display, "Rel Y", False);
     xinput2_abs_x_atom = X11_XInternAtom(data->display, "Abs X", False);
     xinput2_abs_y_atom = X11_XInternAtom(data->display, "Abs Y", False);
+
+    // Set per device by the xf86-input-libinput driver
+    xinput2_natural_scroll_atom = X11_XInternAtom(data->display, "libinput Natural Scrolling Enabled", False);
 
     // Enable raw motion events for this display
     SDL_zero(eventmask);
@@ -442,12 +447,46 @@ static void xinput2_remove_device_info(const int device_id)
     }
 }
 
-static void xinput2_reset_device_valuators(void)
+#ifdef SDL_VIDEO_DRIVER_X11_XINPUT2_SUPPORTS_SCROLLINFO
+// Get the initial value of scroll valuators so we can calculate relative values
+static void xinput2_init_scroll_valuators(SDL_XInput2ScrollableDevice *scroll_dev, XIAnyClassInfo **classes, int num_classes)
+{
+    for (int i = 0; i < scroll_dev->scroll_info_count; ++i) {
+        SDL_XInput2ScrollInfo *info = &scroll_dev->scroll_info[i];
+
+        info->prev_value_valid = false;
+        for (int j = 0; j < num_classes; ++j) {
+            if (classes[j]->type == XIValuatorClass) {
+                const XIValuatorClassInfo *v = (const XIValuatorClassInfo *)classes[j];
+                if (v->number == info->number) {
+                    info->prev_value = v->value;
+                    info->prev_value_valid = true;
+                    break;
+                }
+            }
+        }
+    }
+}
+#endif
+
+static void xinput2_reset_device_valuators(SDL_VideoData *videodata)
 {
     for (SDL_XInput2DeviceInfo *devinfo = xinput2_device_info; devinfo; devinfo = devinfo->next) {
 #ifdef SDL_VIDEO_DRIVER_X11_XINPUT2_SUPPORTS_SCROLLINFO
-        for (int i = 0; i < devinfo->scroll.scroll_info_count; ++i) {
-            devinfo->scroll.scroll_info[i].prev_value_valid = false;
+        if (devinfo->scroll.scroll_info_count > 0) {
+            // Scroll events may have gone to other windows, so re-read the current valuator values
+            for (int i = 0; i < devinfo->scroll.scroll_info_count; ++i) {
+                devinfo->scroll.scroll_info[i].prev_value_valid = false;
+            }
+
+            XErrorHandler prev_handler = X11_Xinput2SetBadDeviceHandler();
+            int num_devices;
+            XIDeviceInfo *xidevinfo = X11_XIQueryDevice(videodata->display, devinfo->device_id, &num_devices);
+            X11_XSetErrorHandler(prev_handler);
+            if (xidevinfo) {
+                xinput2_init_scroll_valuators(&devinfo->scroll, xidevinfo->classes, xidevinfo->num_classes);
+                X11_XIFreeDeviceInfo(xidevinfo);
+            }
         }
 #endif
         devinfo->relative.prev_coord_valid[0] = false;
@@ -536,6 +575,39 @@ static void xinput2_update_device_info(SDL_XInput2DeviceInfo *devinfo, XIAnyClas
         }
 #endif // SDL_VIDEO_DRIVER_X11_XINPUT2_SUPPORTS_SCROLLINFO
     }
+
+#ifdef SDL_VIDEO_DRIVER_X11_XINPUT2_SUPPORTS_SCROLLINFO
+    xinput2_init_scroll_valuators(&devinfo->scroll, classes, num_classes);
+#endif
+}
+
+static SDL_MouseWheelDirection xinput2_query_wheel_direction(SDL_VideoData *videodata, const int device_id)
+{
+    SDL_MouseWheelDirection direction = SDL_MOUSEWHEEL_NORMAL;
+    Atom type_return;
+    int format_return;
+    unsigned long num_items_return;
+    unsigned long bytes_after_return;
+    unsigned char *data = NULL;
+
+    if (xinput2_natural_scroll_atom == None) {
+        return direction;
+    }
+
+    XErrorHandler prev_handler = X11_Xinput2SetBadDeviceHandler();
+    if (X11_XIGetProperty(videodata->display, device_id, xinput2_natural_scroll_atom, 0, 1, False,
+                          XA_INTEGER, &type_return, &format_return, &num_items_return,
+                          &bytes_after_return, &data) == Success) {
+        if (data && type_return == XA_INTEGER && format_return == 8 && num_items_return >= 1 && data[0]) {
+            direction = SDL_MOUSEWHEEL_FLIPPED;
+        }
+        if (data) {
+            X11_XFree(data);
+        }
+    }
+    X11_XSetErrorHandler(prev_handler);
+
+    return direction;
 }
 
 static SDL_XInput2DeviceInfo *xinput2_get_cached_device_info(const int device_id)
@@ -587,12 +659,26 @@ static SDL_XInput2DeviceInfo *xinput2_get_device_info(SDL_VideoData *videodata, 
     X11_XIFreeDeviceInfo(xidevinfo);
 
     devinfo->device_id = device_id;
+    devinfo->wheel_direction = xinput2_query_wheel_direction(videodata, device_id);
     devinfo->next = xinput2_device_info;
     xinput2_device_info = devinfo;
 
     return devinfo;
 }
 #endif
+
+SDL_MouseWheelDirection X11_Xinput2GetWheelDirection(SDL_VideoDevice *_this, SDL_MouseID mouseID)
+{
+#ifdef SDL_VIDEO_DRIVER_X11_XINPUT2
+    if (X11_Xinput2IsInitialized() && mouseID != SDL_GLOBAL_MOUSE_ID) {
+        SDL_XInput2DeviceInfo *devinfo = xinput2_get_device_info(_this->internal, (int)mouseID);
+        if (devinfo) {
+            return devinfo->wheel_direction;
+        }
+    }
+#endif
+    return SDL_MOUSEWHEEL_NORMAL;
+}
 
 void X11_HandleXinput2Event(SDL_VideoDevice *_this, XGenericEventCookie *cookie)
 {
@@ -637,6 +723,13 @@ void X11_HandleXinput2Event(SDL_VideoDevice *_this, XGenericEventCookie *cookie)
     case XI_PropertyEvent:
     {
         const XIPropertyEvent *proev = (const XIPropertyEvent *)cookie->data;
+        if (proev->property == xinput2_natural_scroll_atom) {
+            SDL_XInput2DeviceInfo *devinfo = xinput2_get_cached_device_info(proev->deviceid);
+            if (devinfo) {
+                devinfo->wheel_direction = xinput2_query_wheel_direction(videodata, proev->deviceid);
+            }
+        }
+
         // Handle pen proximity enter/leave
         if (proev->what == XIPropertyModified && proev->property == videodata->atoms.pen_atom_wacom_serial_ids) {
             const XIDeviceEvent *xev = (const XIDeviceEvent *)cookie->data;
@@ -783,7 +876,7 @@ void X11_HandleXinput2Event(SDL_VideoDevice *_this, XGenericEventCookie *cookie)
 
     case XI_Enter:
     {
-        xinput2_reset_device_valuators();
+        xinput2_reset_device_valuators(videodata);
     } break;
 
     /* Register to receive XI_Motion (which deactivates MotionNotify), so that we can distinguish
@@ -823,7 +916,7 @@ void X11_HandleXinput2Event(SDL_VideoDevice *_this, XGenericEventCookie *cookie)
             if (xev->deviceid == xev->sourceid) {
                 SDL_XInput2DeviceInfo *devinfo = xinput2_get_device_info(videodata, xev->deviceid);
                 if (devinfo) {
-                    xinput2_parse_scrollable_valuators(&devinfo->scroll, xev);
+                    xinput2_parse_scrollable_valuators(&devinfo->scroll, devinfo->wheel_direction, xev);
                 }
             }
 #endif

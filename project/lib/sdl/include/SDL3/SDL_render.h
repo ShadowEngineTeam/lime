@@ -1442,7 +1442,9 @@ extern SDL_DECLSPEC bool SDLCALL SDL_GetTextureScaleMode(SDL_Texture *texture, S
  * Update the given texture rectangle with new pixel data.
  *
  * The pixel data must be in the pixel format of the texture, which can be
- * queried using the SDL_PROP_TEXTURE_FORMAT_NUMBER property.
+ * queried using the SDL_PROP_TEXTURE_FORMAT_NUMBER property. The pixels
+ * pointer and pitch must be aligned for the pixel format, see SDL_Surface for
+ * details.
  *
  * This is a fairly slow function, intended for use with static textures that
  * do not change often.
@@ -2893,7 +2895,7 @@ extern SDL_DECLSPEC bool SDLCALL SDL_GetRenderTextureAddressMode(SDL_Renderer *r
  *
  * \since This function is available since SDL 3.2.0.
  */
-extern SDL_DECLSPEC SDL_Surface * SDLCALL SDL_RenderReadPixels(SDL_Renderer *renderer, const SDL_Rect *rect);
+SDL_NODISCARD extern SDL_DECLSPEC SDL_Surface * SDLCALL SDL_RenderReadPixels(SDL_Renderer *renderer, const SDL_Rect *rect);
 
 /**
  * Update the screen with any rendering performed since the previous call.
@@ -3348,7 +3350,7 @@ typedef struct SDL_GPURenderState SDL_GPURenderState;
  * \sa SDL_SetGPURenderState
  * \sa SDL_DestroyGPURenderState
  */
-extern SDL_DECLSPEC SDL_GPURenderState * SDLCALL SDL_CreateGPURenderState(SDL_Renderer *renderer, const SDL_GPURenderStateCreateInfo *createinfo);
+SDL_NODISCARD extern SDL_DECLSPEC SDL_GPURenderState * SDLCALL SDL_CreateGPURenderState(SDL_Renderer *renderer, const SDL_GPURenderStateCreateInfo *createinfo);
 
 /**
  * Set sampler bindings variables in a custom GPU render state.
