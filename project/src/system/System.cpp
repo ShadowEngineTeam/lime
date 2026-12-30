@@ -139,7 +139,7 @@ namespace lime
 
 	value System::GetPlatformName()
 	{
-		return alloc_null();
+		return alloc_string(SDL_GetPlatform());
 	}
 
 	value System::GetPlatformVersion()
