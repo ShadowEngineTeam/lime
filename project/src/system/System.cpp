@@ -128,6 +128,11 @@ namespace lime
 #endif
 	}
 
+	int System::GetDeviceFormFactor()
+	{
+		return (int)SDL_GetDeviceFormFactor();
+	}
+
 	value System::GetPlatformLabel()
 	{
 #ifdef HX_WINDOWS
