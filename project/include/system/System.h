@@ -26,6 +26,7 @@ namespace lime
 		static bool IsChromebook();
 		static bool IsDeXMode();
 		static bool IsGooglePlayOnPC();
+		static bool IsUbuntuTouch();
 		static value GetPlatformLabel();
 		static value GetPlatformName();
 		static value GetPlatformVersion();

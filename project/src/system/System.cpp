@@ -160,6 +160,15 @@ namespace lime
 #endif
 	}
 
+	bool System::IsUbuntuTouch()
+	{
+#ifdef HX_LINUX
+		return SDL_IsUbuntuTouch();
+#else
+		return false;
+#endif
+	}
+
 	value System::GetPlatformLabel()
 	{
 #ifdef HX_WINDOWS
