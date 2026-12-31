@@ -38,6 +38,7 @@
 	<set name="LIBSUFFIX" value="${HX_TARGET_SUFFIX}" if="HX_TARGET_SUFFIX" />
 	<set name="LIBSUFFIX" value="" if="emscripten" unless="LIBSUFFIX" />
 	<set name="LIBSUFFIX" value="${LIBEXTRA}" unless="LIBSUFFIX" />
+	<set name="HXCPP_WASM_SCALAR" value="1" if="emscripten" unless="HXCPP_WASM_SIMD" />
 	<set name="NATIVE_TOOLKIT_PATH" value="lib" unless="NATIVE_TOOLKIT_PATH" />
 
 	<files id="lime">

@@ -2,6 +2,9 @@
 
 	<include name="${HXCPP}/build-tool/BuildCommon.xml" />
 
+	<set name="SIMD" value="" />
+	<set name="SIMD" value="-simd" if="HXCPP_WASM_SIMD" />
+
 	<files id="main">
 
 		<compilerflag value="-DLIME_WASMFS" if="HXCPP_WASM_PTHREADS" />
@@ -9,12 +12,13 @@
 
 	</files>
 
-	<target id="main" output="::APP_FILE::${DBG}" tool="linker" toolid="exe">
+	<target id="main" output="::APP_FILE::${SIMD}${DBG}" tool="linker" toolid="exe">
 
 		<files id="main" />
 		::foreach ndlls::
-		<lib name="::path::" />::end::
-		<lib name="libApplicationMain${DBG}${LIBEXT}" />
+		<lib name="::path::" unless="HXCPP_WASM_SIMD" />
+		<lib name="::simdPath::" if="HXCPP_WASM_SIMD" />::end::
+		<lib name="libApplicationMain${DBG}${SIMD}${LIBEXT}" />
 
 		<flag value="-sFETCH=1" />
 		<flag value="-sFORCE_FILESYSTEM=1" />
