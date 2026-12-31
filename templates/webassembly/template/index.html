@@ -866,6 +866,12 @@
 		// The build puts the size of the .wasm here. A server that compresses it, as GitHub Pages does, only tells the compressed size
 		var wasmSize = 0;
 
+		// Firefox stops a service worker after 30 seconds without an event, with the downloads that go through it
+		setInterval (function ()
+		{
+			if (navigator.serviceWorker && navigator.serviceWorker.controller) navigator.serviceWorker.controller.postMessage ("keep alive");
+		}, 10000);
+
 		Module.instantiateWasm = function (imports, onInstance)
 		{
 			var url = "./::APP_FILE::.wasm";
@@ -990,6 +996,7 @@
 		function unsupported (message)
 		{
 			Module.canvas.remove ();
+			loadingBox.remove ();
 			container.textContent = message;
 		}
 

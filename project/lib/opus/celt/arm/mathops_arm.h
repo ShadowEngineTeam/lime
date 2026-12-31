@@ -33,6 +33,8 @@
 
 # if !defined(DISABLE_FLOAT_API) && defined(OPUS_ARM_MAY_HAVE_NEON_INTR)
 
+/* Files built without NEON include this too, and Clang rejects arm_neon.h in them */
+#  if defined(__ARM_NEON) || defined(__aarch64__)
 #include <arm_neon.h>
 
 static inline int32x4_t vroundf(float32x4_t x)
@@ -69,6 +71,7 @@ static inline float vmaxvf(float32x4_t a)
     return x > y ? x : y;
 #endif
 }
+#  endif
 
 void celt_float2int16_neon(const float * OPUS_RESTRICT in, short * OPUS_RESTRICT out, int cnt);
 #  if defined(OPUS_HAVE_RTCD) && \

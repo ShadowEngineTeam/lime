@@ -1,4 +1,5 @@
 self.addEventListener ("install", function () { self.skipWaiting (); });
+self.addEventListener ("message", function () {}); // The page keeps this alive with these
 self.addEventListener ("activate", function (event) { event.waitUntil (self.clients.claim ()); });
 
 // Downloaded files are kept here between visits. They are checked with the server each time (If-None-Match),
