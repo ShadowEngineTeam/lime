@@ -8,7 +8,7 @@
 
 #if BIMG_CONFIG_DECODE_ASTC
 #include <astcenc.h>
-#include "astc_sse42.h"
+#include "astc_simd.h"
 #endif
 
 #include <bx/debug.h>
@@ -20,13 +20,13 @@ namespace bimg
 
 	static astcenc_error astcDecode(uint32_t _blockWidth, uint32_t _blockHeight, const void* _src, size_t _size, void* _dst, uint32_t _width, uint32_t _height)
 	{
-#	if BIMG_ASTC_SSE42
-		static const bool s_sse42 = astcSse42Supported();
-		if (s_sse42)
+#	if BIMG_ASTC_SIMD
+		static const bool s_simd = astcSimdSupported();
+		if (s_simd)
 		{
-			return astcenc_error(astcDecodeSse42(_blockWidth, _blockHeight, _src, _size, _dst, _width, _height) );
+			return astcenc_error(astcDecodeSimd(_blockWidth, _blockHeight, _src, _size, _dst, _width, _height) );
 		}
-#	endif // BIMG_ASTC_SSE42
+#	endif // BIMG_ASTC_SIMD
 
 		return astcDecodeImpl(_blockWidth, _blockHeight, _src, _size, _dst, _width, _height);
 	}

@@ -6,8 +6,9 @@ Local changes on top of that commit (keep them when re-vendoring):
   _mm_popcnt_u32 with MSVC.
 - 3rdparty/astc-encoder/source/astcenc_vecmathlib_avx2_8.h: the 8-byte load uses _mm_loadl_epi64,
   so it builds for 32-bit x86 with AVX2 (MSVC -arch:AVX2).
-- src/astc_sse42.h, src/astc_sse42.cpp, src/astc_decode.inl (new) and src/image.cpp: the ASTC decoder is built a second
-  time for SSE4.2 (20 to 30% faster), and image.cpp picks it at run time if the CPU has that. AVX2 was not faster.
+- src/astc_simd.h, src/astc_simd.cpp, src/astc_neon32.inl, src/astc_decode.inl (new) and src/image.cpp: the ASTC decoder
+  is built a second time for SSE4.2 (20 to 30% faster), or for NEON on 32-bit ARM, and image.cpp picks it at run time if
+  the CPU has that. AVX2 was not faster. astc_neon32.inl has the ARM64 intrinsics that 32-bit NEON lacks.
 
 Vendored whole. bimg-files.xml only builds what bgfx needs: it parses DDS/KTX/PVR containers and decodes their
 formats (src/image.cpp), so the image loading and encoding API (src/image_decode.cpp, src/image_encode.cpp, ...)

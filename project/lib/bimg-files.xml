@@ -62,7 +62,8 @@
 
 		<section>
 
-			<file name="${NATIVE_TOOLKIT_PATH}/bimg/src/astc_sse42.cpp" />
+			<file name="${NATIVE_TOOLKIT_PATH}/bimg/src/astc_simd.cpp" tag="neon" if="android" />
+			<file name="${NATIVE_TOOLKIT_PATH}/bimg/src/astc_simd.cpp" unless="android" />
 			<file name="${NATIVE_TOOLKIT_PATH}/bimg/src/image.cpp" />
 			<file name="${NATIVE_TOOLKIT_PATH}/bimg/src/image_encode_wic.cpp" />
 
