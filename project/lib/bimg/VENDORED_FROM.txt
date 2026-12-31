@@ -2,7 +2,8 @@
 
 Local changes on top of that commit (keep them when re-vendoring):
 - 3rdparty/astc-encoder/source/astcenc_vecmathlib_sse_4.h: popcount uses __builtin_popcountll on
-  32-bit x86, where _mm_popcnt_u64 does not exist (the build failed with -m32 -march=haswell).
+  32-bit x86, where _mm_popcnt_u64 does not exist (the build failed with -m32 -march=haswell), and two
+  _mm_popcnt_u32 with MSVC.
 - 3rdparty/astc-encoder/source/astcenc_vecmathlib_avx2_8.h: the 8-byte load uses _mm_loadl_epi64,
   so it builds for 32-bit x86 with AVX2 (MSVC -arch:AVX2).
 - src/astc_sse42.h, src/astc_sse42.cpp, src/astc_decode.inl (new) and src/image.cpp: the ASTC decoder is built a second

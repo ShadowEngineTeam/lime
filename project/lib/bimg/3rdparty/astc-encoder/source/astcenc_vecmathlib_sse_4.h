@@ -1310,6 +1310,8 @@ ASTCENC_SIMD_INLINE int popcount(uint64_t v)
 #if defined(__MINGW32__) || defined(__i386__)
 	// _mm_popcnt_u64 only exists on x86-64
 	return static_cast<int>(__builtin_popcountll(v));
+#elif defined(_M_IX86)
+	return static_cast<int>(_mm_popcnt_u32(static_cast<uint32_t>(v)) + _mm_popcnt_u32(static_cast<uint32_t>(v >> 32)));
 #else
 	return static_cast<int>(_mm_popcnt_u64(v));
 #endif // defined(__MINGW32__) || defined(__i386__)

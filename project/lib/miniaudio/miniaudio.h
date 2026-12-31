@@ -99546,7 +99546,8 @@ MA_API ma_bool32 ma_dr_wav_fourcc_equal(const ma_uint8* a, const char* b)
             #if defined(__SSE2__) && !defined(MA_DR_FLAC_NO_SSE2)
                 #define MA_DR_FLAC_SUPPORT_SSE2
             #endif
-            #if defined(__SSE4_1__) && !defined(MA_DR_FLAC_NO_SSE41)
+            /* Compiled with MA_DR_FLAC_TARGET_SSE41, and used if the CPU has it. */
+            #if defined(__SSE2__) && !defined(MA_DR_FLAC_NO_SSE41)
                 #define MA_DR_FLAC_SUPPORT_SSE41
             #endif
         #endif
@@ -99560,6 +99561,11 @@ MA_API ma_bool32 ma_dr_wav_fourcc_equal(const ma_uint8* a, const char* b)
         #endif
         #if defined(MA_DR_FLAC_SUPPORT_SSE41)
             #include <smmintrin.h>
+            #if defined(__GNUC__) || defined(__clang__)
+                #define MA_DR_FLAC_TARGET_SSE41 __attribute__((target("sse4.1")))
+            #else
+                #define MA_DR_FLAC_TARGET_SSE41
+            #endif
         #elif defined(MA_DR_FLAC_SUPPORT_SSE2)
             #include <emmintrin.h>
         #endif
@@ -101462,7 +101468,7 @@ static MA_INLINE __m128i ma_dr_flac__mm_srai_epi64(__m128i x, int count)
     hi = _mm_and_si128(hi, _mm_set_epi32(0xFFFFFFFF, 0, 0xFFFFFFFF, 0));
     return _mm_or_si128(lo, hi);
 }
-static ma_bool32 ma_dr_flac__decode_samples_with_residual__rice__sse41_32(ma_dr_flac_bs* bs, ma_uint32 count, ma_uint8 riceParam, ma_uint32 order, ma_int32 shift, const ma_int32* coefficients, ma_int32* pSamplesOut)
+static MA_DR_FLAC_TARGET_SSE41 ma_bool32 ma_dr_flac__decode_samples_with_residual__rice__sse41_32(ma_dr_flac_bs* bs, ma_uint32 count, ma_uint8 riceParam, ma_uint32 order, ma_int32 shift, const ma_int32* coefficients, ma_int32* pSamplesOut)
 {
     int i;
     ma_uint32 riceParamMask;
@@ -101618,7 +101624,7 @@ static ma_bool32 ma_dr_flac__decode_samples_with_residual__rice__sse41_32(ma_dr_
     }
     return MA_TRUE;
 }
-static ma_bool32 ma_dr_flac__decode_samples_with_residual__rice__sse41_64(ma_dr_flac_bs* bs, ma_uint32 count, ma_uint8 riceParam, ma_uint32 order, ma_int32 shift, const ma_int32* coefficients, ma_int32* pSamplesOut)
+static MA_DR_FLAC_TARGET_SSE41 ma_bool32 ma_dr_flac__decode_samples_with_residual__rice__sse41_64(ma_dr_flac_bs* bs, ma_uint32 count, ma_uint8 riceParam, ma_uint32 order, ma_int32 shift, const ma_int32* coefficients, ma_int32* pSamplesOut)
 {
     int i;
     ma_uint32 riceParamMask;

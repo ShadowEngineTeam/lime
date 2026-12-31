@@ -94,6 +94,11 @@
 		<compilerflag value="-I${NATIVE_TOOLKIT_PATH}/sdl_image/external/libwebp" />
 		<compilerflag value="-I${NATIVE_TOOLKIT_PATH}/sdl_image/external/libwebp/src" />
 
+		<!-- What the tagged files are compiled for, libwebp checks at run time if the CPU has it -->
+		<compilerflag value="-DWEBP_HAVE_SSE41" unless="HXCPP_ARM64 || HXCPP_ARMV7 || iphone || emscripten" />
+		<compilerflag value="-DWEBP_HAVE_NEON" if="HXCPP_ARMV7" />
+		<compilerflag value="-DWEBP_HAVE_NEON_RTCD" if="HXCPP_ARMV7" />
+
 		<section>
 			<section>
 
@@ -120,13 +125,13 @@
 			<section>
 
 				<file name="${NATIVE_TOOLKIT_PATH}/sdl_image/external/libwebp/src/dsp/alpha_processing_mips_dsp_r2.c" />
-				<file name="${NATIVE_TOOLKIT_PATH}/sdl_image/external/libwebp/src/dsp/alpha_processing_neon.c" />
+				<file name="${NATIVE_TOOLKIT_PATH}/sdl_image/external/libwebp/src/dsp/alpha_processing_neon.c" tag="neon" />
 				<file name="${NATIVE_TOOLKIT_PATH}/sdl_image/external/libwebp/src/dsp/alpha_processing_sse2.c" />
-				<file name="${NATIVE_TOOLKIT_PATH}/sdl_image/external/libwebp/src/dsp/alpha_processing_sse41.c" />
+				<file name="${NATIVE_TOOLKIT_PATH}/sdl_image/external/libwebp/src/dsp/alpha_processing_sse41.c" tag="sse41" unless="HXCPP_ARM64 || HXCPP_ARMV7 || iphone || emscripten" />
 				<file name="${NATIVE_TOOLKIT_PATH}/sdl_image/external/libwebp/src/dsp/alpha_processing.c" />
 				<file name="${NATIVE_TOOLKIT_PATH}/sdl_image/external/libwebp/src/dsp/cost_mips_dsp_r2.c" />
 				<file name="${NATIVE_TOOLKIT_PATH}/sdl_image/external/libwebp/src/dsp/cost_mips32.c" />
-				<file name="${NATIVE_TOOLKIT_PATH}/sdl_image/external/libwebp/src/dsp/cost_neon.c" />
+				<file name="${NATIVE_TOOLKIT_PATH}/sdl_image/external/libwebp/src/dsp/cost_neon.c" tag="neon" />
 				<file name="${NATIVE_TOOLKIT_PATH}/sdl_image/external/libwebp/src/dsp/cost_sse2.c" />
 				<file name="${NATIVE_TOOLKIT_PATH}/sdl_image/external/libwebp/src/dsp/cost.c" />
 				<file name="${NATIVE_TOOLKIT_PATH}/sdl_image/external/libwebp/src/dsp/cpu.c" />
@@ -134,54 +139,54 @@
 				<file name="${NATIVE_TOOLKIT_PATH}/sdl_image/external/libwebp/src/dsp/dec_mips_dsp_r2.c" />
 				<file name="${NATIVE_TOOLKIT_PATH}/sdl_image/external/libwebp/src/dsp/dec_mips32.c" />
 				<file name="${NATIVE_TOOLKIT_PATH}/sdl_image/external/libwebp/src/dsp/dec_msa.c" />
-				<file name="${NATIVE_TOOLKIT_PATH}/sdl_image/external/libwebp/src/dsp/dec_neon.c" />
+				<file name="${NATIVE_TOOLKIT_PATH}/sdl_image/external/libwebp/src/dsp/dec_neon.c" tag="neon" />
 				<file name="${NATIVE_TOOLKIT_PATH}/sdl_image/external/libwebp/src/dsp/dec_sse2.c" />
-				<file name="${NATIVE_TOOLKIT_PATH}/sdl_image/external/libwebp/src/dsp/dec_sse41.c" />
+				<file name="${NATIVE_TOOLKIT_PATH}/sdl_image/external/libwebp/src/dsp/dec_sse41.c" tag="sse41" unless="HXCPP_ARM64 || HXCPP_ARMV7 || iphone || emscripten" />
 				<file name="${NATIVE_TOOLKIT_PATH}/sdl_image/external/libwebp/src/dsp/dec.c" />
 				<file name="${NATIVE_TOOLKIT_PATH}/sdl_image/external/libwebp/src/dsp/enc_mips_dsp_r2.c" />
 				<file name="${NATIVE_TOOLKIT_PATH}/sdl_image/external/libwebp/src/dsp/enc_mips32.c" />
 				<file name="${NATIVE_TOOLKIT_PATH}/sdl_image/external/libwebp/src/dsp/enc_msa.c" />
-				<file name="${NATIVE_TOOLKIT_PATH}/sdl_image/external/libwebp/src/dsp/enc_neon.c" />
+				<file name="${NATIVE_TOOLKIT_PATH}/sdl_image/external/libwebp/src/dsp/enc_neon.c" tag="neon" />
 				<file name="${NATIVE_TOOLKIT_PATH}/sdl_image/external/libwebp/src/dsp/enc_sse2.c" />
-				<file name="${NATIVE_TOOLKIT_PATH}/sdl_image/external/libwebp/src/dsp/enc_sse41.c" />
+				<file name="${NATIVE_TOOLKIT_PATH}/sdl_image/external/libwebp/src/dsp/enc_sse41.c" tag="sse41" unless="HXCPP_ARM64 || HXCPP_ARMV7 || iphone || emscripten" />
 				<file name="${NATIVE_TOOLKIT_PATH}/sdl_image/external/libwebp/src/dsp/enc.c" />
 				<file name="${NATIVE_TOOLKIT_PATH}/sdl_image/external/libwebp/src/dsp/filters_mips_dsp_r2.c" />
 				<file name="${NATIVE_TOOLKIT_PATH}/sdl_image/external/libwebp/src/dsp/filters_msa.c" />
-				<file name="${NATIVE_TOOLKIT_PATH}/sdl_image/external/libwebp/src/dsp/filters_neon.c" />
+				<file name="${NATIVE_TOOLKIT_PATH}/sdl_image/external/libwebp/src/dsp/filters_neon.c" tag="neon" />
 				<file name="${NATIVE_TOOLKIT_PATH}/sdl_image/external/libwebp/src/dsp/filters_sse2.c" />
 				<file name="${NATIVE_TOOLKIT_PATH}/sdl_image/external/libwebp/src/dsp/filters.c" />
 				<file name="${NATIVE_TOOLKIT_PATH}/sdl_image/external/libwebp/src/dsp/lossless_enc_mips_dsp_r2.c" />
 				<file name="${NATIVE_TOOLKIT_PATH}/sdl_image/external/libwebp/src/dsp/lossless_enc_mips32.c" />
 				<file name="${NATIVE_TOOLKIT_PATH}/sdl_image/external/libwebp/src/dsp/lossless_enc_msa.c" />
-				<file name="${NATIVE_TOOLKIT_PATH}/sdl_image/external/libwebp/src/dsp/lossless_enc_neon.c" />
+				<file name="${NATIVE_TOOLKIT_PATH}/sdl_image/external/libwebp/src/dsp/lossless_enc_neon.c" tag="neon" />
 				<file name="${NATIVE_TOOLKIT_PATH}/sdl_image/external/libwebp/src/dsp/lossless_enc_sse2.c" />
-				<file name="${NATIVE_TOOLKIT_PATH}/sdl_image/external/libwebp/src/dsp/lossless_enc_sse41.c" />
+				<file name="${NATIVE_TOOLKIT_PATH}/sdl_image/external/libwebp/src/dsp/lossless_enc_sse41.c" tag="sse41" unless="HXCPP_ARM64 || HXCPP_ARMV7 || iphone || emscripten" />
 				<file name="${NATIVE_TOOLKIT_PATH}/sdl_image/external/libwebp/src/dsp/lossless_enc.c" />
 				<file name="${NATIVE_TOOLKIT_PATH}/sdl_image/external/libwebp/src/dsp/lossless_mips_dsp_r2.c" />
 				<file name="${NATIVE_TOOLKIT_PATH}/sdl_image/external/libwebp/src/dsp/lossless_msa.c" />
-				<file name="${NATIVE_TOOLKIT_PATH}/sdl_image/external/libwebp/src/dsp/lossless_neon.c" />
+				<file name="${NATIVE_TOOLKIT_PATH}/sdl_image/external/libwebp/src/dsp/lossless_neon.c" tag="neon" />
 				<file name="${NATIVE_TOOLKIT_PATH}/sdl_image/external/libwebp/src/dsp/lossless_sse2.c" />
-				<file name="${NATIVE_TOOLKIT_PATH}/sdl_image/external/libwebp/src/dsp/lossless_sse41.c" />
+				<file name="${NATIVE_TOOLKIT_PATH}/sdl_image/external/libwebp/src/dsp/lossless_sse41.c" tag="sse41" unless="HXCPP_ARM64 || HXCPP_ARMV7 || iphone || emscripten" />
 				<file name="${NATIVE_TOOLKIT_PATH}/sdl_image/external/libwebp/src/dsp/lossless.c" />
 				<file name="${NATIVE_TOOLKIT_PATH}/sdl_image/external/libwebp/src/dsp/rescaler_mips_dsp_r2.c" />
 				<file name="${NATIVE_TOOLKIT_PATH}/sdl_image/external/libwebp/src/dsp/rescaler_mips32.c" />
 				<file name="${NATIVE_TOOLKIT_PATH}/sdl_image/external/libwebp/src/dsp/rescaler_msa.c" />
-				<file name="${NATIVE_TOOLKIT_PATH}/sdl_image/external/libwebp/src/dsp/rescaler_neon.c" />
+				<file name="${NATIVE_TOOLKIT_PATH}/sdl_image/external/libwebp/src/dsp/rescaler_neon.c" tag="neon" />
 				<file name="${NATIVE_TOOLKIT_PATH}/sdl_image/external/libwebp/src/dsp/rescaler_sse2.c" />
 				<file name="${NATIVE_TOOLKIT_PATH}/sdl_image/external/libwebp/src/dsp/rescaler.c" />
 				<file name="${NATIVE_TOOLKIT_PATH}/sdl_image/external/libwebp/src/dsp/ssim_sse2.c" />
 				<file name="${NATIVE_TOOLKIT_PATH}/sdl_image/external/libwebp/src/dsp/ssim.c" />
 				<file name="${NATIVE_TOOLKIT_PATH}/sdl_image/external/libwebp/src/dsp/upsampling_mips_dsp_r2.c" />
 				<file name="${NATIVE_TOOLKIT_PATH}/sdl_image/external/libwebp/src/dsp/upsampling_msa.c" />
-				<file name="${NATIVE_TOOLKIT_PATH}/sdl_image/external/libwebp/src/dsp/upsampling_neon.c" />
+				<file name="${NATIVE_TOOLKIT_PATH}/sdl_image/external/libwebp/src/dsp/upsampling_neon.c" tag="neon" />
 				<file name="${NATIVE_TOOLKIT_PATH}/sdl_image/external/libwebp/src/dsp/upsampling_sse2.c" />
-				<file name="${NATIVE_TOOLKIT_PATH}/sdl_image/external/libwebp/src/dsp/upsampling_sse41.c" />
+				<file name="${NATIVE_TOOLKIT_PATH}/sdl_image/external/libwebp/src/dsp/upsampling_sse41.c" tag="sse41" unless="HXCPP_ARM64 || HXCPP_ARMV7 || iphone || emscripten" />
 				<file name="${NATIVE_TOOLKIT_PATH}/sdl_image/external/libwebp/src/dsp/upsampling.c" />
 				<file name="${NATIVE_TOOLKIT_PATH}/sdl_image/external/libwebp/src/dsp/yuv_mips_dsp_r2.c" />
 				<file name="${NATIVE_TOOLKIT_PATH}/sdl_image/external/libwebp/src/dsp/yuv_mips32.c" />
-				<file name="${NATIVE_TOOLKIT_PATH}/sdl_image/external/libwebp/src/dsp/yuv_neon.c" />
+				<file name="${NATIVE_TOOLKIT_PATH}/sdl_image/external/libwebp/src/dsp/yuv_neon.c" tag="neon" />
 				<file name="${NATIVE_TOOLKIT_PATH}/sdl_image/external/libwebp/src/dsp/yuv_sse2.c" />
-				<file name="${NATIVE_TOOLKIT_PATH}/sdl_image/external/libwebp/src/dsp/yuv_sse41.c" />
+				<file name="${NATIVE_TOOLKIT_PATH}/sdl_image/external/libwebp/src/dsp/yuv_sse41.c" tag="sse41" unless="HXCPP_ARM64 || HXCPP_ARMV7 || iphone || emscripten" />
 				<file name="${NATIVE_TOOLKIT_PATH}/sdl_image/external/libwebp/src/dsp/yuv.c" />
 
 			</section>
