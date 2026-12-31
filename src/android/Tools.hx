@@ -296,6 +296,30 @@ class Tools
 
 		return isDeXModeJNI != null && isDeXModeJNI();
 	}
+
+	/**
+	 * Checks if the application is running on Google Play Games on PC.
+	 *
+	 * @return `true` if it is; `false` otherwise.
+	 */
+	public static function isGooglePlayOnPC():Bool
+	{
+		final isGooglePlayOnPCJNI:Null<Dynamic> = JNICache.createStaticMethod('org/libsdl/app/SDLActivity', 'isGooglePlayOnPC', '()Z');
+
+		return isGooglePlayOnPCJNI != null && isGooglePlayOnPCJNI();
+	}
+
+	/**
+	 * Gets the form factor of the device.
+	 *
+	 * @return `"desktop"`, `"tv"`, `"headset"`, `"tablet"` or `"phone"`; `""` if it can't be asked.
+	 */
+	public static function getDeviceFormFactor():String
+	{
+		final getDeviceFormFactorJNI:Null<Dynamic> = JNICache.createStaticMethod('org/libsdl/app/SDLActivity', 'getDeviceFormFactor', '()Ljava/lang/String;');
+
+		return getDeviceFormFactorJNI != null ? getDeviceFormFactorJNI() : '';
+	}
 }
 
 /**

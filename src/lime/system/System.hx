@@ -198,8 +198,8 @@ class System
 	**/
 	public static function isChromebook():Bool
 	{
-		#if (lime_cffi && !macro)
-		return NativeCFFI.lime_system_is_chromebook();
+		#if (android && !macro)
+		return android.Tools.isChromebook();
 		#else
 		return false;
 		#end
@@ -210,8 +210,8 @@ class System
 	**/
 	public static function isDeXMode():Bool
 	{
-		#if (lime_cffi && !macro)
-		return NativeCFFI.lime_system_is_dex_mode();
+		#if (android && !macro)
+		return android.Tools.isDeXMode();
 		#else
 		return false;
 		#end
@@ -222,8 +222,8 @@ class System
 	**/
 	public static function isGooglePlayOnPC():Bool
 	{
-		#if (lime_cffi && !macro)
-		return NativeCFFI.lime_system_is_google_play_on_pc();
+		#if (android && !macro)
+		return android.Tools.isGooglePlayOnPC();
 		#else
 		return false;
 		#end
@@ -675,7 +675,17 @@ class System
 
 	private static function get_deviceFormFactor():FormFactor
 	{
-		#if (lime_cffi && !macro)
+		#if (android && !macro)
+		return switch (android.Tools.getDeviceFormFactor())
+		{
+			case 'desktop': DESKTOP;
+			case 'tv': TV;
+			case 'headset': HEADSET;
+			case 'tablet': TABLET;
+			case 'phone': PHONE;
+			default: UNKNOWN;
+		}
+		#elseif (lime_cffi && !macro)
 		return NativeCFFI.lime_system_get_device_form_factor();
 		#else
 		return UNKNOWN;

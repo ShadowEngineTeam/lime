@@ -133,33 +133,6 @@ namespace lime
 		return (int)SDL_GetDeviceFormFactor();
 	}
 
-	bool System::IsChromebook()
-	{
-#ifdef ANDROID
-		return SDL_IsChromebook();
-#else
-		return false;
-#endif
-	}
-
-	bool System::IsDeXMode()
-	{
-#ifdef ANDROID
-		return SDL_IsDeXMode();
-#else
-		return false;
-#endif
-	}
-
-	bool System::IsGooglePlayOnPC()
-	{
-#ifdef ANDROID
-		return SDL_IsGooglePlayOnPC();
-#else
-		return false;
-#endif
-	}
-
 	bool System::IsUbuntuTouch()
 	{
 #ifdef HX_LINUX

@@ -1301,21 +1301,6 @@ namespace lime
 		return System::GetDeviceFormFactor();
 	}
 
-	bool lime_system_is_chromebook()
-	{
-		return System::IsChromebook();
-	}
-
-	bool lime_system_is_dex_mode()
-	{
-		return System::IsDeXMode();
-	}
-
-	bool lime_system_is_google_play_on_pc()
-	{
-		return System::IsGooglePlayOnPC();
-	}
-
 	bool lime_system_is_ubuntu_touch()
 	{
 		return System::IsUbuntuTouch();
@@ -2071,9 +2056,6 @@ namespace lime
 	DEFINE_PRIME0(lime_system_get_device_model);
 	DEFINE_PRIME0(lime_system_get_device_vendor);
 	DEFINE_PRIME0(lime_system_get_device_form_factor);
-	DEFINE_PRIME0(lime_system_is_chromebook);
-	DEFINE_PRIME0(lime_system_is_dex_mode);
-	DEFINE_PRIME0(lime_system_is_google_play_on_pc);
 	DEFINE_PRIME0(lime_system_is_ubuntu_touch);
 	DEFINE_PRIME3(lime_system_get_directory);
 	DEFINE_PRIME2(lime_system_get_display);
