@@ -675,17 +675,7 @@ class System
 
 	private static function get_deviceFormFactor():FormFactor
 	{
-		#if (android && !macro)
-		return switch (android.Tools.getDeviceFormFactor())
-		{
-			case 'desktop': DESKTOP;
-			case 'tv': TV;
-			case 'headset': HEADSET;
-			case 'tablet': TABLET;
-			case 'phone': PHONE;
-			default: UNKNOWN;
-		}
-		#elseif (lime_cffi && !macro)
+		#if (lime_cffi && !macro)
 		return NativeCFFI.lime_system_get_device_form_factor();
 		#else
 		return UNKNOWN;
