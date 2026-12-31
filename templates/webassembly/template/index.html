@@ -865,19 +865,10 @@
 
 		// The build puts the size of the .wasm here. A server that compresses it, as GitHub Pages does, only tells the compressed size
 		var wasmSize = 0;
-		var wasmSimdSize = 0; // 0 when there is no SIMD build
-
-		// The SIMD build is only for browsers and CPUs that have it. This is a module of one function that uses it
-		var appFile = "./::APP_FILE::";
-		if (wasmSimdSize && WebAssembly.validate (new Uint8Array ([0, 97, 115, 109, 1, 0, 0, 0, 1, 5, 1, 96, 0, 1, 123, 3, 2, 1, 0, 10, 10, 1, 8, 0, 65, 0, 253, 15, 253, 98, 11])))
-		{
-			appFile += "-simd";
-			wasmSize = wasmSimdSize;
-		}
 
 		Module.instantiateWasm = function (imports, onInstance)
 		{
-			var url = appFile + ".wasm";
+			var url = "./::APP_FILE::.wasm";
 			var loaded = 0, total = wasmSize, showing = false;
 
 			function update ()
@@ -1019,7 +1010,7 @@
 		function start ()
 		{
 			var script = document.createElement ("script");
-			script.src = appFile + ".js";
+			script.src = "./::APP_FILE::.js";
 			document.body.appendChild (script);
 		}
 
@@ -1078,6 +1069,11 @@
 		if (!window.isSecureContext)
 		{
 			unsupported ("This page needs to be opened over HTTPS or from localhost.");
+		}
+		// A module of one function that uses SIMD, which the .wasm is built with
+		else if (!WebAssembly.validate (new Uint8Array ([0, 97, 115, 109, 1, 0, 0, 0, 1, 5, 1, 96, 0, 1, 123, 3, 2, 1, 0, 10, 10, 1, 8, 0, 65, 0, 253, 15, 253, 98, 11])))
+		{
+			unsupported ("This browser or CPU does not support WebAssembly SIMD. Update your browser (Safari needs version 16.4 or later).");
 		}
 		else if (!window.crossOriginIsolated)
 		{

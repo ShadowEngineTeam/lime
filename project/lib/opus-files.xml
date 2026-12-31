@@ -23,7 +23,7 @@
 
 		</section>
 
-		<section unless="HXCPP_ARM64 || HXCPP_ARMV7 || iphone || HXCPP_WASM_SCALAR">
+		<section unless="HXCPP_ARM64 || HXCPP_ARMV7 || iphone">
 
 			<compilerflag value="-DOPUS_HAVE_RTCD" unless="emscripten" />
 			<compilerflag value="-DCPU_INFO_BY_C" unless="emscripten" />

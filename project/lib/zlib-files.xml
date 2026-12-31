@@ -49,10 +49,10 @@
 		<section if="emscripten">
 
 			<compilerflag value="-DDISABLE_RUNTIME_CPU_DETECTION" />
-			<compilerflag value="-DX86_FEATURES" if="HXCPP_WASM_SIMD" />
-			<compilerflag value="-DX86_SSE2" if="HXCPP_WASM_SIMD" />
-			<compilerflag value="-DX86_SSE41" if="HXCPP_WASM_SIMD" />
-			<compilerflag value="-msse4.1" if="HXCPP_WASM_SIMD" />
+			<compilerflag value="-DX86_FEATURES" />
+			<compilerflag value="-DX86_SSE2" />
+			<compilerflag value="-DX86_SSE41" />
+			<compilerflag value="-msse4.1" />
 
 		</section>
 
@@ -125,7 +125,7 @@
 
 		</section>
 
-		<section unless="HXCPP_ARM64 || HXCPP_ARMV7 || HXCPP_WASM_SCALAR">
+		<section unless="HXCPP_ARM64 || HXCPP_ARMV7">
 
 			<file name="${NATIVE_TOOLKIT_PATH}/zlib/arch/x86/x86_features.c" tag="sse2" unless="emscripten" />
 			<file name="${NATIVE_TOOLKIT_PATH}/zlib/arch/x86/chunkset_sse2.c" tag="sse2" />
