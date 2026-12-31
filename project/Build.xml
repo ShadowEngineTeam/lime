@@ -70,6 +70,8 @@
 			<depend name="include/graphics/format/WEBP.h" />
 			<depend name="include/graphics/ImageBuffer.h" />
 			<depend name="include/graphics/PixelFormat.h" />
+			<depend name="include/media/AppVolume.h" />
+			<depend name="include/media/ios_audio_session.h" />
 			<depend name="include/math/Matrix3.h" />
 			<depend name="include/math/Rectangle.h" />
 			<depend name="include/math/Vector2.h" />
@@ -94,6 +96,7 @@
 			<depend name="include/utils/Bytes.h" />
 			<depend name="include/utils/compress/LZMA.h" />
 			<depend name="include/utils/compress/Zlib.h" />
+			<depend name="include/utils/compress/Zstd.h" />
 			<depend name="include/utils/File.h" />
 			<depend name="include/utils/HaxeResource.h" />
 
