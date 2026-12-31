@@ -77,12 +77,8 @@
 
 			</section>
 
-		<compilerflag value="-msse4.2" if="linux || mac || mingw" unless="rpi || HXCPP_ARM64 || HXCPP_ARMV7" />
-
 			<compilerflag value="-DBX_CONFIG_DEBUG=1" if="debug" />
 			<compilerflag value="-DBX_CONFIG_DEBUG=0" unless="debug" />
-
-			<compilerflag value="-msse4.2" if="iphonesim" unless="HXCPP_ARM64" />
 
 			<!-- disable uneeded asserts -->
 			<compilerflag value="-DBGFX_CONFIG_DEBUG_UNIFORM=0" />
@@ -174,8 +170,6 @@
 
 	<files id="native-toolkit-bgfx-shaderc" cxx_standard="20">
 
-		<compilerflag value="-msse4.2" if="linux || mac || mingw" unless="rpi || HXCPP_ARM64 || HXCPP_ARMV7" />
-
 		<section>
 
 			<compilerflag value="-I${NATIVE_TOOLKIT_PATH}/bimg/include" />
@@ -253,8 +247,6 @@
 
 			<compilerflag value="-DBX_CONFIG_DEBUG=1" if="debug" />
 			<compilerflag value="-DBX_CONFIG_DEBUG=0" unless="debug" />
-
-			<compilerflag value="-msse4.2" if="iphonesim" unless="HXCPP_ARM64" />
 
 			<!-- disable uneeded asserts -->
 			<compilerflag value="-DBGFX_CONFIG_DEBUG_UNIFORM=0" />

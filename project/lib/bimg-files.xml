@@ -42,7 +42,6 @@
 				</section>
 
 				<compilerflag value="/Ob2" />
-				<compilerflag value="-D__SSE4_1__" unless="HXCPP_ARM64" />
 
 				<section>
 
@@ -52,12 +51,9 @@
 				</section>
 
 			</section>
-			<compilerflag value="-msse4.2" if="linux || mac || mingw" unless="rpi || HXCPP_ARM64 || HXCPP_ARMV7" />
 
 			<compilerflag value="-DBX_CONFIG_DEBUG=1" if="debug" />
 			<compilerflag value="-DBX_CONFIG_DEBUG=0" unless="debug" />
-
-			<compilerflag value="-msse4.2" if="iphonesim" unless="HXCPP_ARM64" />
 
 			<compilerflag value="-DBIMG_CONFIG_ENCODE_WIC=0" />
 
@@ -108,7 +104,6 @@
 				</section>
 
 				<compilerflag value="/Ob2" />
-				<compilerflag value="-D__SSE4_1__" unless="HXCPP_ARM64" />
 					<!-- <compilerflag value="/experimental:c11atomics" /> -->
 
 				<section>
@@ -122,8 +117,6 @@
 
 			<compilerflag value="-DBX_CONFIG_DEBUG=1" if="debug" />
 			<compilerflag value="-DBX_CONFIG_DEBUG=0" unless="debug" />
-
-			<compilerflag value="-msse4.2" if="iphonesim" unless="HXCPP_ARM64" />
 
 			<compilerflag value="-DASTCENC_DECOMPRESS_ONLY" />
 

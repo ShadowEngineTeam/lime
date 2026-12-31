@@ -72,7 +72,6 @@
 	<files id="native-toolkit-sdl_image-deps-libwebp-sharpyuv">
 
 		<compilerflag value="-I${NATIVE_TOOLKIT_PATH}/sdl_image/external/libwebp" />
-		<compilerflag value="-msse4.1" if="emscripten" />
 
 		<compilerflag value="-I${NATIVE_TOOLKIT_PATH}/sdl_image/external/libwebp/src" />
 
@@ -93,7 +92,6 @@
 	<files id="native-toolkit-sdl_image-deps-libwebp">
 
 		<compilerflag value="-I${NATIVE_TOOLKIT_PATH}/sdl_image/external/libwebp" />
-		<compilerflag value="-msse4.1" if="emscripten" />
 		<compilerflag value="-I${NATIVE_TOOLKIT_PATH}/sdl_image/external/libwebp/src" />
 
 		<section>

@@ -99,7 +99,7 @@ void Z_INTERNAL x86_check_features(struct x86_cpu_features *features) {
         // Reference: https://software.intel.com/sites/default/files/article/405250/how-to-detect-new-instruction-support-in-the-4th-generation-intel-core-processor-family.pdf
         cpuidex(7, 0, &eax, &ebx, &ecx, &edx);
 
-        // check BMI2 bit
+        features->has_bmi1 = ebx & 0x08;
         features->has_bmi2 = ebx & 0x100;
 
         // check AVX2 bit if the OS supports saving YMM registers

@@ -168,7 +168,7 @@ static int init_functable(void) {
     // X86 - PCLMUL
 #if defined(X86_PCLMULQDQ_CRC) && !defined(X86_VPCLMULQDQ_NATIVE)
 #  ifndef X86_PCLMULQDQ_NATIVE
-    if (cf.x86.has_pclmulqdq)
+    if (cf.x86.has_pclmulqdq && cf.x86.has_sse41)
 #  endif
     {
         ft.crc32 = &crc32_pclmulqdq;
@@ -182,7 +182,7 @@ static int init_functable(void) {
      * for the shift results as an operand, eliminating several register-register moves when the original value needs
      * to remain intact. They also allow for a count operand that isn't the CL register, avoiding contention there */
 #  ifndef X86_AVX2_NATIVE
-    if (cf.x86.has_avx2 && cf.x86.has_bmi2)
+    if (cf.x86.has_avx2 && cf.x86.has_bmi1 && cf.x86.has_bmi2)
 #  endif
     {
 #  ifndef X86_AVX512_NATIVE

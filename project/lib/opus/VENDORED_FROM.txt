@@ -1,3 +1,6 @@
 0145a6248c2171bb6c4e03fb54fe016b5123e37e (xiph/opus, the commit FunkinCrew/lime pins)
 
-No local changes. Left out: .gitattributes, .gitignore, update_version and celt/dump_modes/Makefile.
+celt/x86/x86cpu.c also requires BMI1, BMI2 and OS support for saving XMM and YMM
+registers before selecting the AVX2 path.
+
+Left out: .gitattributes, .gitignore, update_version and celt/dump_modes/Makefile.

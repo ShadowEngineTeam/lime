@@ -58,12 +58,9 @@
 
 			</section>
 
-		<compilerflag value="-msse4.2" if="linux || mac || mingw" unless="rpi || HXCPP_ARM64 || HXCPP_ARMV7" />
-
 			<compilerflag value="-DBX_CONFIG_DEBUG=1" if="debug" />
 			<compilerflag value="-DBX_CONFIG_DEBUG=0" unless="debug" />
 
-			<compilerflag value="-msse4.2" if="iphonesim" unless="HXCPP_ARM64" />
 		</section>
 
 		<file name="${NATIVE_TOOLKIT_PATH}/bx/src/allocator.cpp" />

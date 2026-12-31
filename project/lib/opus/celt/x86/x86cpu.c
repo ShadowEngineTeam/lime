@@ -108,6 +108,19 @@ typedef struct CPU_Feature{
     int HW_AVX2;
 } CPU_Feature;
 
+static int os_saves_ymm(void)
+{
+#if defined(_MSC_VER)
+    return (_xgetbv(0) & 6) == 6;
+#elif defined(__GNUC__)
+    unsigned int eax, edx;
+    __asm__ ("xgetbv" : "=a"(eax), "=d"(edx) : "c"(0));
+    return (eax & 6) == 6;
+#else
+    return 0;
+#endif
+}
+
 static void opus_cpu_feature_check(CPU_Feature *cpu_feature)
 {
     unsigned int info[4];
@@ -121,10 +134,12 @@ static void opus_cpu_feature_check(CPU_Feature *cpu_feature)
         cpu_feature->HW_SSE = (info[3] & (1 << 25)) != 0;
         cpu_feature->HW_SSE2 = (info[3] & (1 << 26)) != 0;
         cpu_feature->HW_SSE41 = (info[2] & (1 << 19)) != 0;
-        cpu_feature->HW_AVX2 = (info[2] & (1 << 28)) != 0 && (info[2] & (1 << 12)) != 0;
-        if (cpu_feature->HW_AVX2 && nIds >= 7) {
+        /* Check OSXSAVE before XGETBV, then the extensions used by the optimized files. */
+        const unsigned int avx_fma_osxsave = (1u << 28) | (1u << 12) | (1u << 27);
+        if (nIds >= 7 && (info[2] & avx_fma_osxsave) == avx_fma_osxsave && os_saves_ymm()) {
+            const unsigned int avx2_bmi1_bmi2 = (1u << 5) | (1u << 3) | (1u << 8);
             cpuid(info, 7);
-            cpu_feature->HW_AVX2 = cpu_feature->HW_AVX2 && (info[1] & (1 << 5)) != 0;
+            cpu_feature->HW_AVX2 = (info[1] & avx2_bmi1_bmi2) == avx2_bmi1_bmi2;
         } else {
             cpu_feature->HW_AVX2 = 0;
         }
