@@ -10,3 +10,8 @@ Local changes on top of that commit (keep them when re-vendoring):
   alignas(8) for the same reason.
 - include/bx/simd_t.h, include/bx/inline/simd128_sse.inl and math.inl: the SSE backend only needs SSE2, which every
   x86 CPU we support has. What needs SSE4.2 is behind BX_SIMD_SSE4 and has a fallback, as upstream's minspec is SSE4.2.
+- src/bx.cpp: memCopy, memMove, memSet and memCmp use the C library's, as they do upstream without SIMD, except on the web.
+  Those pick AVX or NEON for the CPU at run time, and were up to 3 times as fast as bx's SSE2 ones.
+- src/simd_neon.cpp (new), include/bx/simd_t.h, include/bx/inline/float4x4_t.inl, src/string.cpp and src/bitarray.cpp:
+  on 32-bit ARM the matrix, string search and bitset search functions are built a second time for NEON, and used if the CPU
+  has it (BX_SIMD_NEON_DISPATCH). BX_NEON_BUILD leaves out the rest of the two .cpp files in that build.

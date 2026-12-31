@@ -95,6 +95,9 @@ namespace bx
 
 	namespace
 	{
+		// The C library picks the fastest copy for the CPU at run time, which this build can't. Emscripten's doesn't.
+		constexpr bool kMemSimd = kSimdSupported && (BX_CRT_NONE || BX_PLATFORM_EMSCRIPTEN);
+
 #if BX_SIMD_AVX
 		typedef simd256_t SimdT;
 #else
@@ -244,7 +247,7 @@ namespace bx
 
 	void memCopy(void* _dst, const void* _src, size_t _numBytes)
 	{
-		if constexpr (kSimdSupported)
+		if constexpr (kMemSimd)
 		{
 			memCopySimd(_dst, _src, _numBytes);
 		}
@@ -373,7 +376,7 @@ namespace bx
 
 	void memMove(void* _dst, const void* _src, size_t _numBytes)
 	{
-		if constexpr (kSimdSupported)
+		if constexpr (kMemSimd)
 		{
 			memMoveSimd(_dst, _src, _numBytes);
 		}
@@ -488,7 +491,7 @@ namespace bx
 
 	void memSet(void* _dst, uint8_t _ch, size_t _numBytes)
 	{
-		if constexpr (kSimdSupported)
+		if constexpr (kMemSimd)
 		{
 			memSetSimd(_dst, _ch, _numBytes);
 		}
@@ -641,7 +644,7 @@ namespace bx
 
 	int32_t memCmp(const void* _lhs, const void* _rhs, size_t _numBytes)
 	{
-		if constexpr (kSimdSupported)
+		if constexpr (kMemSimd)
 		{
 			return memCmpSimd(_lhs, _rhs, _numBytes);
 		}

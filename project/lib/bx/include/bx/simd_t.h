@@ -97,7 +97,7 @@ extern "C" float __cdecl fmaf(float, float, float);
 #		undef  BX_SIMD_SSE4
 #		define BX_SIMD_SSE4 1
 #	endif // defined(__SSE4_2__) || defined(__AVX__)
-#elif defined(__ARM_NEON__) || defined(__ARM_NEON) || (BX_COMPILER_MSVC && BX_CPU_ARM && BX_ARCH_64BIT)
+#elif defined(__ARM_NEON__) || defined(__ARM_NEON) || defined(BX_NEON_BUILD) || (BX_COMPILER_MSVC && BX_CPU_ARM && BX_ARCH_64BIT)
 #	include <arm_neon.h>
 #	undef  BX_SIMD_NEON
 #	define BX_SIMD_NEON 1
@@ -115,6 +115,14 @@ extern "C" float __cdecl fmaf(float, float, float);
 #	undef  BX_SIMD_SUPPORTED
 #	define BX_SIMD_SUPPORTED 1
 #endif // BX_SIMD_*
+
+// Without NEON in the build, src/simd_neon.cpp has a NEON copy of the functions that gain from it.
+#if !BX_SIMD_SUPPORTED && BX_CPU_ARM && BX_ARCH_32BIT && (BX_PLATFORM_ANDROID || BX_PLATFORM_LINUX)
+#	define BX_SIMD_NEON_DISPATCH 1
+namespace bx { extern const bool g_neonSupported; }
+#else
+#	define BX_SIMD_NEON_DISPATCH 0
+#endif // BX_SIMD_NEON_DISPATCH
 
 #if BX_SIMD_LANGEXT && BX_SIMD_AVX
 #	define BX_SIMD256_LANGEXT 1

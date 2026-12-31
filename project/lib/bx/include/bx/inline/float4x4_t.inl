@@ -9,6 +9,11 @@
 
 namespace bx
 {
+#if BX_SIMD_NEON_DISPATCH
+	void float4x4_mulNeon(void* _result, const void* _a, const void* _b);
+	void float4x4_inverseNeon(void* _result, const void* _a);
+#endif // BX_SIMD_NEON_DISPATCH
+
 	BX_SIMD_FORCE_INLINE simd128_t simd128_mul_xyz1(simd128_t _a, const float4x4_t* _b)
 	{
 		const simd128_t xxxx   = simd128_x32_swiz_xxxx(_a);
@@ -49,6 +54,14 @@ namespace bx
 		}
 		else
 		{
+#if BX_SIMD_NEON_DISPATCH
+			if (g_neonSupported)
+			{
+				float4x4_mulNeon(_result, _a, _b);
+				return;
+			}
+#endif // BX_SIMD_NEON_DISPATCH
+
 			const float* aa = (const float*)_a;
 			const float* bb = (const float*)_b;
 			float *rr = (float*)_result;
@@ -83,6 +96,14 @@ namespace bx
 		}
 		else
 		{
+#if BX_SIMD_NEON_DISPATCH
+			if (g_neonSupported)
+			{
+				float4x4_mulNeon(_result, _a, _b);
+				return;
+			}
+#endif // BX_SIMD_NEON_DISPATCH
+
 			const float* aa = (const float*)_a; // aa[ 3] == aa[ 7] == aa[11] == 0.0f, aa[15] = 1.0f
 			const float* bb = (const float*)_b; // bb[ 3] == bb[ 7] == bb[11] == 0.0f, bb[15] = 1.0f
 			float *rr = (float*)_result;
@@ -117,6 +138,14 @@ namespace bx
 		}
 		else
 		{
+#if BX_SIMD_NEON_DISPATCH
+			if (g_neonSupported)
+			{
+				float4x4_mulNeon(_result, _model, _viewProj);
+				return;
+			}
+#endif // BX_SIMD_NEON_DISPATCH
+
 			const float* aa = (const float*)_model; // aa[ 3] == aa[ 7] == aa[11] == 0.0f, aa[15] == 1.0f
 			const float* bb = (const float*)_viewProj;
 			float *rr = (float*)_result;
@@ -156,6 +185,14 @@ namespace bx
 
 	BX_SIMD_INLINE void float4x4_inverse(float4x4_t* _result, const float4x4_t* _a)
 	{
+#if BX_SIMD_NEON_DISPATCH
+		if (g_neonSupported)
+		{
+			float4x4_inverseNeon(_result, _a);
+			return;
+		}
+#endif // BX_SIMD_NEON_DISPATCH
+
 		const simd128_t tmp0 = simd128_x32_shuf_xAzC(_a->col[0], _a->col[1]);
 		const simd128_t tmp1 = simd128_x32_shuf_xAzC(_a->col[2], _a->col[3]);
 		const simd128_t tmp2 = simd128_x32_shuf_yBwD(_a->col[0], _a->col[1]);

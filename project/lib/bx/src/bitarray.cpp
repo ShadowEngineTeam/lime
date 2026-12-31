@@ -7,6 +7,14 @@
 #include <bx/simd_t.h>
 #include <bx/debug.h>
 
+#if BX_SIMD_NEON_DISPATCH
+namespace bx_neon
+{
+	uint32_t bitSetFindWordSimd(const uint64_t* _ptr, uint32_t _beginWord, uint32_t _endWord, uint32_t _match);
+	uint32_t bitSetFindLastWordSimd(const uint64_t* _ptr, uint32_t _beginWord, uint32_t _endWord, uint32_t _match);
+} // namespace bx_neon
+#endif // BX_SIMD_NEON_DISPATCH
+
 namespace bx
 {
 	namespace
@@ -198,6 +206,12 @@ namespace bx
 					return findWordSimd<MatchT>(_ptr, _idx, _end);
 				}
 			}
+#if BX_SIMD_NEON_DISPATCH
+			else if (_end - _idx >= 4*kNumSimdWords && g_neonSupported)
+			{
+				return bx_neon::bitSetFindWordSimd(_ptr, _idx, _end, MatchT);
+			}
+#endif // BX_SIMD_NEON_DISPATCH
 
 			return findWordRef<MatchT>(_ptr, _idx, _end);
 		}
@@ -212,6 +226,12 @@ namespace bx
 					return findLastWordSimd<MatchT>(_ptr, _begin, _end);
 				}
 			}
+#if BX_SIMD_NEON_DISPATCH
+			else if (_end - _begin >= 4*kNumSimdWords && g_neonSupported)
+			{
+				return bx_neon::bitSetFindLastWordSimd(_ptr, _begin, _end, MatchT);
+			}
+#endif // BX_SIMD_NEON_DISPATCH
 
 			return findLastWordRef<MatchT>(_ptr, _begin, _end);
 		}
@@ -409,6 +429,7 @@ namespace bx
 		}
 	}
 
+#ifndef BX_NEON_BUILD
 	inline void bitSetSet(uint64_t* _ptr, uint32_t _idx, bool _value)
 	{
 		const simd32_t mask63   = simd32_splat(uint32_t(63) );
@@ -1422,5 +1443,6 @@ namespace bx
 			MutableBitArrayView(m_mip, numMipWords*sizeof(uint64_t) ).set(_beginWord + 1, _endWord - 1, _value);
 		}
 	}
+#endif // BX_NEON_BUILD
 
 } // namespace bx

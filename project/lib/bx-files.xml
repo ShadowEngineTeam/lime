@@ -89,6 +89,8 @@
 		<file name="${NATIVE_TOOLKIT_PATH}/bx/src/semaphore.cpp" />
 		<file name="${NATIVE_TOOLKIT_PATH}/bx/src/settings.cpp" />
 		<file name="${NATIVE_TOOLKIT_PATH}/bx/src/sharedspanallocator.cpp" />
+		<file name="${NATIVE_TOOLKIT_PATH}/bx/src/simd_neon.cpp" tag="neon" if="android" />
+		<file name="${NATIVE_TOOLKIT_PATH}/bx/src/simd_neon.cpp" unless="android" />
 		<file name="${NATIVE_TOOLKIT_PATH}/bx/src/sort.cpp" />
 		<file name="${NATIVE_TOOLKIT_PATH}/bx/src/storageblk.cpp" />
 		<file name="${NATIVE_TOOLKIT_PATH}/bx/src/string.cpp" />

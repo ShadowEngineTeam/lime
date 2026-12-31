@@ -10,8 +10,18 @@
 #include <bx/simd_t.h>
 #include <bx/string.h>
 
+#if BX_SIMD_NEON_DISPATCH
+namespace bx_neon { namespace internal
+{
+	const char* strFind(const char* _str, int32_t _len, char _ch);
+	const char* strRFind(const char* _str, int32_t _len, char _ch);
+	const char* strFind(const char* _str, int32_t _len, const char* _find, int32_t _findLen);
+} } // namespace bx_neon::internal
+#endif // BX_SIMD_NEON_DISPATCH
+
 namespace bx
 {
+#ifndef BX_NEON_BUILD
 	template<CharTestFn fn>
 	inline bool isCharTest(const StringView& _str)
 	{
@@ -133,6 +143,7 @@ namespace bx
 		return strCat(_dst, _dstSize, _str.getPtr(), min(_str.getLength(), _num) );
 	}
 
+#endif // BX_NEON_BUILD
 	inline simd64_t matchBytes(const char* _str, simd64_t _pattern)
 	{
 		const uint64_t word    = loadUnaligned<uint64_t>(_str);
@@ -269,6 +280,13 @@ namespace bx
 
 	const char* internal::strFind(const char* _str, int32_t _len, char _ch)
 	{
+#if BX_SIMD_NEON_DISPATCH
+		if (16 <= _len && g_neonSupported)
+		{
+			return bx_neon::internal::strFind(_str, _len, _ch);
+		}
+#endif // BX_SIMD_NEON_DISPATCH
+
 		return strFindUnsafe(_str, _len, _ch);
 	}
 
@@ -362,6 +380,13 @@ namespace bx
 
 	const char* internal::strRFind(const char* _str, int32_t _len, char _ch)
 	{
+#if BX_SIMD_NEON_DISPATCH
+		if (16 <= _len && g_neonSupported)
+		{
+			return bx_neon::internal::strRFind(_str, _len, _ch);
+		}
+#endif // BX_SIMD_NEON_DISPATCH
+
 		return strRFindUnsafe(_str, _len, _ch);
 	}
 
@@ -563,8 +588,17 @@ namespace bx
 
 	const char* internal::strFind(const char* _str, int32_t _len, const char* _find, int32_t _findLen)
 	{
+#if BX_SIMD_NEON_DISPATCH
+		if (16 <= _len && g_neonSupported)
+		{
+			return bx_neon::internal::strFind(_str, _len, _find, _findLen);
+		}
+#endif // BX_SIMD_NEON_DISPATCH
+
 		return strFindExact(_str, _len, _find, _findLen);
 	}
+
+#ifndef BX_NEON_BUILD
 
 	const char* internal::strFindI(const char* _str, int32_t _len, const char* _find, int32_t _findLen)
 	{
@@ -1789,5 +1823,6 @@ namespace bx
 
 		return len+1;
 	}
+#endif // BX_NEON_BUILD
 
 } // namespace bx
