@@ -59,7 +59,7 @@ namespace lime
 		void *GetContext();
 		const char *GetContextType();
 		int GetDisplay();
-		void GetDisplayMode(DisplayMode *displayMode);
+		value GetDisplayMode();
 		int GetHeight();
 		uint32_t GetID();
 		bool GetMouseLock();
@@ -78,7 +78,7 @@ namespace lime
 		void SetMaximumSize(int width, int height);
 		bool SetBorderless(bool borderless);
 		void SetCursor(SystemCursor cursor);
-		void SetDisplayMode(DisplayMode *displayMode);
+		void SetDisplayMode(value displayMode);
 		bool SetFullscreen(bool fullscreen);
 		void SetIcon(ImageBuffer *imageBuffer);
 		void SetIconWithAlternatives(ImageBuffer *mainImage, ImageBuffer *altImages, int count);

@@ -1562,9 +1562,7 @@ namespace lime
 	value lime_window_get_display_mode(value window)
 	{
 		Window *targetWindow = (Window *)val_data(window);
-		DisplayMode displayMode;
-		targetWindow->GetDisplayMode(&displayMode);
-		return displayMode.Value();
+		return targetWindow->GetDisplayMode();
 	}
 
 	int lime_window_get_height(value window)
@@ -1679,11 +1677,10 @@ namespace lime
 		targetWindow->SetCursor((SystemCursor)cursor);
 	}
 
-	void lime_window_set_display_mode(value window, value mode)
+	void lime_window_set_display_mode(value window, value displayMode)
 	{
 		Window *targetWindow = (Window *)val_data(window);
-		DisplayMode displayMode(mode);
-		targetWindow->SetDisplayMode(&displayMode);
+		targetWindow->SetDisplayMode(displayMode);
 	}
 
 	bool lime_window_set_fullscreen(value window, bool fullscreen)
