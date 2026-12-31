@@ -60,12 +60,41 @@ namespace bx
 
 #undef BX_SIMD128_IMPLEMENT_TEST
 
+	BX_SIMD_FORCE_INLINE __m128i simd128_sse_i32_mullo(__m128i _a, __m128i _b)
+	{
+#if BX_SIMD_SSE4
+		return _mm_mullo_epi32(_a, _b);
+#else
+		const __m128i even   = _mm_mul_epu32(_a, _b);
+		const __m128i odd    = _mm_mul_epu32(_mm_srli_epi64(_a, 32), _mm_srli_epi64(_b, 32) );
+		const __m128i lo     = _mm_shuffle_epi32(even, _MM_SHUFFLE(0, 0, 2, 0) );
+		const __m128i hi     = _mm_shuffle_epi32(odd,  _MM_SHUFFLE(0, 0, 2, 0) );
+		const __m128i result = _mm_unpacklo_epi32(lo, hi);
+		return result;
+#endif // BX_SIMD_SSE4
+	}
+
+	// All bits of a byte in _mask must be the same.
+	BX_SIMD_FORCE_INLINE __m128i simd128_sse_x8_blendv(__m128i _a, __m128i _b, __m128i _mask)
+	{
+#if BX_SIMD_SSE4
+		return _mm_blendv_epi8(_a, _b, _mask);
+#else
+		return _mm_or_si128(_mm_and_si128(_mask, _b), _mm_andnot_si128(_mask, _a) );
+#endif // BX_SIMD_SSE4
+	}
+
 	template<>
 	BX_SIMD_FORCE_INLINE bool simd128_test_zero(simd128_sse_t _a, simd128_sse_t _b)
 	{
 		const __m128i ai = _mm_castps_si128(_a);
 		const __m128i bi = _mm_castps_si128(_b);
+#if BX_SIMD_SSE4
 		return 0 != _mm_testz_si128(ai, bi);
+#else
+		const __m128i masked = _mm_and_si128(ai, bi);
+		return 0xffff == _mm_movemask_epi8(_mm_cmpeq_epi8(masked, _mm_setzero_si128() ) );
+#endif // BX_SIMD_SSE4
 	}
 
 	template<>
@@ -293,25 +322,41 @@ namespace bx
 	template<>
 	BX_SIMD_FORCE_INLINE simd128_sse_t simd128_f32_round(simd128_sse_t _a)
 	{
+#if BX_SIMD_SSE4
 		return _mm_round_ps(_a, _MM_FROUND_TO_NEAREST_INT | _MM_FROUND_NO_EXC);
+#else
+		return simd_f32_round_ni(_a);
+#endif // BX_SIMD_SSE4
 	}
 
 	template<>
 	BX_SIMD_FORCE_INLINE simd128_sse_t simd128_f32_ceil(simd128_sse_t _a)
 	{
+#if BX_SIMD_SSE4
 		return _mm_ceil_ps(_a);
+#else
+		return simd_f32_ceil_ni(_a);
+#endif // BX_SIMD_SSE4
 	}
 
 	template<>
 	BX_SIMD_FORCE_INLINE simd128_sse_t simd128_f32_floor(simd128_sse_t _a)
 	{
+#if BX_SIMD_SSE4
 		return _mm_floor_ps(_a);
+#else
+		return simd_f32_floor_ni(_a);
+#endif // BX_SIMD_SSE4
 	}
 
 	template<>
 	BX_SIMD_FORCE_INLINE simd128_sse_t simd128_f32_trunc(simd128_sse_t _a)
 	{
+#if BX_SIMD_SSE4
 		return _mm_round_ps(_a, _MM_FROUND_TO_ZERO | _MM_FROUND_NO_EXC);
+#else
+		return simd_f32_trunc_ni(_a);
+#endif // BX_SIMD_SSE4
 	}
 
 	template<>
@@ -377,13 +422,21 @@ namespace bx
 	template<>
 	BX_SIMD_FORCE_INLINE simd128_sse_t simd128_f32_dot3(simd128_sse_t _a, simd128_sse_t _b)
 	{
+#if BX_SIMD_SSE4
 		return _mm_dp_ps(_a, _b, 0x77);
+#else
+		return simd128_f32_dot3_ni(_a, _b);
+#endif // BX_SIMD_SSE4
 	}
 
 	template<>
 	BX_SIMD_FORCE_INLINE simd128_sse_t simd128_f32_dot(simd128_sse_t _a, simd128_sse_t _b)
 	{
+#if BX_SIMD_SSE4
 		return _mm_dp_ps(_a, _b, 0xff);
+#else
+		return simd128_f32_dot_ni(_a, _b);
+#endif // BX_SIMD_SSE4
 	}
 
 	template<>
@@ -442,27 +495,38 @@ namespace bx
 	template<>
 	BX_SIMD_FORCE_INLINE simd128_sse_t simd128_i32_abs(simd128_sse_t _a)
 	{
+#if BX_SIMD_SSE4
 		const __m128i a      = _mm_castps_si128(_a);
 		const __m128i result = _mm_abs_epi32(a);
 		return _mm_castsi128_ps(result);
+#else
+		return simd_i32_abs_ni(_a);
+#endif // BX_SIMD_SSE4
 	}
-	// SSE4.1 â€” always available with SSE4.2 minspec
 	template<>
 	BX_SIMD_FORCE_INLINE simd128_sse_t simd128_i32_min(simd128_sse_t _a, simd128_sse_t _b)
 	{
+#if BX_SIMD_SSE4
 		const __m128i a      = _mm_castps_si128(_a);
 		const __m128i b      = _mm_castps_si128(_b);
 		const __m128i result = _mm_min_epi32(a, b);
 		return _mm_castsi128_ps(result);
+#else
+		return simd_i32_min_ni(_a, _b);
+#endif // BX_SIMD_SSE4
 	}
 
 	template<>
 	BX_SIMD_FORCE_INLINE simd128_sse_t simd128_i32_max(simd128_sse_t _a, simd128_sse_t _b)
 	{
+#if BX_SIMD_SSE4
 		const __m128i a      = _mm_castps_si128(_a);
 		const __m128i b      = _mm_castps_si128(_b);
 		const __m128i result = _mm_max_epi32(a, b);
 		return _mm_castsi128_ps(result);
+#else
+		return simd_i32_max_ni(_a, _b);
+#endif // BX_SIMD_SSE4
 	}
 
 	template<>
@@ -523,26 +587,34 @@ namespace bx
 	{
 		const __m128i a      = _mm_castps_si128(_a);
 		const __m128i b      = _mm_castps_si128(_b);
-		const __m128i result = _mm_mullo_epi32(a, b);
+		const __m128i result = simd128_sse_i32_mullo(a, b);
 		return _mm_castsi128_ps(result);
 	}
 
 	template<>
 	BX_SIMD_FORCE_INLINE simd128_sse_t simd128_u32_min(simd128_sse_t _a, simd128_sse_t _b)
 	{
+#if BX_SIMD_SSE4
 		const __m128i a      = _mm_castps_si128(_a);
 		const __m128i b      = _mm_castps_si128(_b);
 		const __m128i result = _mm_min_epu32(a, b);
 		return _mm_castsi128_ps(result);
+#else
+		return simd_u32_min_ni(_a, _b);
+#endif // BX_SIMD_SSE4
 	}
 
 	template<>
 	BX_SIMD_FORCE_INLINE simd128_sse_t simd128_u32_max(simd128_sse_t _a, simd128_sse_t _b)
 	{
+#if BX_SIMD_SSE4
 		const __m128i a      = _mm_castps_si128(_a);
 		const __m128i b      = _mm_castps_si128(_b);
 		const __m128i result = _mm_max_epu32(a, b);
 		return _mm_castsi128_ps(result);
+#else
+		return simd_u32_max_ni(_a, _b);
+#endif // BX_SIMD_SSE4
 	}
 
 	template<>
@@ -626,7 +698,7 @@ namespace bx
 		const __m128i zero   = _mm_setzero_si128();
 		const __m128i quot   = simd128_sse_i32_quot(a, b);
 		const __m128i bzero  = _mm_cmpeq_epi32(b, zero);
-		const __m128i result = _mm_blendv_epi8(quot, a, bzero);
+		const __m128i result = simd128_sse_x8_blendv(quot, a, bzero);
 		return _mm_castsi128_ps(result);
 	}
 
@@ -637,7 +709,7 @@ namespace bx
 		const __m128i b      = _mm_castps_si128(_b);
 		const __m128i zero   = _mm_setzero_si128();
 		const __m128i quot   = simd128_sse_i32_quot(a, b);
-		const __m128i prod   = _mm_mullo_epi32(quot, b);
+		const __m128i prod   = simd128_sse_i32_mullo(quot, b);
 		const __m128i rem    = _mm_sub_epi32(a, prod);
 		const __m128i bzero  = _mm_cmpeq_epi32(b, zero);
 		const __m128i result = _mm_andnot_si128(bzero, rem);
@@ -655,7 +727,7 @@ namespace bx
 		const __m128i bzero  = _mm_cmpeq_epi32(b, zero);
 		const __m128i bone   = _mm_cmpeq_epi32(b, one);
 		const __m128i keep   = _mm_or_si128(bzero, bone);
-		const __m128i result = _mm_blendv_epi8(quot, a, keep);
+		const __m128i result = simd128_sse_x8_blendv(quot, a, keep);
 		return _mm_castsi128_ps(result);
 	}
 
@@ -668,8 +740,8 @@ namespace bx
 		const __m128i one    = _mm_set1_epi32(1);
 		const __m128i quot0  = simd128_sse_u32_quot(a, b);
 		const __m128i bone   = _mm_cmpeq_epi32(b, one);
-		const __m128i quot   = _mm_blendv_epi8(quot0, a, bone);
-		const __m128i prod   = _mm_mullo_epi32(quot, b);
+		const __m128i quot   = simd128_sse_x8_blendv(quot0, a, bone);
+		const __m128i prod   = simd128_sse_i32_mullo(quot, b);
 		const __m128i rem    = _mm_sub_epi32(a, prod);
 		const __m128i bzero  = _mm_cmpeq_epi32(b, zero);
 		const __m128i result = _mm_andnot_si128(bzero, rem);
@@ -895,27 +967,40 @@ namespace bx
 	template<>
 	BX_SIMD_FORCE_INLINE simd128_sse_t simd128_selb(simd128_sse_t _mask, simd128_sse_t _a, simd128_sse_t _b)
 	{
+#if BX_SIMD_SSE4
 		return _mm_blendv_ps(_b, _a, _mask);
+#else
+		return simd_selb_ni(_mask, _a, _b);
+#endif // BX_SIMD_SSE4
 	}
 
 	template<>
 	BX_SIMD_FORCE_INLINE simd128_sse_t simd128_sels(simd128_sse_t _test, simd128_sse_t _a, simd128_sse_t _b)
 	{
+#if BX_SIMD_SSE4
 		return _mm_blendv_ps(_b, _a, _test);
+#else
+		return simd_sels_ni(_test, _a, _b);
+#endif // BX_SIMD_SSE4
 	}
 
 	template<>
 	BX_SIMD_FORCE_INLINE simd128_sse_t simd128_x8_shuffle(simd128_sse_t _a, simd128_sse_t _indices)
 	{
+#if BX_SIMD_SSE4
 		const __m128i a       = _mm_castps_si128(_a);
 		const __m128i indices = _mm_castps_si128(_indices);
 		const __m128i result  = _mm_shuffle_epi8(a, indices);
 		return _mm_castsi128_ps(result);
+#else
+		return simd_x8_shuffle_ni(_a, _indices);
+#endif // BX_SIMD_SSE4
 	}
 
 	template<>
 	BX_SIMD_FORCE_INLINE simd128_sse_t simd128_x8_shuffle(simd128_sse_t _a, simd128_sse_t _b, simd128_sse_t _indices)
 	{
+#if BX_SIMD_SSE4
 		const __m128i a       = _mm_castps_si128(_a);
 		const __m128i b       = _mm_castps_si128(_b);
 		const __m128i indices = _mm_castps_si128(_indices);
@@ -930,6 +1015,9 @@ namespace bx
 		const __m128i pickb   = _mm_cmpeq_epi8(masked, bit4);
 		const __m128i result  = _mm_blendv_epi8(pa, pb, pickb);
 		return _mm_castsi128_ps(result);
+#else
+		return simd_x8_shuffle_ni(_a, _b, _indices);
+#endif // BX_SIMD_SSE4
 	}
 
 	template<>
@@ -1259,25 +1347,37 @@ namespace bx
 	template<>
 	BX_SIMD_FORCE_INLINE simd128_sse_t simd128_f64_round(simd128_sse_t _a)
 	{
+#if BX_SIMD_SSE4
 		const __m128d a      = _mm_castps_pd(_a);
 		const __m128d result = _mm_round_pd(a, _MM_FROUND_TO_NEAREST_INT | _MM_FROUND_NO_EXC);
 		return _mm_castpd_ps(result);
+#else
+		return simd_f64_round_ni(_a);
+#endif // BX_SIMD_SSE4
 	}
 
 	template<>
 	BX_SIMD_FORCE_INLINE simd128_sse_t simd128_f64_ceil(simd128_sse_t _a)
 	{
+#if BX_SIMD_SSE4
 		const __m128d a      = _mm_castps_pd(_a);
 		const __m128d result = _mm_ceil_pd(a);
 		return _mm_castpd_ps(result);
+#else
+		return simd_f64_ceil_ni(_a);
+#endif // BX_SIMD_SSE4
 	}
 
 	template<>
 	BX_SIMD_FORCE_INLINE simd128_sse_t simd128_f64_floor(simd128_sse_t _a)
 	{
+#if BX_SIMD_SSE4
 		const __m128d a      = _mm_castps_pd(_a);
 		const __m128d result = _mm_floor_pd(a);
 		return _mm_castpd_ps(result);
+#else
+		return simd_f64_floor_ni(_a);
+#endif // BX_SIMD_SSE4
 	}
 
 	template<>

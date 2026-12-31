@@ -8,5 +8,5 @@ Local changes on top of that commit (keep them when re-vendoring):
   atomicNatural, which tells GCC and clang the value is naturally aligned (it is only 4-byte aligned there by
   default). Without it the __sync and __atomic builtins turn into calls into libatomic. s_nextTlsId is
   alignas(8) for the same reason.
-- include/bx/simd_t.h uses the SSE backend only for SSE4.2 targets. Baseline x86
-  builds use the reference implementation to avoid unconditional SSE4 instructions.
+- include/bx/simd_t.h, include/bx/inline/simd128_sse.inl and math.inl: the SSE backend only needs SSE2, which every
+  x86 CPU we support has. What needs SSE4.2 is behind BX_SIMD_SSE4 and has a fallback, as upstream's minspec is SSE4.2.

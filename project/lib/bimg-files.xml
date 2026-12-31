@@ -55,12 +55,14 @@
 			<compilerflag value="-DBX_CONFIG_DEBUG=1" if="debug" />
 			<compilerflag value="-DBX_CONFIG_DEBUG=0" unless="debug" />
 
+			<compilerflag value="-DASTCENC_DECOMPRESS_ONLY" />
 			<compilerflag value="-DBIMG_CONFIG_ENCODE_WIC=0" />
 
 		</section>
 
 		<section>
 
+			<file name="${NATIVE_TOOLKIT_PATH}/bimg/src/astc_sse42.cpp" />
 			<file name="${NATIVE_TOOLKIT_PATH}/bimg/src/image.cpp" />
 			<file name="${NATIVE_TOOLKIT_PATH}/bimg/src/image_encode_wic.cpp" />
 
@@ -119,6 +121,8 @@
 			<compilerflag value="-DBX_CONFIG_DEBUG=0" unless="debug" />
 
 			<compilerflag value="-DASTCENC_DECOMPRESS_ONLY" />
+			<!-- MSVC does not define __SSE2__, without this the decoder has no SIMD -->
+			<compilerflag value="-DASTCENC_SSE=20" if="isMsvc" unless="HXCPP_ARM64" />
 
 		</section>
 

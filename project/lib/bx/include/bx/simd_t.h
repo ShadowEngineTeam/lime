@@ -52,6 +52,7 @@
 #define BX_SIMD_LANGEXT   0
 #define BX_SIMD_NEON      0
 #define BX_SIMD_SSE       0
+#define BX_SIMD_SSE4      0
 #define BX_SIMD_WASM      0
 #define BX_SIMD_SUPPORTED 0
 
@@ -86,15 +87,16 @@ extern "C" float __cdecl fmaf(float, float, float);
 #	endif // BX_COMPILER_MSVC
 #endif // BX_CONFIG_FMA
 
-#if BX_CPU_X86 && defined(__SSE4_2__)
+#if BX_CPU_X86 && (defined(__SSE2__) || (BX_COMPILER_MSVC && (BX_ARCH_64BIT || _M_IX86_FP >= 2) ) )
 #	include <emmintrin.h>
-#	include <smmintrin.h> // SSE4.1  minspec is SSE4.2 so always available
-#	if defined(__SSE4_2__) || BX_COMPILER_MSVC
-#		include <nmmintrin.h>
-#	endif
 #	include <xmmintrin.h>
 #	undef  BX_SIMD_SSE
 #	define BX_SIMD_SSE 1
+#	if defined(__SSE4_2__) || defined(__AVX__)
+#		include <nmmintrin.h>
+#		undef  BX_SIMD_SSE4
+#		define BX_SIMD_SSE4 1
+#	endif // defined(__SSE4_2__) || defined(__AVX__)
 #elif defined(__ARM_NEON__) || defined(__ARM_NEON) || (BX_COMPILER_MSVC && BX_CPU_ARM && BX_ARCH_64BIT)
 #	include <arm_neon.h>
 #	undef  BX_SIMD_NEON

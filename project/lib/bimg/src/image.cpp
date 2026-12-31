@@ -8,12 +8,30 @@
 
 #if BIMG_CONFIG_DECODE_ASTC
 #include <astcenc.h>
+#include "astc_sse42.h"
 #endif
 
 #include <bx/debug.h>
 
 namespace bimg
 {
+#if BIMG_CONFIG_DECODE_ASTC
+#include "astc_decode.inl"
+
+	static astcenc_error astcDecode(uint32_t _blockWidth, uint32_t _blockHeight, const void* _src, size_t _size, void* _dst, uint32_t _width, uint32_t _height)
+	{
+#	if BIMG_ASTC_SSE42
+		static const bool s_sse42 = astcSse42Supported();
+		if (s_sse42)
+		{
+			return astcenc_error(astcDecodeSse42(_blockWidth, _blockHeight, _src, _size, _dst, _width, _height) );
+		}
+#	endif // BIMG_ASTC_SSE42
+
+		return astcDecodeImpl(_blockWidth, _blockHeight, _src, _size, _dst, _width, _height);
+	}
+#endif // BIMG_CONFIG_DECODE_ASTC
+
 	static const ImageBlockInfo s_imageBlockInfo[] =
 	{
 		//  +--------------------------------------------- bits per pixel
@@ -6730,74 +6748,28 @@ namespace bimg
 			{
 					const bimg::ImageBlockInfo& astcBlockInfo = bimg::getBlockInfo(_srcFormat);
 
-					astcenc_config config{};
-
-					astcenc_error status = astcenc_config_init(
-						  ASTCENC_PRF_LDR
-						, astcBlockInfo.blockWidth
-						, astcBlockInfo.blockHeight
-						, 1
-						, ASTCENC_PRE_MEDIUM
-						, ASTCENC_FLG_DECOMPRESS_ONLY
-						, &config
-						);
-
-					if (status != ASTCENC_SUCCESS)
-					{
-						BX_TRACE("astc error in config init %s", astcenc_get_error_string(status));
-						imageCheckerboard(_dst, _width, _height, _dstPitch, 16, UINT32_C(0xff000000), UINT32_C(0xffffff00) );
-						break;
-					}
-
-					astcenc_context* context;
-					status = astcenc_context_alloc(&config, 1, &context);
-
-					if (status != ASTCENC_SUCCESS)
-					{
-						BX_TRACE("astc error in context alloc %s", astcenc_get_error_string(status));
-						imageCheckerboard(_dst, _width, _height, _dstPitch, 16, UINT32_C(0xff000000), UINT32_C(0xffffff00) );
-						break;
-					}
-
 					const uint32_t tightPitch = _width*4;
 					void* imageData = tightPitch == _dstPitch
 						? _dst
 						: bx::alloc(_allocator, size_t(tightPitch)*_height)
 						;
 
-					//Put image data into an astcenc_image
-					astcenc_image image{};
-					image.dim_x     = _width;
-					image.dim_y     = _height;
-					image.dim_z     = 1;
-					image.data_type = ASTCENC_TYPE_U8;
-					image.data      = &imageData;
-
 					const uint64_t size = imageGetSize(NULL, _width, _height, 0, false, false, 1, _srcFormat);
 
-					static const astcenc_swizzle swizzle
-					{   //0123/rgba swizzle corresponds to ASTC_RGBA
-						ASTCENC_SWZ_R,
-						ASTCENC_SWZ_G,
-						ASTCENC_SWZ_B,
-						ASTCENC_SWZ_A,
-					};
-
-					status = astcenc_decompress_image(
-						  context
-						, (const uint8_t*)_src
+					const astcenc_error status = astcDecode(
+						  astcBlockInfo.blockWidth
+						, astcBlockInfo.blockHeight
+						, _src
 						, size_t(size)
-						, &image
-						, &swizzle
-						, 0
+						, imageData
+						, _width
+						, _height
 						);
 
 					if (status != ASTCENC_SUCCESS)
 					{
-						BX_TRACE("astc error in compress image %s", astcenc_get_error_string(status));
+						BX_TRACE("astc error in decompress image %s", astcenc_get_error_string(status));
 						imageCheckerboard(_dst, _width, _height, _dstPitch, 16, UINT32_C(0xff000000), UINT32_C(0xffffff00) );
-
-						astcenc_context_free(context);
 
 						if (imageData != _dst)
 						{
@@ -6806,8 +6778,6 @@ namespace bimg
 
 						break;
 					}
-
-					astcenc_context_free(context);
 
 					if (imageData != _dst)
 					{
