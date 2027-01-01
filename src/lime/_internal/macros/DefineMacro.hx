@@ -39,6 +39,7 @@ class DefineMacro
 				Compiler.define("lime-nanovg");
 				Compiler.define("lime-harfbuzz");
 				Compiler.define("lime-miniaudio");
+				Compiler.define("lime-hidapi");
 
 				Compiler.define("lime-cffi");
 			}

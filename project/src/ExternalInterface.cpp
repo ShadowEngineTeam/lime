@@ -1876,6 +1876,9 @@ extern "C" int lime_ma_register_prims();
 #ifdef LIME_BGFX
 extern "C" int lime_bgfx_register_prims();
 #endif
+#ifdef LIME_HIDAPI
+extern "C" int lime_hid_register_prims();
+#endif
 #ifdef ANDROID
 extern "C" int lime_jni_register_prims();
 #endif
@@ -1893,6 +1896,9 @@ extern "C" int lime_register_prims()
 #endif
 #ifdef LIME_BGFX
 	lime_bgfx_register_prims();
+#endif
+#ifdef LIME_HIDAPI
+	lime_hid_register_prims();
 #endif
 #ifdef ANDROID
 	lime_jni_register_prims();

@@ -11,6 +11,7 @@
 	<define name="lime-cffi" if="native" />
 	<define name="lime-harfbuzz" if="native" />
 	<define name="lime-miniaudio" if="native" />
+	<define name="lime-hidapi" if="native" />
 	<define name="lime-native" if="native" />
 	<define name="lime-bgfx" />
 	<define name="lime-nanovg" />
