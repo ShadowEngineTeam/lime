@@ -8,45 +8,51 @@
 namespace lime
 {
 
-	bool LZMA::Compress(Bytes *data, Bytes *result)
+	bool LZMA::Compress(value buffer, value bytes)
 	{
-		if (data == NULL || data->b == NULL || data->length <= 0)
+		Bytes data(buffer);
+		Bytes result(bytes);
+
+		if (data.b == NULL || data.length <= 0)
 		{
-			result->Resize(0);
+			result.Resize(0);
 
 			return false;
 		}
 
-		SizeT inputBufferSize = data->length;
+		SizeT inputBufferSize = data.length;
 		SizeT maxOutputSize = inputBufferSize + inputBufferSize / 5 + (1 << 16);
-		result->Resize(LZMA_PROPS_SIZE + sizeof(UInt64) + maxOutputSize);
+		result.Resize(LZMA_PROPS_SIZE + sizeof(UInt64) + maxOutputSize);
 
-		Byte *outPtr = result->b;
+		Byte *outPtr = result.b;
 		SizeT propsSize = LZMA_PROPS_SIZE;
 		UInt64 uncompressedLength = (UInt64)inputBufferSize;
 		memcpy(outPtr + LZMA_PROPS_SIZE, &uncompressedLength, sizeof(UInt64));
 
 		Byte *compressedDataPtr = outPtr + LZMA_PROPS_SIZE + sizeof(UInt64);
 		SizeT actualCompressedSize = maxOutputSize;
-		SRes res = LzmaCompress(compressedDataPtr, &actualCompressedSize, data->b, inputBufferSize, outPtr, &propsSize, -1, (1 << 20), -1, -1, -1, -1, inputBufferSize > (1 << 20) ? 2 : 1);
+		SRes res = LzmaCompress(compressedDataPtr, &actualCompressedSize, data.b, inputBufferSize, outPtr, &propsSize, -1, (1 << 20), -1, -1, -1, -1, inputBufferSize > (1 << 20) ? 2 : 1);
 
 		if (res == SZ_OK)
 		{
-			result->Resize(LZMA_PROPS_SIZE + sizeof(UInt64) + actualCompressedSize);
+			result.Resize(LZMA_PROPS_SIZE + sizeof(UInt64) + actualCompressedSize);
 
 			return true;
 		}
 
-		result->Resize(0);
+		result.Resize(0);
 
 		return false;
 	}
 
-	bool LZMA::Decompress(Bytes *data, Bytes *result)
+	bool LZMA::Decompress(value buffer, value bytes)
 	{
-		if (data == NULL || data->b == NULL || data->length < (LZMA_PROPS_SIZE + sizeof(UInt64)))
+		Bytes data(buffer);
+		Bytes result(bytes);
+
+		if (data.b == NULL || data.length < (LZMA_PROPS_SIZE + sizeof(UInt64)))
 		{
-			result->Resize(0);
+			result.Resize(0);
 
 			return false;
 		}
@@ -54,9 +60,9 @@ namespace lime
 		CLzmaDec decoder;
 		LzmaDec_CONSTRUCT(&decoder)
 
-		if (LzmaDec_AllocateProbs(&decoder, data->b, LZMA_PROPS_SIZE, &g_Alloc) != SZ_OK)
+		if (LzmaDec_AllocateProbs(&decoder, data.b, LZMA_PROPS_SIZE, &g_Alloc) != SZ_OK)
 		{
-			result->Resize(0);
+			result.Resize(0);
 
 			return false;
 		}
@@ -65,23 +71,23 @@ namespace lime
 
 		// All bits are set if it isn't known, then the data has an end mark
 		UInt64 size = 0;
-		memcpy(&size, data->b + LZMA_PROPS_SIZE, sizeof(UInt64));
+		memcpy(&size, data.b + LZMA_PROPS_SIZE, sizeof(UInt64));
 
 		// The size can be wrong, so it only decides how much to start with
-		UInt64 limit = (UInt64)data->length * 64 + (1 << 20);
+		UInt64 limit = (UInt64)data.length * 64 + (1 << 20);
 		UInt64 capacity = size < limit ? size : limit;
 
-		const Byte *input = data->b + LZMA_PROPS_SIZE + sizeof(UInt64);
-		SizeT remaining = data->length - LZMA_PROPS_SIZE - sizeof(UInt64);
+		const Byte *input = data.b + LZMA_PROPS_SIZE + sizeof(UInt64);
+		SizeT remaining = data.length - LZMA_PROPS_SIZE - sizeof(UInt64);
 		ELzmaStatus status = LZMA_STATUS_NOT_SPECIFIED;
 		bool success = false;
 
 		while (capacity <= INT_MAX)
 		{
-			result->Resize((int)capacity);
+			result.Resize((int)capacity);
 
 			// The output is also the dictionary
-			decoder.dic = result->b;
+			decoder.dic = result.b;
 			decoder.dicBufSize = (SizeT)capacity;
 
 			SizeT inputSize = remaining;
@@ -111,7 +117,7 @@ namespace lime
 
 		LzmaDec_FreeProbs(&decoder, &g_Alloc);
 
-		result->Resize(success ? (int)decoder.dicPos : 0);
+		result.Resize(success ? (int)decoder.dicPos : 0);
 
 		return success;
 	}

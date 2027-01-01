@@ -81,7 +81,7 @@ namespace lime
 #endif
 	}
 
-	Window::Window(Application *application, int width, int height, int flags, const char *title)
+	Window::Window(Application *application, int width, int height, int flags, value title)
 	{
 		bgfxRenderer = false;
 		sdlWindow = 0;
@@ -131,9 +131,11 @@ namespace lime
 		{
 			SDL_PropertiesID props = SDL_CreateProperties();
 
-			if (title && (*title))
+			const char *titleText = val_string(title);
+
+			if (titleText && *titleText)
 			{
-				SDL_SetStringProperty(props, SDL_PROP_WINDOW_CREATE_TITLE_STRING, title);
+				SDL_SetStringProperty(props, SDL_PROP_WINDOW_CREATE_TITLE_STRING, titleText);
 			}
 
 			SDL_SetNumberProperty(props, SDL_PROP_WINDOW_CREATE_WIDTH_NUMBER, width);
@@ -287,158 +289,14 @@ namespace lime
 		}
 	}
 
-	int Window::Alert(int type, const char *message, const char *title, const char **buttons, int count)
+	void Window::SetAlwaysOnTop(bool alwaysOnTop)
 	{
-		SDL_MessageBoxFlags flags = SDL_MESSAGEBOX_BUTTONS_LEFT_TO_RIGHT;
-
-		switch (type)
-		{
-			case 0:
-				flags |= SDL_MESSAGEBOX_ERROR;
-				break;
-
-			case 1:
-				flags |= SDL_MESSAGEBOX_WARNING;
-				break;
-
-			case 2:
-				flags |= SDL_MESSAGEBOX_INFORMATION;
-				break;
-		}
-
-		SDL_MessageBoxData data;
-		SDL_zero(data);
-		data.flags = flags;
-		data.title = title;
-		data.message = message;
-		data.window = sdlWindow;
-
-		std::vector<SDL_MessageBoxButtonData> sdlButtons;
-
-		sdlButtons.reserve(count);
-
-		if (count == 1)
-		{
-			SDL_MessageBoxButtonData button;
-			button.flags = SDL_MESSAGEBOX_BUTTON_RETURNKEY_DEFAULT;
-			button.buttonID = 0;
-			button.text = buttons[0];
-			sdlButtons.push_back(button);
-		}
-		else
-		{
-			for (int i = 0; i < count; ++i)
-			{
-				SDL_MessageBoxButtonData button;
-				SDL_zero(button);
-				button.buttonID = i;
-				button.text = buttons[i];
-				sdlButtons.push_back(button);
-			}
-		}
-
-		data.numbuttons = sdlButtons.size();
-		data.buttons = sdlButtons.data();
-
-		int buttonID;
-
-		if (!SDL_ShowMessageBox(&data, &buttonID))
-		{
-			buttonID = -1;
-		}
-
-		return buttonID;
+		SDL_SetWindowAlwaysOnTop(sdlWindow, alwaysOnTop);
 	}
 
-	bool Window::SetVSyncMode(int mode)
+	void Window::SetBorderless(bool borderless)
 	{
-		// bgfx has no adaptive vsync
-		bool result = false;
-		if (bgfxRenderer)
-			result = BGFXBindings::SetVSync(mode != WINDOW_VSYNC_OFF);
-
-		#ifdef __EMSCRIPTEN__
-		if (currentApplication)
-		{
-			currentApplication->SetVSync(mode != WINDOW_VSYNC_OFF);
-			return true;
-		}
-		#endif
-
-		return result;
-	}
-
-	void Window::Close()
-	{
-		if (bgfxRenderer)
-		{
-			if (BGFXBindings::defaultWindow == sdlWindow)
-			{
-				BGFXBindings::Shutdown();
-				BGFXBindings::defaultWindow = NULL;
-			}
-
-			bgfxRenderer = false;
-		}
-
-		if (sdlWindow)
-		{
-			SDL_DestroyWindow(sdlWindow);
-			sdlWindow = 0;
-		}
-	}
-
-	bool Window::SetVisible(bool visible)
-	{
-		if (visible)
-		{
-			SDL_ShowWindow(sdlWindow);
-		}
-		else
-		{
-			SDL_HideWindow(sdlWindow);
-		}
-
-		return !(SDL_GetWindowFlags(sdlWindow) & SDL_WINDOW_HIDDEN);
-	}
-
-	// bgfx presents and owns its context
-	void Window::ContextFlip() {}
-
-	void Window::ContextMakeCurrent() {}
-
-	void Window::Focus()
-	{
-		SDL_RaiseWindow(sdlWindow);
-	}
-
-	void *Window::GetHandle()
-	{
-		SDL_PropertiesID props = SDL_GetWindowProperties(sdlWindow);
-
-#if defined(SDL_VIDEO_DRIVER_WINDOWS)
-		void *hwnd = nullptr;
-		SDL_GetPointerProperty(props, SDL_PROP_WINDOW_WIN32_HWND_POINTER, &hwnd);
-		return hwnd;
-#elif defined(SDL_VIDEO_DRIVER_X11)
-		unsigned long x11win = 0;
-		SDL_GetNumberProperty(props, SDL_PROP_WINDOW_X11_WINDOW_NUMBER, &x11win);
-		return (void *)(uintptr_t)x11win;
-#elif defined(SDL_VIDEO_DRIVER_WAYLAND)
-		void *wlSurface = nullptr;
-		SDL_GetPointerProperty(props, SDL_PROP_WINDOW_WAYLAND_SURFACE_POINTER, &wlSurface);
-		return wlSurface;
-#elif defined(SDL_VIDEO_DRIVER_ANDROID)
-		void *native = nullptr;
-		SDL_GetPointerProperty(props, SDL_PROP_WINDOW_ANDROID_WINDOW_POINTER, &native);
-		return native;
-#elif defined(SDL_VIDEO_DRIVER_COCOA)
-		void *cocoa = nullptr;
-		SDL_GetPointerProperty(props, SDL_PROP_WINDOW_COCOA_WINDOW_POINTER, &cocoa);
-		return cocoa;
-#else
-		return nullptr;
-#endif
+		SDL_SetWindowBordered(sdlWindow, !borderless);
 	}
 
 	void *Window::GetContext()
@@ -449,6 +307,32 @@ namespace lime
 	const char *Window::GetContextType()
 	{
 		return bgfxRenderer ? "bgfx" : "none";
+	}
+
+	void Window::SetCursor(SystemCursor cursor)
+	{
+		if (cursor != currentCursor)
+		{
+			if (currentCursor == HIDDEN)
+			{
+				SDL_ShowCursor();
+			}
+
+			switch (cursor)
+			{
+				case HIDDEN:
+
+					SDL_HideCursor();
+					break;
+
+				default:
+
+					SDL_SetCursor((SDL_Cursor *)Cursor::GetSystemCursor(cursor));
+					break;
+			}
+
+			currentCursor = cursor;
+		}
 	}
 
 	int Window::GetDisplay()
@@ -468,52 +352,22 @@ namespace lime
 		return alloc_null();
 	}
 
-	int Window::GetHeight()
+	void Window::SetDisplayMode(value displayMode)
 	{
-		int width;
-		int height;
+		if (val_is_null(displayMode))
+		{
+			SDL_SetWindowFullscreenMode(sdlWindow, NULL);
+			return;
+		}
 
-#ifndef IPHONE
-		SDL_GetWindowSize(sdlWindow, &width, &height);
-#else
-		SDL_GetWindowSizeInPixels(sdlWindow, &width, &height);
-#endif
+		DisplayMode mode(displayMode);
 
-		return height;
-	}
+		SDL_DisplayMode sdlDisplayMode;
 
-	uint32_t Window::GetID()
-	{
-		return SDL_GetWindowID(sdlWindow);
-	}
-
-	bool Window::GetMouseLock()
-	{
-		// SDL remembers what was asked for. The mouse is only held while the window has the focus,
-		// and on the web while the browser agrees, which it stops doing when Escape is pressed
-		if (!SDL_GetWindowRelativeMouseMode(sdlWindow))
-			return false;
-
-#if defined(__EMSCRIPTEN__)
-		EmscriptenPointerlockChangeEvent status;
-		return emscripten_get_pointerlock_status(&status) == EMSCRIPTEN_RESULT_SUCCESS && status.isActive;
-#else
-		return SDL_GetKeyboardFocus() == sdlWindow;
-#endif
-	}
-
-	float Window::GetOpacity()
-	{
-		return SDL_GetWindowOpacity(sdlWindow);
-	}
-
-	double Window::GetScale()
-	{
-#ifndef IPHONE
-		return SDL_GetWindowPixelDensity(sdlWindow);
-#else
-		return 1;
-#endif
+		if (SDL_GetClosestFullscreenDisplayMode(SDL_GetDisplayForWindow(sdlWindow), mode.width, mode.height, mode.refreshRate, true, &sdlDisplayMode))
+		{
+			SDL_SetWindowFullscreenMode(sdlWindow, &sdlDisplayMode);
+		}
 	}
 
 	double Window::GetDisplayScale()
@@ -568,9 +422,54 @@ namespace lime
 		rect->height = area.h * scaleY;
 	}
 
-	bool Window::GetTextInputEnabled()
+	void Window::SetFullscreen(bool fullscreen)
 	{
-		return SDL_TextInputActive(sdlWindow);
+		SDL_SetWindowFullscreen(sdlWindow, fullscreen);
+	}
+
+	void *Window::GetHandle()
+	{
+		SDL_PropertiesID props = SDL_GetWindowProperties(sdlWindow);
+
+#if defined(SDL_PLATFORM_WIN32)
+		return SDL_GetPointerProperty(props, SDL_PROP_WINDOW_WIN32_HWND_POINTER, nullptr);
+#elif defined(SDL_PLATFORM_MACOS)
+		return SDL_GetPointerProperty(props, SDL_PROP_WINDOW_COCOA_WINDOW_POINTER, nullptr);
+#elif defined(SDL_PLATFORM_IOS)
+		return SDL_GetPointerProperty(props, SDL_PROP_WINDOW_UIKIT_WINDOW_POINTER, nullptr);
+#elif defined(SDL_PLATFORM_ANDROID)
+		return SDL_GetPointerProperty(props, SDL_PROP_WINDOW_ANDROID_WINDOW_POINTER, nullptr);
+#elif defined(SDL_PLATFORM_LINUX)
+		const char *driver = SDL_GetCurrentVideoDriver();
+
+		if (SDL_strcmp(driver, "x11") == 0)
+		{
+			return (void *)(uintptr_t)SDL_GetNumberProperty(props, SDL_PROP_WINDOW_X11_WINDOW_NUMBER, 0);
+		}
+
+		if (SDL_strcmp(driver, "wayland") == 0)
+		{
+			return SDL_GetPointerProperty(props, SDL_PROP_WINDOW_WAYLAND_SURFACE_POINTER, nullptr);
+		}
+
+		return nullptr;
+#else
+		return nullptr;
+#endif
+	}
+
+	int Window::GetHeight()
+	{
+		int width;
+		int height;
+
+#ifndef IPHONE
+		SDL_GetWindowSize(sdlWindow, &width, &height);
+#else
+		SDL_GetWindowSizeInPixels(sdlWindow, &width, &height);
+#endif
+
+		return height;
 	}
 
 	int Window::GetWidth()
@@ -585,6 +484,219 @@ namespace lime
 #endif
 
 		return width;
+	}
+
+	void Window::Resize(int width, int height)
+	{
+		SDL_SetWindowSize(sdlWindow, width, height);
+	}
+
+	void Window::SetMinimumSize(int width, int height)
+	{
+		SDL_SetWindowMinimumSize(sdlWindow, width, height);
+	}
+
+	void Window::SetMaximumSize(int width, int height)
+	{
+		SDL_SetWindowMaximumSize(sdlWindow, width, height);
+	}
+
+	void Window::SetIcon(value buffer)
+	{
+		ImageBuffer imageBuffer(buffer);
+
+		SDL_PixelFormat format = SDL_GetPixelFormatForMasks(imageBuffer.bitsPerPixel, 0x000000FF, 0x0000FF00, 0x00FF0000, 0xFF000000);
+
+		SDL_Surface *surface = SDL_CreateSurfaceFrom(imageBuffer.width, imageBuffer.height, format, imageBuffer.data->buffer->b, imageBuffer.Stride());
+
+		if (surface)
+		{
+			SDL_SetWindowIcon(sdlWindow, surface);
+
+			SDL_DestroySurface(surface);
+		}
+	}
+
+	void Window::SetIconWithAlternatives(value buffer, value altBuffers)
+	{
+		ImageBuffer mainImage(buffer);
+
+		SDL_PixelFormat mainFormat = SDL_GetPixelFormatForMasks(mainImage.bitsPerPixel, 0x000000FF, 0x0000FF00, 0x00FF0000, 0xFF000000);
+
+		SDL_Surface *mainSurface = SDL_CreateSurfaceFrom(mainImage.width, mainImage.height, mainFormat, mainImage.data->buffer->b, mainImage.Stride());
+
+		if (mainSurface)
+		{
+			const int count = val_is_null(altBuffers) ? 0 : val_array_size(altBuffers);
+
+			for (int i = 0; i < count; ++i)
+			{
+				ImageBuffer altImage(val_array_i(altBuffers, i));
+
+				SDL_PixelFormat altFormat = SDL_GetPixelFormatForMasks(altImage.bitsPerPixel, 0x000000FF, 0x0000FF00, 0x00FF0000, 0xFF000000);
+
+				SDL_Surface *altSurface = SDL_CreateSurfaceFrom(altImage.width, altImage.height, altFormat, altImage.data->buffer->b, altImage.Stride());
+
+				if (altSurface)
+				{
+					SDL_AddSurfaceAlternateImage(mainSurface, altSurface);
+
+					SDL_DestroySurface(altSurface);
+				}
+			}
+
+			SDL_SetWindowIcon(sdlWindow, mainSurface);
+
+			SDL_DestroySurface(mainSurface);
+		}
+	}
+
+	uint32_t Window::GetID()
+	{
+		return SDL_GetWindowID(sdlWindow);
+	}
+
+	void Window::SetMaximized(bool maximized)
+	{
+		if (maximized)
+		{
+			SDL_MaximizeWindow(sdlWindow);
+		}
+		else
+		{
+			SDL_RestoreWindow(sdlWindow);
+		}
+	}
+
+	void Window::SetMinimized(bool minimized)
+	{
+		if (minimized)
+		{
+			SDL_MinimizeWindow(sdlWindow);
+		}
+		else
+		{
+			SDL_RestoreWindow(sdlWindow);
+		}
+	}
+
+	bool Window::GetMouseLock()
+	{
+		// SDL remembers what was asked for. The mouse is only held while the window has the focus,
+		// and on the web while the browser agrees, which it stops doing when Escape is pressed
+		if (!SDL_GetWindowRelativeMouseMode(sdlWindow))
+			return false;
+
+#if defined(__EMSCRIPTEN__)
+		EmscriptenPointerlockChangeEvent status;
+		return emscripten_get_pointerlock_status(&status) == EMSCRIPTEN_RESULT_SUCCESS && status.isActive;
+#else
+		return SDL_GetKeyboardFocus() == sdlWindow;
+#endif
+	}
+
+	void Window::SetMouseLock(bool mouseLock)
+	{
+#if defined(__EMSCRIPTEN__)
+		// SDL does nothing when it is on already, even after the browser took the mouse back
+		if (mouseLock && !GetMouseLock())
+			SDL_SetWindowRelativeMouseMode(sdlWindow, false);
+#endif
+
+		SDL_SetWindowRelativeMouseMode(sdlWindow, mouseLock);
+	}
+
+	float Window::GetOpacity()
+	{
+		return SDL_GetWindowOpacity(sdlWindow);
+	}
+
+	void Window::SetOpacity(float opacity)
+	{
+		SDL_SetWindowOpacity(sdlWindow, opacity);
+	}
+
+	void Window::SetResizable(bool resizable)
+	{
+		SDL_SetWindowResizable(sdlWindow, resizable);
+	}
+
+	double Window::GetScale()
+	{
+#ifndef IPHONE
+		return SDL_GetWindowPixelDensity(sdlWindow);
+#else
+		return 1;
+#endif
+	}
+
+	bool Window::GetTextInputEnabled()
+	{
+		return SDL_TextInputActive(sdlWindow);
+	}
+
+	void Window::SetTextInputEnabled(bool enabled)
+	{
+		if (enabled)
+		{
+			SDL_StartTextInput(sdlWindow);
+		}
+		else
+		{
+			SDL_StopTextInput(sdlWindow);
+		}
+	}
+
+	void Window::SetTextInputRect(value rect)
+	{
+		SDL_Rect bounds = {0, 0, 0, 0};
+
+		if (!val_is_null(rect))
+		{
+			Rectangle area(rect);
+
+			bounds.x = area.x;
+			bounds.y = area.y;
+			bounds.w = area.width;
+			bounds.h = area.height;
+		}
+
+		SDL_SetTextInputArea(sdlWindow, &bounds, 0);
+	}
+
+	void Window::SetTitle(value title)
+	{
+		SDL_SetWindowTitle(sdlWindow, val_string(title));
+	}
+
+	void Window::SetVisible(bool visible)
+	{
+		if (visible)
+		{
+			SDL_ShowWindow(sdlWindow);
+		}
+		else
+		{
+			SDL_HideWindow(sdlWindow);
+		}
+	}
+
+	bool Window::SetVSyncMode(int mode)
+	{
+		// bgfx has no adaptive vsync
+		bool result = false;
+		if (bgfxRenderer)
+			result = BGFXBindings::SetVSync(mode != WINDOW_VSYNC_OFF);
+
+		#ifdef __EMSCRIPTEN__
+		if (currentApplication)
+		{
+			currentApplication->SetVSync(mode != WINDOW_VSYNC_OFF);
+			return true;
+		}
+		#endif
+
+		return result;
 	}
 
 	int Window::GetX()
@@ -612,206 +724,101 @@ namespace lime
 		SDL_SetWindowPosition(sdlWindow, x, y);
 	}
 
-	void Window::ReadPixels(ImageBuffer *buffer, Rectangle *rect) {}
-
-	void Window::Resize(int width, int height)
+	int Window::Alert(int type, value message, value title, value buttons)
 	{
-		SDL_SetWindowSize(sdlWindow, width, height);
-	}
+		SDL_MessageBoxFlags flags = SDL_MESSAGEBOX_BUTTONS_LEFT_TO_RIGHT;
 
-	void Window::SetMinimumSize(int width, int height)
-	{
-		SDL_SetWindowMinimumSize(sdlWindow, width, height);
-	}
-
-	void Window::SetMaximumSize(int width, int height)
-	{
-		SDL_SetWindowMaximumSize(sdlWindow, width, height);
-	}
-
-	bool Window::SetBorderless(bool borderless)
-	{
-		SDL_SetWindowBordered(sdlWindow, !borderless);
-		return borderless;
-	}
-
-	void Window::SetCursor(SystemCursor cursor)
-	{
-		if (cursor != currentCursor)
+		switch (type)
 		{
-			if (currentCursor == HIDDEN)
+			case 0:
+				flags |= SDL_MESSAGEBOX_ERROR;
+				break;
+
+			case 1:
+				flags |= SDL_MESSAGEBOX_WARNING;
+				break;
+
+			case 2:
+				flags |= SDL_MESSAGEBOX_INFORMATION;
+				break;
+		}
+
+		std::vector<SDL_MessageBoxButtonData> sdlButtons;
+
+		if (!val_is_null(buttons))
+		{
+			int buttonCount = val_array_size(buttons);
+
+			sdlButtons.reserve(buttonCount);
+
+			for (int i = 0; i < buttonCount; ++i)
 			{
-				SDL_ShowCursor();
-			}
+				SDL_MessageBoxButtonData button;
 
-			switch (cursor)
-			{
-				case HIDDEN:
+				SDL_zero(button);
 
-					SDL_HideCursor();
-					break;
+				button.buttonID = i;
 
-				default:
+				button.text = val_string(val_array_i(buttons, i));
 
-					SDL_SetCursor((SDL_Cursor *)Cursor::GetSystemCursor(cursor));
-					break;
-			}
-
-			currentCursor = cursor;
-		}
-	}
-
-	void Window::SetDisplayMode(value displayMode)
-	{
-		if (val_is_null(displayMode))
-		{
-			SDL_SetWindowFullscreenMode(sdlWindow, NULL);
-			return;
-		}
-
-		DisplayMode mode(displayMode);
-
-		SDL_DisplayMode sdlDisplayMode;
-
-		if (SDL_GetClosestFullscreenDisplayMode(SDL_GetDisplayForWindow(sdlWindow), mode.width, mode.height, mode.refreshRate, true, &sdlDisplayMode))
-		{
-			SDL_SetWindowFullscreenMode(sdlWindow, &sdlDisplayMode);
-		}
-	}
-
-	bool Window::SetFullscreen(bool fullscreen)
-	{
-		SDL_SetWindowFullscreen(sdlWindow, fullscreen);
-		return fullscreen;
-	}
-
-	void Window::SetIcon(ImageBuffer *imageBuffer)
-	{
-		SDL_PixelFormat format = SDL_GetPixelFormatForMasks(imageBuffer->bitsPerPixel, 0x000000FF, 0x0000FF00, 0x00FF0000, 0xFF000000);
-
-		SDL_Surface *surface = SDL_CreateSurfaceFrom(imageBuffer->width, imageBuffer->height, format, imageBuffer->data->buffer->b, imageBuffer->Stride());
-
-		if (surface)
-		{
-			SDL_SetWindowIcon(sdlWindow, surface);
-			SDL_DestroySurface(surface);
-		}
-	}
-
-	void Window::SetIconWithAlternatives(ImageBuffer *mainImage, ImageBuffer *altImages, int count)
-	{
-		SDL_PixelFormat mainFormat = SDL_GetPixelFormatForMasks(mainImage->bitsPerPixel, 0x000000FF, 0x0000FF00, 0x00FF0000, 0xFF000000);
-		SDL_Surface *mainSurface = SDL_CreateSurfaceFrom(mainImage->width, mainImage->height, mainFormat, mainImage->data->buffer->b, mainImage->Stride());
-
-		if (mainSurface)
-		{
-			for (int i = 0; i < count; ++i)
-			{
-				SDL_PixelFormat altFormat = SDL_GetPixelFormatForMasks(altImages[i].bitsPerPixel, 0x000000FF, 0x0000FF00, 0x00FF0000, 0xFF000000);
-				SDL_Surface *altSurface = SDL_CreateSurfaceFrom(altImages[i].width, altImages[i].height, altFormat, altImages[i].data->buffer->b, altImages[i].Stride());
-
-				if (altSurface)
+				if (buttonCount == 1)
 				{
-					SDL_AddSurfaceAlternateImage(mainSurface, altSurface);
-					SDL_DestroySurface(altSurface);
+					button.flags = SDL_MESSAGEBOX_BUTTON_RETURNKEY_DEFAULT;
 				}
+
+				sdlButtons.push_back(button);
+			}
+		}
+
+		SDL_MessageBoxData data;
+
+		SDL_zero(data);
+
+		data.flags = flags;
+		data.title = val_string(title);
+		data.message = val_string(message);
+		data.window = sdlWindow;
+		data.numbuttons = sdlButtons.size();
+		data.buttons = sdlButtons.data();
+
+		int buttonID = -1;
+
+		if (!SDL_ShowMessageBox(&data, &buttonID))
+		{
+			buttonID = -1;
+		}
+
+		return buttonID;
+	}
+
+	void Window::Close()
+	{
+		if (bgfxRenderer)
+		{
+			if (BGFXBindings::defaultWindow == sdlWindow)
+			{
+				BGFXBindings::Shutdown();
+				BGFXBindings::defaultWindow = NULL;
 			}
 
-			SDL_SetWindowIcon(sdlWindow, mainSurface);
-			SDL_DestroySurface(mainSurface);
+			bgfxRenderer = false;
 		}
-	}
 
-	bool Window::SetMaximized(bool maximized)
-	{
-		if (maximized)
+		if (sdlWindow)
 		{
-			SDL_MaximizeWindow(sdlWindow);
-		}
-		else
-		{
-			SDL_RestoreWindow(sdlWindow);
-		}
-
-		return maximized;
-	}
-
-	bool Window::SetMinimized(bool minimized)
-	{
-		if (minimized)
-		{
-			SDL_MinimizeWindow(sdlWindow);
-		}
-		else
-		{
-			SDL_RestoreWindow(sdlWindow);
-		}
-
-		return minimized;
-	}
-
-	void Window::SetMouseLock(bool mouseLock)
-	{
-#if defined(__EMSCRIPTEN__)
-		// SDL does nothing when it is on already, even after the browser took the mouse back
-		if (mouseLock && !GetMouseLock())
-			SDL_SetWindowRelativeMouseMode(sdlWindow, false);
-#endif
-
-		SDL_SetWindowRelativeMouseMode(sdlWindow, mouseLock);
-	}
-
-	void Window::SetOpacity(float opacity)
-	{
-		SDL_SetWindowOpacity(sdlWindow, opacity);
-	}
-
-	bool Window::SetResizable(bool resizable)
-	{
-		SDL_SetWindowResizable(sdlWindow, resizable);
-
-		return (SDL_GetWindowFlags(sdlWindow) & SDL_WINDOW_RESIZABLE);
-	}
-
-	void Window::SetTextInputEnabled(bool enabled)
-	{
-		if (enabled)
-		{
-			SDL_StartTextInput(sdlWindow);
-		}
-		else
-		{
-			SDL_StopTextInput(sdlWindow);
+			SDL_DestroyWindow(sdlWindow);
+			sdlWindow = 0;
 		}
 	}
 
-	void Window::SetTextInputRect(Rectangle *rect)
+	// bgfx presents and owns its context
+	void Window::ContextFlip() {}
+
+	void Window::ContextMakeCurrent() {}
+
+	void Window::Focus()
 	{
-		SDL_Rect bounds = {0, 0, 0, 0};
-
-		if (rect)
-		{
-			bounds.x = rect->x;
-			bounds.y = rect->y;
-			bounds.w = rect->width;
-			bounds.h = rect->height;
-		}
-
-		SDL_SetTextInputArea(sdlWindow, &bounds, 0);
-	}
-
-	const char *Window::SetTitle(const char *title)
-	{
-		SDL_SetWindowTitle(sdlWindow, title);
-
-		return title;
-	}
-
-	bool Window::SetAlwaysOnTop(bool alwaysOnTop)
-	{
-		SDL_SetWindowAlwaysOnTop(sdlWindow, alwaysOnTop);
-
-		return alwaysOnTop;
+		SDL_RaiseWindow(sdlWindow);
 	}
 
 	void Window::WarpMouse(int x, int y)

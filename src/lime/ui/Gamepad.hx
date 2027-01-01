@@ -34,13 +34,6 @@ class Gamepad
 		connected = true;
 	}
 
-	public static function addMappings(mappings:Array<String>):Void
-	{
-		#if (lime_cffi && !macro)
-		NativeCFFI.lime_gamepad_add_mappings(mappings);
-		#end
-	}
-
 	public function getButtonLabel(button:GamepadButton):GamepadButtonLabel
 	{
 		#if (lime_cffi && !macro)

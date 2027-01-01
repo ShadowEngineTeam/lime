@@ -43,69 +43,66 @@ namespace lime
 
 	class Application;
 
-	class Window
+	struct Window
 	{
-	  public:
-		Window(Application *application, int width, int height, int flags, const char *title);
-		~Window();
-
-		int Alert(int type, const char *message, const char *title, const char **buttons, int count);
-		bool SetVSyncMode(int mode);
-		void Close();
-		void ContextFlip();
-		void ContextMakeCurrent();
-		void Focus();
-		void *GetHandle();
-		void *GetContext();
-		const char *GetContextType();
-		int GetDisplay();
-		value GetDisplayMode();
-		int GetHeight();
-		uint32_t GetID();
-		bool GetMouseLock();
-		float GetOpacity();
-		double GetScale();
-		double GetDisplayScale();
-		void GetSafeArea(Rectangle *rect);
-		bool GetTextInputEnabled();
-		int GetWidth();
-		int GetX();
-		int GetY();
-		void Move(int x, int y);
-		void ReadPixels(ImageBuffer *buffer, Rectangle *rect);
-		void Resize(int width, int height);
-		void SetMinimumSize(int width, int height);
-		void SetMaximumSize(int width, int height);
-		bool SetBorderless(bool borderless);
-		void SetCursor(SystemCursor cursor);
-		void SetDisplayMode(value displayMode);
-		bool SetFullscreen(bool fullscreen);
-		void SetIcon(ImageBuffer *imageBuffer);
-		void SetIconWithAlternatives(ImageBuffer *mainImage, ImageBuffer *altImages, int count);
-		bool SetMaximized(bool maximized);
-		bool SetMinimized(bool minimized);
-		void SetMouseLock(bool mouseLock);
-		void SetOpacity(float opacity);
-		bool SetResizable(bool resizable);
-		void SetTextInputEnabled(bool enabled);
-		void SetTextInputRect(Rectangle *rect);
-		const char *SetTitle(const char *title);
-		bool SetVisible(bool visible);
-		bool SetAlwaysOnTop(bool alwaysOnTop);
-		void WarpMouse(int x, int y);
-		double GetDrawScale();
-		int GetNativeWidth();
-		int GetNativeHeight();
-
 		Application *currentApplication;
 		int flags;
 		SDL_Window *sdlWindow;
 
-	  private:
 		// Whether the window is drawn through bgfx
 		bool bgfxRenderer;
 		int contextWidth;
 		int contextHeight;
+
+		Window(Application *application, int width, int height, int flags, value title);
+		~Window();
+
+		void SetAlwaysOnTop(bool alwaysOnTop);
+		void SetBorderless(bool borderless);
+		void *GetContext();
+		const char *GetContextType();
+		void SetCursor(SystemCursor cursor);
+		int GetDisplay();
+		value GetDisplayMode();
+		void SetDisplayMode(value displayMode);
+		double GetDisplayScale();
+		void GetSafeArea(Rectangle *rect);
+		void SetFullscreen(bool fullscreen);
+		void *GetHandle();
+		int GetHeight();
+		int GetWidth();
+		void Resize(int width, int height);
+		void SetMinimumSize(int width, int height);
+		void SetMaximumSize(int width, int height);
+		void SetIcon(value buffer);
+		void SetIconWithAlternatives(value buffer, value altBuffers);
+		uint32_t GetID();
+		void SetMaximized(bool maximized);
+		void SetMinimized(bool minimized);
+		bool GetMouseLock();
+		void SetMouseLock(bool mouseLock);
+		float GetOpacity();
+		void SetOpacity(float opacity);
+		void SetResizable(bool resizable);
+		double GetScale();
+		bool GetTextInputEnabled();
+		void SetTextInputEnabled(bool enabled);
+		void SetTextInputRect(value rect);
+		void SetTitle(value title);
+		void SetVisible(bool visible);
+		bool SetVSyncMode(int mode);
+		int GetX();
+		int GetY();
+		void Move(int x, int y);
+		int Alert(int type, value message, value title, value buttons);
+		void Close();
+		void ContextFlip();
+		void ContextMakeCurrent();
+		void Focus();
+		void WarpMouse(int x, int y);
+		double GetDrawScale();
+		int GetNativeWidth();
+		int GetNativeHeight();
 	};
 
 } // namespace lime
