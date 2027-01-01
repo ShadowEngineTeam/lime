@@ -1162,6 +1162,11 @@ namespace lime
 		return KeyCode::ToScanCode(keyCode);
 	}
 
+	int lime_key_code_to_char_code(int keyCode, int modifier)
+	{
+		return KeyCode::ToCharCode(keyCode, modifier);
+	}
+
 	// Touch functions
 
 	value lime_touch_get_devices()
@@ -1788,6 +1793,7 @@ namespace lime
 	DEFINE_PRIME2(lime_joystick_get_sensor_data);
 	DEFINE_PRIME1(lime_key_code_from_scan_code);
 	DEFINE_PRIME1(lime_key_code_to_scan_code);
+	DEFINE_PRIME2(lime_key_code_to_char_code);
 	DEFINE_PRIME0(lime_touch_get_devices);
 	DEFINE_PRIME1(lime_touch_get_device_name);
 	DEFINE_PRIME1(lime_touch_get_device_type);

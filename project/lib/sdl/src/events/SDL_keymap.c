@@ -356,6 +356,9 @@ static SDL_Keycode SDL_GetDefaultKeyFromScancode(SDL_Scancode scancode, SDL_Keym
     switch (scancode) {
     case SDL_SCANCODE_DELETE:
         return SDLK_DELETE;
+    case SDL_SCANCODE_NONUSBACKSLASH:
+        // Lime: keyboards without Latin letters are QWERTY here, but they have this key too
+        return SDLK_LESS;
     case SDL_SCANCODE_CAPSLOCK:
         return SDLK_CAPSLOCK;
     case SDL_SCANCODE_F1:

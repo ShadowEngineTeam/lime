@@ -69,3 +69,8 @@ Local changes on top of that commit (keep them when re-vendoring):
 - src/video/emscripten/SDL_emscriptenevents.c: dropped files are read in order, before the drop-complete
   event. Unsafe file names are skipped, dropped files win over dropped text, and /tmp/filedrop is removed
   safely on cleanup.
+- src/events/SDL_keyboard.c and src/video/emscripten/SDL_emscriptenevents.c: on the web, keycodes are the keys
+  of the keyboard layout without Shift, Caps Lock and AltGr, like on the other platforms, and the keymap is learned
+  from the characters the browser gives.
+- src/events/SDL_keymap.c: the key next to the left shift of ISO keyboards is < when a layout without Latin letters
+  falls back to QWERTY. It had no keycode.

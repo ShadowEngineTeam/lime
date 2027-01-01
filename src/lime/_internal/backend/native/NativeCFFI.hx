@@ -153,6 +153,7 @@ class NativeCFFI
 	private static final lime_joystick_get_sensor_data = Prime.load("lime", "lime_joystick_get_sensor_data", "iio");
 	private static final lime_key_code_from_scan_code = Prime.load("lime", "lime_key_code_from_scan_code", "ii");
 	private static final lime_key_code_to_scan_code = Prime.load("lime", "lime_key_code_to_scan_code", "ii");
+	private static final lime_key_code_to_char_code = Prime.load("lime", "lime_key_code_to_char_code", "iii");
 	private static final lime_touch_get_devices = Prime.load("lime", "lime_touch_get_devices", "o");
 	private static final lime_touch_get_device_name = Prime.load("lime", "lime_touch_get_device_name", "io");
 	private static final lime_touch_get_device_type = Prime.load("lime", "lime_touch_get_device_type", "ii");
@@ -368,6 +369,7 @@ class NativeCFFI
 	private static final lime_joystick_get_sensor_data = CFFI.load("lime", "lime_joystick_get_sensor_data", 2);
 	private static final lime_key_code_from_scan_code = CFFI.load("lime", "lime_key_code_from_scan_code", 1);
 	private static final lime_key_code_to_scan_code = CFFI.load("lime", "lime_key_code_to_scan_code", 1);
+	private static final lime_key_code_to_char_code = CFFI.load("lime", "lime_key_code_to_char_code", 2);
 	private static final lime_touch_get_devices = CFFI.load("lime", "lime_touch_get_devices", 0);
 	private static final lime_touch_get_device_name = CFFI.load("lime", "lime_touch_get_device_name", 1);
 	private static final lime_touch_get_device_type = CFFI.load("lime", "lime_touch_get_device_type", 1);

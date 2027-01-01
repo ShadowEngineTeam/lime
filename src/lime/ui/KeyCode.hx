@@ -283,6 +283,19 @@ enum abstract KeyCode(Int) from Int to Int from UInt to UInt
 		#end
 	}
 
+	/**
+		The character the key types with the modifiers in the current keyboard layout, or 0 if it doesn't type one.
+		Dead keys and input methods can still change it, so text comes from `Window.onTextInput`.
+	**/
+	public static function toCharCode(keyCode:KeyCode, modifier:KeyModifier):Int
+	{
+		#if (lime_cffi && !macro)
+		return NativeCFFI.lime_key_code_to_char_code(keyCode, modifier);
+		#else
+		return 0;
+		#end
+	}
+
 	@:op(A > B) private static inline function gt(a:KeyCode, b:KeyCode):Bool
 	{
 		return (a : Int) > (b : Int);

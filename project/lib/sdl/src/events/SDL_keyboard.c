@@ -61,6 +61,7 @@ typedef struct SDL_Keyboard
     int num_pressed;
     int max_pressed;
     SDL_Keymap *keymap;
+    SDL_Keycode sent_keycodes[SDL_SCANCODE_COUNT]; // Lime: the ones SDL_SendKeyboardKeyAndKeycode was given
     Uint32 keycode_options;
     bool autorelease_pending;
     Uint64 hardware_timestamp;
@@ -515,6 +516,10 @@ SDL_Keycode SDL_GetKeyFromScancode(SDL_Scancode scancode, SDL_Keymod modstate, b
     SDL_Keyboard *keyboard = &SDL_keyboard;
 
     if (key_event) {
+        if (scancode > SDL_SCANCODE_UNKNOWN && scancode < SDL_SCANCODE_COUNT && keyboard->sent_keycodes[scancode]) {
+            return keyboard->sent_keycodes[scancode];
+        }
+
         SDL_Keymap *keymap = SDL_GetCurrentKeymap(false);
         const Uint32 keymap_flags = SDL_GetKeymapFlags(keymap);
         const bool numlock = (modstate & SDL_KMOD_NUM) != 0;
@@ -827,8 +832,8 @@ bool SDL_SendKeyboardKey(Uint64 timestamp, SDL_KeyboardID keyboardID, int rawcod
 bool SDL_SendKeyboardKeyAndKeycode(Uint64 timestamp, SDL_KeyboardID keyboardID, int rawcode, SDL_Scancode scancode, SDL_Keycode keycode, bool down)
 {
     if (down) {
-        // Make sure we have this keycode in our keymap
-        SetKeymapEntry(scancode, SDL_GetModState(), keycode);
+        // Lime: releases and repeats use it too
+        SDL_keyboard.sent_keycodes[scancode] = keycode;
     }
 
     return SDL_SendKeyboardKeyInternal(timestamp, KEYBOARD_HARDWARE, keyboardID, rawcode, scancode, down);

@@ -30,6 +30,7 @@
 #include "../../events/SDL_events_c.h"
 #include "../../events/SDL_keyboard_c.h"
 #include "../../events/SDL_touch_c.h"
+#include "../../stdlib/SDL_sysstdlib.h"
 
 #include "SDL_emscriptenevents.h"
 #include "SDL_emscriptenvideo.h"
@@ -390,6 +391,68 @@ static bool IsFunctionKey(SDL_Scancode scancode)
     return false;
 }
 
+static bool IsLatin(SDL_Keycode character)
+{
+    return character <= 0x24F || (character >= 0x1E00 && character <= 0x1EFF);
+}
+
+/* Lime: the browser only gives the character a key types, with Shift, Caps Lock and AltGr in it, but a keycode is the
+ * key without them. Every press fills the keymap. A key that was only pressed with them so far is its letter in lower
+ * case, or the US key.
+ */
+static SDL_Keycode Emscripten_LearnKeycode(SDL_Scancode scancode, SDL_Keycode character)
+{
+    static bool latin_letters = true;
+    SDL_Keymap *keymap = SDL_GetCurrentKeymap(true);
+    const SDL_Keycode us = SDL_GetKeymapKeycode(NULL, scancode, SDL_KMOD_NONE);
+    SDL_Keymod modstate = SDL_GetModState();
+    SDL_Keycode keycode;
+    Uint32 folded[3];
+
+    if (scancode == SDL_SCANCODE_UNKNOWN) {
+        return character;
+    }
+
+    if (!keymap) {
+        keymap = SDL_CreateKeymap(true);
+        SDL_SetKeymap(keymap, false);
+    }
+
+    // AltGr
+    if (modstate & SDL_KMOD_RALT) {
+        modstate |= SDL_KMOD_MODE;
+    }
+
+    SDL_SetKeymapEntry(keymap, scancode, modstate, character);
+
+    // Repeats and releases are the key that was pressed, whatever was let go of in between
+    if (SDL_GetKeyboardState(NULL)[scancode]) {
+        return SDLK_UNKNOWN;
+    }
+
+    if (scancode <= SDL_SCANCODE_Z && !(modstate & (SDL_KMOD_ALT | SDL_KMOD_MODE))) {
+        if (!IsLatin(character)) {
+            latin_letters = false;
+        } else if (!(modstate & (SDL_KMOD_SHIFT | SDL_KMOD_CAPS))) {
+            latin_letters = true;
+        }
+    }
+
+    // Like on the other platforms, the number row is numbers and keyboards without Latin letters are QWERTY
+    if (!latin_letters || (scancode >= SDL_SCANCODE_1 && scancode <= SDL_SCANCODE_0)) {
+        return us;
+    }
+
+    if ((modstate & (SDL_KMOD_SHIFT | SDL_KMOD_CAPS)) && SDL_GetKeymapKeycode(keymap, scancode, SDL_KMOD_NONE) == us &&
+        SDL_CaseFoldUnicode(character, folded) == 1 && folded[0] != character) {
+        SDL_SetKeymapEntry(keymap, scancode, SDL_KMOD_NONE, folded[0]);
+    }
+
+    // The layout can have changed since it was learned
+    keycode = SDL_GetKeymapKeycode(keymap, scancode, SDL_KMOD_NONE);
+    return IsLatin(keycode) || (keycode & (SDLK_SCANCODE_MASK | SDLK_EXTENDED_MASK)) ? keycode : us;
+}
+
 /* This is a great tool to see web keyboard events live:
  * https://w3c.github.io/uievents/tools/key-event-viewer.html
  */
@@ -447,6 +510,8 @@ static EM_BOOL Emscripten_HandleKey(int eventType, const EmscriptenKeyboardEvent
         keycode = SDL_StepUTF8(&key, NULL);
         if (keycode == SDL_INVALID_UNICODE_CODEPOINT) {
             keycode = SDLK_UNKNOWN;
+        } else {
+            keycode = Emscripten_LearnKeycode(scancode, keycode);
         }
     }
 
