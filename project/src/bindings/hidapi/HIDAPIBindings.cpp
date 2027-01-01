@@ -83,24 +83,24 @@ namespace lime
 	{
 		SDL_hid_device *device = SDL_hid_open(vendor_id, product_id, !val_is_null(serial_number) ? val_wstring(serial_number) : NULL);
 
-		if (!device)
+		if (device)
 		{
-			return alloc_null();
+			return CFFIPointer(device, gc_hid_device);
 		}
 
-		return CFFIPointer(device, gc_hid_device);
+		return alloc_null();
 	}
 
 	value lime_hid_open_path(value path)
 	{
 		SDL_hid_device *device = SDL_hid_open_path(val_string(path));
 
-		if (!device)
+		if (device)
 		{
-			return alloc_null();
+			return CFFIPointer(device, gc_hid_device);
 		}
 
-		return CFFIPointer(device, gc_hid_device);
+		return alloc_null();
 	}
 
 	int lime_hid_write(value dev, value bytes)
