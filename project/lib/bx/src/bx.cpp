@@ -96,7 +96,7 @@ namespace bx
 	namespace
 	{
 		// The C library picks the fastest copy for the CPU at run time, which this build can't. Emscripten's doesn't.
-		constexpr bool kMemSimd = kSimdSupported && (BX_CRT_NONE || BX_PLATFORM_EMSCRIPTEN);
+		constexpr bool kMemSimd = kSimdSupported && (BX_CRT_NONE || 0 != BX_PLATFORM_EMSCRIPTEN);
 
 #if BX_SIMD_AVX
 		typedef simd256_t SimdT;
